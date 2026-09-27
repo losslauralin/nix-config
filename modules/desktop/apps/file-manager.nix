@@ -12,8 +12,9 @@
 #    接管 `~/.config/mimeapps.list`, 跟运行时会写该文件的 GTK 应用冲突;
 #    详见下面 homeManager 块里的注释。)
 #
-# 这里不写 udisks/gvfs 挂载服务: 移动盘按需挂载是 host 事实, 已在真机 spec 里
+# 这里不写 udisks 挂载服务: 移动盘按需挂载是 host 事实, 已在真机 spec 里
 # 由 services.udisks2 提供 (mechrevo-nixos-noctalia), VM 没有该盘。
+# (gvfs **不**在此列 —— 它不是挂载服务, 见下面 nixos 块。)
 #
 # `FILE_MANAGER` 环境变量: 由本切面 (文件管理器的所有者) 导出, 供 compositor
 # 的键位 seam 消费 (desktop/compositor/umbriel.nix 的 `Mod+E`), 与
@@ -25,6 +26,24 @@
 # 这个事实属于本切面, 所以值写在这里而不是 glue, 免得知识被拆成两处。
 _: {
   lossilk.desktop._.apps._.file-manager = {
+    # gvfs 提供 `trash://` 的 GIO VFS 后端 (gvfsd-trash)。
+    #
+    # 归属理由: 它曾被跟 udisks2 一起当成"挂载服务"丢掉, 但两者性质不同。
+    # udisks2 管的是"有没有那块盘", 是 host 事实; gvfs 是文件管理器自身
+    # 功能的契约 (回收站、网络位置、SMB 等), 跟机器无关, 所以归本切面。
+    #
+    # 缺它的症状: 侧栏**有**回收站条目 (Nautilus 内置书签, 恒在, 不是用户
+    # 配置出来的), 但点进去报"不支持 trash 位置"。原因是 D-Bus 上
+    # `org.gtk.vfs.Trash` is not activatable —— 包根本没装, 不是服务崩了,
+    # 所以不会有任何日志, 按需激活也拉不起来。
+    #
+    # enable 时上游模块会顺带带上: programs.fuse.enable,
+    # services.dbus.packages / systemd.packages 里的 gvfs,
+    # 以及幂等的 services.udisks2.enable (与 host spec 那句不冲突)。
+    nixos = _: {
+      services.gvfs.enable = true;
+    };
+
     homeManager = {
       pkgs,
       lib,

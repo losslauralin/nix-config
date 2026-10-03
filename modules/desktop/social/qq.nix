@@ -11,18 +11,20 @@
 #    而不是全局开 NIXOS_OZONE_WL —— 后者会把所有 Chromium/Electron 程序一起切到
 #    Wayland 并改变它们的输入法路径。
 #
-# 2. Wayland 修复包 (本地 fork, 见 pkgs/by-name/linuxqq-wayland-fix/package.nix)。
-#    它的启动器 `QQ（Wayland修复版）` 用 LD_PRELOAD 注入四个库, 修屏幕共享 (portal +
-#    PipeWire)、X11↔Wayland 剪贴板桥、截图闪退、共享边框/通知条。
+# 2. Wayland 修复走上游 flake 的 NixOS 模块 (`inputs.linuxqq-wayland-fix` 的
+#    `programs.linuxqq-wayland-fix`)。它的启动器 `QQ（Wayland修复版）` 用 LD_PRELOAD
+#    注入四个库, 修屏幕共享 (portal + PipeWire)、X11↔Wayland 剪贴板桥、截图闪退、
+#    共享边框/通知条。
 #
-# 接线要点: 修复包在构建期把 `QQ_WAYLAND_FIX_QQ` bake 成 `qqPackage` 的启动脚本路径,
-# 所以必须把**上面那份 override 后的 qq** 传给它 —— 用默认的裸 pkgs.qq 会丢掉
-# wayland-ime 那组标志, fcitx5 在 QQ 里就打不出中文。
+#    为什么不再本地打包: 这份包曾经构建不过 —— postFixup 用 `--replace-fail` 硬匹配
+#    launcher 源码, 而上游自己改过那些行 (v0.2.13 就带着坏包发出去了)。v0.2.14 补齐了
+#    失配的那条补丁, 并把 libXRes 依赖写成 store 绝对路径 (#21 / #24 / #27), 所以本地
+#    fork 已删除。flake.lock pin 住 rev; 上游再漂移时构建会**直接失败** (--replace-fail),
+#    不会静默产出坏包 —— 升级时如果包构建不过, 先去看它的 postFixup 是否还匹配 launcher。
 #
-# 装到系统层 (`environment.systemPackages`): 菜单项、LD_PRELOAD 与
-# `QQ_WAYLAND_FIX_QQ` 都是 store 绝对路径, 不依赖用户 profile; 上游修复包本身也是
-# 按系统层设计的 (它的 NixOS 模块就这么装)。QQ 本体一起装在这里, 免得系统装启动器、
-# 用户 profile 装被它 exec 的 QQ 这种跨层耦合。
+# 接线要点: 模块默认装的是**裸 pkgs.qq**, 那会丢掉 wayland-ime 那组标志 (fcitx5 在 QQ
+# 里就打不出中文)。所以显式传 `qq`, 即下面这份 override —— 它同时是启动器的 exec 目标
+# (模块把它写进 `QQ_WAYLAND_FIX_QQ`) 和菜单图标的来源。
 #
 # 菜单里只留「QQ（Wayland修复版）」。QQ 本体仍然要装 —— 它同时是启动器的 exec 目标
 # 和 `Icon=qq` 的图标来源 (菜单图标解析要 `$out/share/icons` 被 union 进
@@ -63,14 +65,12 @@
             }
           '';
       });
-
-    linuxqq-wayland-fix =
-      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.linuxqq-wayland-fix
-      .override {qqPackage = qq;};
   in {
-    environment.systemPackages = [
-      qq
-      linuxqq-wayland-fix
-    ];
+    imports = [inputs.linuxqq-wayland-fix.nixosModules.default];
+
+    programs.linuxqq-wayland-fix = {
+      enable = true;
+      inherit qq;
+    };
   };
 }

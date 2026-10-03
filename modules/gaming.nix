@@ -91,11 +91,9 @@
       };
 
       environment.systemPackages = [
-        pkgs.goverlay
         pkgs.lsfg-vk
         pkgs.lsfg-vk-ui
         pkgs.ludusavi
-        pkgs.mangohud
         pkgs.protonplus
         pkgs.protontricks
         pkgs.r2modman

@@ -41,6 +41,7 @@
       desktop._.apps._.aghub # AI coding agent 统一配置中心 (Tauri GUI)
       desktop._.apps._.file-manager # GUI 文件管理器 (Nautilus): 真机有 GUI + udisks2
       desktop._.apps._.obsidian
+      desktop._.apps._.hmcl # Minecraft Java 版启动器 (LittleSkin 外置登录)
       desktop._.social._.qq
       desktop._.social._.telegram
       desktop._.social._.wemeet

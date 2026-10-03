@@ -18,8 +18,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     (fetchurl {
       # 大模型语法包 (必装组件): 所有版本用户均必须下载, 与方案文件放一起.
       # 上游只有 LTS release tag, 内容不定期覆盖更新, hash 失效时重新 prefetch.
+      # 最近一次: 2026-10-01 上游原地重传该 asset (release 本身是 2025-12-07 发的),
+      # 于是构建报 hash mismatch。409 MB 的文件钉不住, 也不能进 git —— 只能重 prefetch。
       url = "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram";
-      hash = "sha256-muS3vo5FWBGBJKf7BQl9tqNBPVFamLFKvQK4ogddBUI=";
+      hash = "sha256-hzy7s1n89N+LIAGDaD3ci+ezIerEyGT40sf8MTbUJ58=";
     })
   ];
 

@@ -24,6 +24,11 @@
 # 按系统层设计的 (它的 NixOS 模块就这么装)。QQ 本体一起装在这里, 免得系统装启动器、
 # 用户 profile 装被它 exec 的 QQ 这种跨层耦合。
 #
+# 菜单里只留「QQ（Wayland修复版）」。QQ 本体仍然要装 —— 它同时是启动器的 exec 目标
+# 和 `Icon=qq` 的图标来源 (菜单图标解析要 `$out/share/icons` 被 union 进
+# `$XDG_DATA_DIRS/icons`) —— 但它的原始 `QQ` 条目不带任何修复 (没有剪贴板桥、
+# 没有屏幕共享、按截图键闪退), 所以那个 desktop 文件在构建期直接删掉。
+#
 # 依赖 (不在本文件管): 屏幕共享走 xdg-desktop-portal 的 ScreenCast, 后端由
 # `desktop._.platform._.portal` + Umbriel 的 `programs.umbriel` 接线提供;
 # 剪贴板桥需要合成器的 data-control 协议 (Umbriel 有 wlr-data-control);
@@ -32,9 +37,32 @@
 # 自检: `linuxqq-wayland-fix --doctor`。
 {inputs, ...}: {
   lossilk.desktop._.social._.qq.nixos = {pkgs, ...}: let
-    qq = pkgs.qq.override {
-      commandLineArgs = "--ozone-platform=wayland --enable-features=WaylandWindowDecorations --enable-wayland-ime=true --wayland-text-input-version=3";
-    };
+    qq =
+      (pkgs.qq.override {
+        commandLineArgs = "--ozone-platform=wayland --enable-features=WaylandWindowDecorations --enable-wayland-ime=true --wayland-text-input-version=3";
+      })
+      .overrideAttrs (old: {
+        # 去掉原始菜单条目 (见文件头)。删文件而不是 NoDisplay: 要的是彻底看不到它。
+        # 图标不受影响 —— QQ 仍在 systemPackages 里, `share/icons` 照旧被 union,
+        # 抛掉的只有那个 .desktop。
+        #
+        # 两条断言让构建自己证明删除完成 —— QQ 换了 .desktop 布局时直接失败,
+        # 而不是静默留一个可见的、不带修复的入口 (或不声不响什么都没删掉)。
+        postInstall =
+          (old.postInstall or "")
+          + ''
+            desktop=$out/share/applications/qq.desktop
+            test -e "$desktop" || {
+              echo "qq.desktop: 不存在, 上游布局变了" >&2
+              exit 1
+            }
+            rm -f "$desktop"
+            test ! -e "$desktop" || {
+              echo "qq.desktop: 没删掉" >&2
+              exit 1
+            }
+          '';
+      });
 
     linuxqq-wayland-fix =
       inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.linuxqq-wayland-fix

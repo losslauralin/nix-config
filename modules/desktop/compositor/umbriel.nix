@@ -7,7 +7,8 @@
 #   - 装包 + services.displayManager.sessionPackages (greeter 才能发现 session)
 #   - systemd.packages / systemd.user.services.umbriel
 #   - xdg.portal 接入 xdg-desktop-portal-umbriel + wayland-session 基座
-#     (enableXWayland=false, xwayland 由 Umbriel 自己拉 xwayland-satellite)
+#     XWayland 由 Umbriel 自己在 umbriel.service 里拉起 (实测是普通 `Xwayland :0 -rootless`,
+#     不是 xwayland-satellite), 所以不需要装 satellite。
 #   - 它会 disabledModules 掉 nixpkgs 的 programs/wayland/umbriel.nix, 避免两份定义冲突
 #
 # ---------------------------------------------------------------------------
@@ -55,11 +56,10 @@
 # (action 存在但没绑), 由本文件补上。
 {inputs, ...}: {
   lossilk.desktop._.compositor._.umbriel = {
-    nixos = {pkgs, ...}: {
+    nixos = {...}: {
       imports = [inputs.umbriel.nixosModules.default];
 
       programs.umbriel.enable = true;
-      environment.systemPackages = [pkgs.xwayland-satellite];
     };
 
     homeManager = {

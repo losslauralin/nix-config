@@ -60,7 +60,7 @@
 #   - OBS 自身的全局热键在本机不可用: portal 没导出 GlobalShortcuts 接口 (实测接口列表
 #     里没有), 热键只在 OBS 窗口聚焦时生效。"全局一键开始/停止"若要, 得走 obs-websocket
 #     加 CLI, 那是另一件事, 未做。
-_: {
+{inputs, ...}: {
   lossilk.desktop._.apps._.obs-studio.nixos = {pkgs, ...}: {
     programs.obs-studio = {
       enable = true;
@@ -68,7 +68,17 @@ _: {
       package = pkgs.obs-studio.override {cudaSupport = true;};
       plugins = [
         pkgs.obs-studio-plugins.obs-vkcapture
+        # B 站直播插件 (来自 inputs.nixkits, 见 flake.nix)。菜单栏「Bilibili直播」
+        # → 扫码登录 / 更新直播间信息 / 开始直播 → 弹窗给 RTMP 地址 + 推流码。
+        # 不用它自带的 nixosModules.obs-bilibili-stream: 那个模块整个内容就是
+        # `programs.obs-studio.plugins = [ pkgs.obs-bilibili-stream ]` 这一行。
+        pkgs.obs-bilibili-stream
       ];
     };
+
+    # 与 dev._.lang._.rust 同一个写法: 第三方包只经 overlay 进来, 不铺到
+    # flake-parts 的 perSystem pkgs (那个只供 formatter/git-hooks 等用)。
+    # nixkits 的 overlays.default 只新增属性, 不覆盖 nixpkgs 里的包。
+    nixpkgs.overlays = [inputs.nixkits.overlays.default];
   };
 }

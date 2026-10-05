@@ -116,7 +116,17 @@ chosen, waits for that step or that choice.
 
 - Never run a build-time-interpolated script inside the real home directory. `HOME=…` does not isolate a path that Nix expanded at build time, and running it *is* a change to the user’s machine (evaluate with a substituted `homeDirectory`, or work in a copy).
 
+## Secrets
+
+Credentials go through **sops-nix** (`lossilk.security._.sops`, age-encrypted
+against the SSH host key): encrypted files are fine in the repo, plaintext is
+not. A value that cannot be encrypted lives outside the repo and arrives as a
+`path:` input — which `flake.lock` pins, so a content change needs
+`nix flake lock --update-input <name>`, and consumers name the input
+explicitly (`{ nixosSecrets, ... }`: the `...` binds nothing).
+
 ## Pitfalls
 
 - New `modules/**/*.nix` files must be **`git add`ed** before evaluation; **import-tree** only scans git-tracked files.
+- A `/nix/store` path that an imperative tool wrote into a dotfile (the `gh` credential helper in `~/.gitconfig` is the usual case) dies at the next `nix store gc`: point those files at the bare command name, or at `/run/current-system/sw/bin/`. A file Nix regenerates each activation carries its store paths safely.
 - Skills for concrete workflows: `.agents/skills/add-aspect`, `.agents/skills/pkgs-by-name-package`, `.agents/skills/noctalia-terminal-theming`, `.agents/skills/commit-conventions`.

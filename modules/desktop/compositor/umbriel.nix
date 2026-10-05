@@ -28,6 +28,9 @@
 #   - include 的文件先应用, 主文件最后应用
 #   - 表按 key 合并; [[window_rule]] / [[layer_rule]] 之类规则列表**累积**
 #   - 普通数组和标量**被主文件替换**
+#   - 覆盖成**空数组**可以当"删除"用: deepMerge 里数组会直接顶掉标量,
+#     其后的类型检查只 warning 并让该项留空 (见 settings 里的
+#     `layout.scrolling.default_extent_fraction = []`)
 #
 # 因此这里只写必须覆盖的几项, 其余 (appearance / input / layout / animation /
 # window_rule / layer_rule / colors …) 一律继承包内那份。
@@ -116,6 +119,15 @@
       programs.umbriel.settings = {
         # 基线: 包内那份 examples/config.toml。下面各项覆盖它。
         include.files = [baselineConfig];
+
+        # 取消基线里的 `[layout.scrolling] default_extent_fraction = 0.5`,
+        # 让应用自己决定新窗口的宽度 (上游布局文档: "When
+        # default_extent_fraction is unset, applications choose their initial
+        # extent")。标量删不掉, 所以覆盖成空数组顶掉它 —— 见文件头「合并语义」。
+        # 只影响新开的列。加载时 `umbriel config validate` 会打一行 "ignoring
+        # layout.scrolling.default_extent_fraction (expected number)": 那是这个
+        # 手法自身的 warning, 不影响加载 (config.cpp 只对 Error 级拒绝)。
+        layout.scrolling.default_extent_fraction = [];
 
         # 包内 examples 的 `autostart = []`, 不会拉起 shell —— 没有 Noctalia
         # 就没有 bar / 壁纸 / launcher, 屏幕上只有空 workspace 的背景色。

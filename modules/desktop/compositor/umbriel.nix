@@ -196,11 +196,7 @@
               action = "spawn:noctalia msg panel-toggle session";
               repeat = false;
             };
-            # 内建的概览键是 Mod+O; Mod+W 是仓库惯例的别名。
-            "Mod+W" = {
-              action = "overview-toggle";
-              repeat = false;
-            };
+            # Mod+W 保持模板的 column-toggle-tabbed (建/拆 tab 组); 概览走内建的 Mod+O。
             # niri 时代专门给 shell 留的键 (见 35f94b2 里的避让注释)。
             "Mod+Shift+S" = {
               action = "spawn:noctalia msg settings-toggle";

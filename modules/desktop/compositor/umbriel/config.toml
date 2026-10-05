@@ -159,12 +159,12 @@ numlock_toggle = true
 "Mod+Shift+R" = "window-cycle-primary-extent-back"
 "Mod+Comma" = "window-consume-left"
 "Mod+Period" = "window-consume-right"
-"Mod+W" = { action = "column-toggle-tabbed", repeat = false }
+"Mod+W" = { action = "overview-toggle", repeat = false }
 "Mod+Alt+Right" = "column-focus-tab-next"
 "Mod+Alt+Left" = "column-focus-tab-previous"
 "Mod+WheelUp" = "window-focus-left"
 "Mod+WheelDown" = "window-focus-right"
-"Mod+O" = { action = "overview-toggle", repeat = false }
+"Mod+O" = { action = "column-toggle-tabbed", repeat = false }
 
 # Workspaces
 "Mod+1" = "workspace-switch:1"

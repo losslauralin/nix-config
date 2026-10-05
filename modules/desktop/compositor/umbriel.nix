@@ -50,7 +50,7 @@
 # **同名 chord** 顶掉。所以真正生效的键位 = 内建表 ∪ config.toml ∪ 本文件。
 # 内建表里有 examples 没列出、但一直能用的一批, 例如:
 #   Mod+H/J/K/L 焦点 · Mod+Shift+H/J/K/L 移动列/窗口 · Mod+Shift+方向
-#   Mod+Comma/Period 吞并 · Mod+O 概览 · Mod+1..9 与 Mod+KP_1..9 工作区
+#   Mod+Comma/Period 吞并 · Mod+W 概览 · Mod+1..9 与 Mod+KP_1..9 工作区
 #   Mod+Shift+1..9 移动 · Mod+Wheel* 焦点
 # 判断某个 chord 是否空闲时, 必须两者都查, 只看 examples 会漏。
 #
@@ -196,7 +196,7 @@
               action = "spawn:noctalia msg panel-toggle session";
               repeat = false;
             };
-            # Mod+W 保持模板的 column-toggle-tabbed (建/拆 tab 组); 概览走内建的 Mod+O。
+            # Mod+O 保持模板的 column-toggle-tabbed (建/拆 tab 组); 概览改到 Mod+W,
             # niri 时代专门给 shell 留的键 (见 35f94b2 里的避让注释)。
             "Mod+Shift+S" = {
               action = "spawn:noctalia msg settings-toggle";

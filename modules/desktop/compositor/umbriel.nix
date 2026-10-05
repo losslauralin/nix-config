@@ -19,27 +19,26 @@
 #   2. $XDG_CONFIG_DIRS/umbriel/config.toml
 #   3. share/umbriel/config.toml              ← 包内, = 上游 examples/config.toml
 #
-# 所以只要 (1) 存在, (3) 就被整块跳过 —— 除非 (1) 自己用 `[include]` 把 (3)
-# 拉进来。这里就是这么做的:
+# 所以只要 (1) 存在, (3) 就被整块跳过。这里 (1) 由 HM 生成, 它再用 `[include]`
+# 把本切面旁边那份模板拉进来:
 #
-#   [include].files = [ <包内那份的 store 路径> ]
+#   [include].files = [ ./umbriel/config.toml ]
+#
+# config.toml 是上游 examples/config.toml 的副本, 归本仓库所有 (见该文件头)。
+# 保持它的形状是为了 bump umbriel 时能跟上游 diff 一次, 不是跟随上游。
 #
 # 合并语义 (上游 configuration 文档):
 #   - include 的文件先应用, 主文件最后应用
 #   - 表按 key 合并; [[window_rule]] / [[layer_rule]] 之类规则列表**累积**
 #   - 普通数组和标量**被主文件替换**
-#   - 覆盖成**空数组**可以当"删除"用: deepMerge 里数组会直接顶掉标量,
-#     其后的类型检查只 warning 并让该项留空 (见 settings 里的
-#     `layout.scrolling.default_extent_fraction = []`)
 #
 # 因此这里只写必须覆盖的几项, 其余 (appearance / input / layout / animation /
-# window_rule / layer_rule / colors …) 一律继承包内那份。
-# 上游更新 examples 时自动跟进, 不需要维护副本。
+# window_rule / layer_rule / colors …) 都在那份模板里。
 #
 # ---------------------------------------------------------------------------
 # 键位与「内建默认表」(加键前必读)
 # ---------------------------------------------------------------------------
-# examples/config.toml 里那句 "Defining this table replaces the built-in bind set"
+# config.toml 里那句 "Defining this table replaces the built-in bind set"
 # 是过时的注释。实际实现 (src/config/config.cpp):
 #
 #   loaded.keybinds = defaultKeybinds();          // 先装内建表
@@ -48,7 +47,7 @@
 #     loaded.keybinds.push_back(binding);
 #
 # 内建表 (src/config/keybind_parse.cpp: defaultKeybinds()) 从不被清空, 只被
-# **同名 chord** 顶掉。所以真正生效的键位 = 内建表 ∪ examples ∪ 本文件。
+# **同名 chord** 顶掉。所以真正生效的键位 = 内建表 ∪ config.toml ∪ 本文件。
 # 内建表里有 examples 没列出、但一直能用的一批, 例如:
 #   Mod+H/J/K/L 焦点 · Mod+Shift+H/J/K/L 移动列/窗口 · Mod+Shift+方向
 #   Mod+Comma/Period 吞并 · Mod+O 概览 · Mod+1..9 与 Mod+KP_1..9 工作区
@@ -72,10 +71,6 @@
       host,
       ...
     }: let
-      # 包内那份配置 (= 该 commit 的 examples/config.toml), 作为 include 基线。
-      # 只引用 store 路径字符串, 不读文件内容。
-      baselineConfig = "${inputs.umbriel.packages.${pkgs.stdenv.hostPlatform.system}.default}/share/umbriel/config.toml";
-
       # 240.0 -> "240" (Umbriel mode 串不需要小数尾巴), 59.94 -> "59.94"
       fmtRefresh = value: lib.removeSuffix ".0" (builtins.toJSON value);
 
@@ -117,19 +112,11 @@
       };
 
       programs.umbriel.settings = {
-        # 基线: 包内那份 examples/config.toml。下面各项覆盖它。
-        include.files = [baselineConfig];
+        # 模板: 本切面旁边的 config.toml (上游 examples/config.toml 的副本)。
+        # 下面各项覆盖它。列宽默认已在模板里删掉, 见该文件的 `# local:` 处。
+        include.files = [./umbriel/config.toml];
 
-        # 取消基线里的 `[layout.scrolling] default_extent_fraction = 0.5`,
-        # 让应用自己决定新窗口的宽度 (上游布局文档: "When
-        # default_extent_fraction is unset, applications choose their initial
-        # extent")。标量删不掉, 所以覆盖成空数组顶掉它 —— 见文件头「合并语义」。
-        # 只影响新开的列。加载时 `umbriel config validate` 会打一行 "ignoring
-        # layout.scrolling.default_extent_fraction (expected number)": 那是这个
-        # 手法自身的 warning, 不影响加载 (config.cpp 只对 Error 级拒绝)。
-        layout.scrolling.default_extent_fraction = [];
-
-        # 包内 examples 的 `autostart = []`, 不会拉起 shell —— 没有 Noctalia
+        # 模板里的 `autostart = []`, 不会拉起 shell —— 没有 Noctalia
         # 就没有 bar / 壁纸 / launcher, 屏幕上只有空 workspace 的背景色。
         general.autostart = ["noctalia"];
 
@@ -142,7 +129,7 @@
         input.touchpad.disable_on_external_mouse = true;
 
         # 显示器事实来自 host spec (den.schema.host.displays)。
-        # 包内那份不写 output ("Outputs are machine-specific"), 不覆盖的话
+        # 模板里不写 output ("Outputs are machine-specific"), 不覆盖的话
         # Umbriel 自动选 preferred 模式 —— 那是 60Hz + scale 1, 不是本机要的。
         output =
           if host.displays == {}
@@ -152,7 +139,7 @@
         # 表按 chord 合并, 所以这里只列需要覆盖/新增的键。
         keybinds =
           {
-            # 包内 examples 绑的是 kitty, 本机终端是 foot (见 glue 的 TERMINAL)。
+            # 模板里绑的是 kitty, 本机终端是 foot (见 glue 的 TERMINAL)。
             "Mod+Return" = {
               action = "spawn:${config.home.sessionVariables.TERMINAL}";
               repeat = false;

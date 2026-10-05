@@ -6,10 +6,14 @@ Local namespace: **`lossilk`** (`modules/den/default.nix`).
 - Placement terms and glossary: **`CONTEXT.md`**
 - Den semantics: **upstream Den docs** (Entity / Aspect / Policy / Quirk). Do not invent a parallel local model.
 - `docs/` is research only until verified against live `modules/` + evaluation.
+- Upstream docs, READMEs and man pages describe upstream HEAD. What the machine
+  runs is the revision in `flake.lock`; where the two disagree the pinned
+  revision wins, and its own `--version` and schema output is the lookup.
 
 ## Hard Stop: Nix Store
 
 - Never read, list, grep, open, search, evaluate, or inspect `/nix/store/**` (including flake input materializations like `/nix/store/...-source`).
+- A store read by proxy is the same read: an eval or a build whose purpose is to reveal what a `/nix/store/**` path contains is inspecting it.
 - If a task requires that: stop, say the repo forbids it, wait for the user.
 - If an agent already queried `/nix/store/**`, treat the session as invalid and interrupt.
 - `rg`: always `--glob '!/nix/store/**'`; never use `/nix/store` as a search root.
@@ -39,7 +43,9 @@ activation can leave the machine mid-switch.
   before anything touches the live system.
 
 If a change needs activation to take effect, say so and stop. The user runs
-`just os-switch` in their own terminal; the agent waits for the result.
+`just os-switch` in their own terminal, watches it, and reports back; the agent
+waits. Behaviour that appears only after activation is theirs to verify, and an
+interrupt ends the turn where it ended — report that state, not a reason for it.
 
 ## Editing Boundaries
 
@@ -99,8 +105,12 @@ only in the main checkout, or branches will conflict.
 
 Cheapest authoritative source first; source code last.
 
+Research answers the question the current step asks — just in time, not just in
+case. A question belonging to a later step, or to a branch the user has not
+chosen, waits for that step or that choice.
+
 1. **Docs and option metadata**: den docs, `nh search options` / `nh search packages`, upstream README and man pages. If these answer, stop here.
-2. **Ask the user** when the question is about intent, preference, or a local fact they already hold.
+2. **Ask the user** when the question is about intent, preference, or a local fact they already hold. When the next step depends on a choice the user owns, ask for that choice before building the plan on top of it.
 3. **Probes**, isolated only: `nix eval`, or a copy/scratch directory. A probe answers an unanswered factual question; it is not a debugging loop, and it must never be the first resort for something documentation already states.
 4. **Upstream source** (`*.go`, `*.vala`, Nix modules) only when nothing above answers — reading source is expensive and easy to misread.
 

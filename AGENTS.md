@@ -18,6 +18,7 @@ Local namespace: **`lossilk`** (`modules/den/default.nix`).
 - If an agent already queried `/nix/store/**`, treat the session as invalid and interrupt.
 - `rg`: always `--glob '!/nix/store/**'`; never use `/nix/store` as a search root.
 - Packages / NixOS / HM options: `nh search packages <q>` or `nh search options [--scope=nixpkgs|home-manager|all] <q>` (search.nixos.org). Never infer from the store.
+- A claim about a pinned input is checked at that revision on the forge: `https://raw.githubusercontent.com/<owner>/<repo>/<rev>/<path>`, with `<rev>` from `flake.lock`. The URL names the revision it answers for; a store path carries only a content hash.
 
 ## Commands
 

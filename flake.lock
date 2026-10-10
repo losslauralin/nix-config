@@ -639,13 +639,13 @@
         "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
       }
     },
-    "nixpkgs_3": {
+    "nixpkgs_2": {
       "locked": {
-        "lastModified": 1790185690,
-        "narHash": "sha256-xJ+X4hBtOcAFGBOe5nAMyMUeF9foJBmIOu3NjBqBycU=",
+        "lastModified": 1791456040,
+        "narHash": "sha256-H83yz/do+hjOO0uujHyH8RgtIQP2v7Mw+cLwcZK/xKc=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "4975466d324710c576dc11ad614684e6bd8cad8e",
+        "rev": "e7439b6b14ad3cc35d05608ebca9bce01a25f5f8",
         "type": "github"
       },
       "original": {
@@ -662,15 +662,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1791640390,
-        "narHash": "sha256-eCrS84/cR2+xWf3fb/psKhlimco1w8MSs9CcbFKg7YQ=",
+        "lastModified": 1791405039,
+        "narHash": "sha256-sJlNsgzaTERDtnl77nmhoqc5WTyQIDvHIvc+Rsmjaz4=",
         "owner": "getpaseo",
         "repo": "paseo",
-        "rev": "0147edaaac705df00a9145fbaacc2cdfda54f49e",
+        "rev": "ab10a6694ccf068959d1a6b67b6c915e21a9fe91",
         "type": "github"
       },
       "original": {
         "owner": "getpaseo",
+        "ref": "v0.11.1",
         "repo": "paseo",
         "type": "github"
       }
@@ -711,7 +712,7 @@
         "nixkits": "nixkits",
         "nixos-facter-modules": "nixos-facter-modules",
         "nixos-hardware": "nixos-hardware",
-        "nixpkgs": "nixpkgs_3",
+        "nixpkgs": "nixpkgs_2",
         "paseo": "paseo",
         "pkgs-by-name-for-flake-parts": "pkgs-by-name-for-flake-parts",
         "rust-overlay": "rust-overlay",

@@ -71,15 +71,18 @@
       inputs.blueprint.inputs.nixpkgs.follows = "nixpkgs";
       inputs.treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Paseo: daemon + 客户端的自托管 AI coding agent 界面。上游 flake 的
-    # nixpkgs 不 follow 的话会引入第二份 nixpkgs (体积翻倍 + Electron/系统库
-    # 版本可能分叉), 所以照 umbriel 的写法统一 follows。
-    # buildNpmPackage 要上游的 nix/npm-deps.hash, 由上游 CI 随 package-lock
-    # 一起同步, 照抄无需本地 override。只有换 nixpkgs rev 后 FOD 真的不匹配时
-    # 才要 (overrideAttrs 够不到它, 上游为此留了参数):
-    #   .override { npmDepsHash = "sha256-..."; }
+    # Paseo 需要这个 input 提供两样 nixpkgs 没有的东西: NixOS module
+    # (services.paseo) 和 Electron 桌面包 (packages.desktop)。daemon 的包另
+    # 取 pkgs.paseo —— 两份都用得上, 见 modules/ai/paseo.nix。
+    #
+    # 钉 release tag, 不跟默认分支: 裸 url 会让 lock 漂到未发布的 master
+    # commit 上 (曾经漂到 v0.11.2 之后 21 个 commit)。升级 = 改这个 tag。
+    #
+    # tag 必须跟 pin 的 nixpkgs 里的 paseo 同版 (现在是 0.11.1): desktop
+    # 用 .override { paseo = pkgs.paseo; } 复用 nixpkgs 的 npmDeps, 而那是
+    # 某个 package-lock.json 的 npm 缓存, 版本错开就对不上。
     paseo = {
-      url = "github:getpaseo/paseo";
+      url = "github:getpaseo/paseo/v0.11.1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

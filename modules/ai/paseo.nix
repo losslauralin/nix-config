@@ -1,19 +1,19 @@
 # Paseo — 自托管的 AI coding agent 界面 (daemon + 客户端)。
-# 上游: https://github.com/getpaseo/paseo (AGPL-3.0+, daemon 与 desktop 分开打包)
+# 上游: https://github.com/getpaseo/paseo
 #
-# 架构与 codex-desktop 完全不同, 所以这个切面分两半:
+# 两个切面, 因为两半的作用域不同:
 #
-#   1. daemon — 常驻服务, 管 agent 进程 (codex/claude/pi...), **host 级**。
-#      它必须跑在 loss 用户下: agent 用到的凭证与配置 (~/.codex/config.toml、
-#      claude 的 settings) 都是 per-user 的, 跑成默认的 paseo 系统用户就取不到。
-#      上游 module 的 inheritUserEnvironment 会在 user != "paseo" 时自动把
-#      loss 的 profile PATH 注入 agent 进程, 正好配合。
+#   1. `ai._.paseo-daemon` — daemon 常驻服务, 管 agent 进程 (codex/claude/pi...),
+#      **host 级**。它必须跑在 loss 用户下: agent 用到的凭证与配置
+#      (~/.codex/config.toml、claude 的 settings) 都是 per-user 的, 跑成默认的
+#      paseo 系统用户就取不到。上游 module 的 inheritUserEnvironment 会在
+#      user != "paseo" 时自动把 loss 的 profile PATH 注入 agent 进程, 正好配合。
 #
-#   2. desktop — Electron GUI 客户端, **user 级**(HM), 但只由有桌面的 host 显式
-#      include (与 codex-desktop 同一条纪律: 放进 user 主切面的话,
-#      den.batteries.host-aspects 会把它带到 headless VM 上)。
+#   2. `ai._.paseo` — Electron 客户端, **user 级**(HM), 只由有桌面的 host
+#      显式 include。
 #
-# daemon/desktop 用同一个 flake 的不同 output: packages.paseo / packages.desktop。
+# 包来源是分开的: daemon 取 nixpkgs 的 pkgs.paseo (daemon + CLI + web UI, 有
+# Hydra 缓存); module 和 desktop 取上游 input (nixpkgs 两样都没有)。
 {
   inputs,
   # den angle-bracket syntax needs __findFile in lexical scope.
@@ -21,17 +21,19 @@
   __findFile,
   ...
 }: {
-  # ---- daemon: host 级 systemd 服务 -------------------------------------
-  # 只声明切面, 由需要的 host 显式 include (见 modules/hosts/*/default.nix)。
-  # 用 nixosModules.paseo 而不是手写 systemd unit: 上游 module 管好了
-  # tmpfiles、PASEO_HOME、PATH 注入与 relay 接线, 重写没有收益。
   lossilk.ai._.paseo-daemon = {
-    nixos = {...}: {
+    nixos = {pkgs, ...}: {
       # 让本切面能被 nixos class 消费, 同时把上游 module 接进来。
+      # module 来自上游 input, 包来自 nixpkgs —— 见 flake.nix 该 input 的注释。
       imports = [inputs.paseo.nixosModules.paseo];
 
       services.paseo = {
         enable = true;
+        # 包取 nixpkgs: 它已打包 paseo (daemon 的 bin/paseo-server、CLI bin/paseo
+        # 与 daemon web UI), 版本跟上游 release tag, 而且有 Hydra 缓存 ——
+        # 不本地构建那套 npm 依赖 FOD。上游 module 的 ExecStart 用的正是
+        # ${cfg.package}/bin/paseo-server, 两边对得上。
+        package = pkgs.paseo;
         # 必须用真实用户: 默认的 paseo 系统用户拿不到 loss 的 agent 凭证。
         user = "loss";
         group = "users";
@@ -45,23 +47,30 @@
         # (Relay is controlled by a daemon launch override) —— 关掉就等于
         # 放弃中继配对, 纯本机使用才这么做。
         relay.enable = true;
+        # daemon 自带的 web UI, 默认关闭 (config.ts 的 resolveWebUiConfig 落到
+        # false)。桌面客户端之外再开一个浏览器入口: 同一台机器上换设备、或
+        # Electron 出问题时的退路, 都不用另装东西。
+        environment.PASEO_WEB_UI_ENABLED = "true";
       };
     };
   };
 
-  # ---- desktop: GUI 客户端 (HM) -----------------------------------------
-  # 直接用上游 desktop 包, 不要 override 加 Wayland flag。
-  #
-  # 曾经这里用 wrapProgram --add-flags 追加过 --ozone-platform=wayland 等,
-  # 结果是 GUI 完全起不来 (error: unknown option '--ozone-platform=wayland')。
-  # 原因: 上游 launcher 已经把 electron 的 app 路径写死在中间
-  #   exec electron <app-path> --no-sandbox --class=paseo-desktop "$@"
-  # 而 --add-flags 只会把参数拼到整条命令行的**末尾**, 也就是 app 路径之后;
-  # Electron 只解析 app 路径**之前**的 Chromium switch, 之后的全部透传给 app,
-  # app 不认识就报错退出。上游那份不加任何 flag, 本来就是好的。
   lossilk.ai._.paseo.homeManager = {pkgs, ...}: {
     home.packages = [
-      inputs.paseo.packages.${pkgs.stdenv.hostPlatform.system}.desktop
+      # override 的是 `paseo` 这个**参数**, 不是启动参数。上游
+      # desktop-package.nix 只从它取 `inherit (paseo) npmDeps`, 换成 nixpkgs
+      # 那份就等于复用 `paseo-<版本>-npm-deps` 这个已缓存的 FOD, 不必在本地
+      # 把整套 npm 依赖重建一遍。前提是版本一致 —— flake.nix 里 input 因此
+      # 钉在与 nixpkgs 相同的 tag 上。
+      #
+      # 别顺手往 launcher 上加 flag: 上游 wrapper 是
+      #   exec electron <app-path> --no-sandbox --class=paseo-desktop "$@"
+      # 而 --add-flags 只会拼到整条命令行的末尾 (= app 路径之后)。Electron 只
+      # 解析 app 路径**之前**的 Chromium switch, 之后的全部透传给 app —— 加
+      # --ozone-platform=wayland 就是这样让 GUI 完全起不来的。
+      (inputs.paseo.packages.${pkgs.stdenv.hostPlatform.system}.desktop.override {
+        inherit (pkgs) paseo;
+      })
     ];
   };
 }

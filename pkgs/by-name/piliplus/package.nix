@@ -115,10 +115,15 @@ stdenv.mkDerivation (finalAttrs: {
     cp -r usr/share/icons/. $out/share/icons/
 
     # 上游 .desktop 已经写的是 `Exec=piliplus` / `Icon=piliplus` (不是绝对路径),
-    # $out/bin/piliplus 正好对上, 只有 StartupWMClass 还是 Flutter 的模板包名,
-    # 而 Linux 下窗口 WM_CLASS 是 "piliplus", 不改会导致图标/任务栏归组失败。
-    substituteInPlace $out/share/applications/com.example.piliplus.desktop \
-      --replace-fail "StartupWMClass=com.example.piliplus" "StartupWMClass=piliplus"
+    # 正好对上 $out/bin/piliplus; `StartupWMClass=com.example.piliplus` 与应用
+    # 自己的 app id 一致 (运行中实例的 SNI Id / Title 就是它), 也是 Flutter Linux
+    # 模板的 application_id。所以整份照搬。
+    # 不要"顺手"把 StartupWMClass 改成 `piliplus`: 那是猜的值, 会让窗口/托盘
+    # 找不到这份 desktop 条目。断言这两行是为了上游哪天改了在构建时就报错, 而不是
+    # 静默装出一份错的。
+    desktopFile=$out/share/applications/com.example.piliplus.desktop
+    grep -qx 'Exec=piliplus %u' "$desktopFile"
+    grep -qx 'StartupWMClass=com.example.piliplus' "$desktopFile"
 
     # flutter engine 与插件 .so 都在 $out/opt/piliplus/lib, 二进制不设 rpath
     # 找不到它们; 用 wrapper 补 LD_LIBRARY_PATH。

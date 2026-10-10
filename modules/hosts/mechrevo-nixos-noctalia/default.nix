@@ -19,6 +19,10 @@
     # 只有真机有这块盘, 所以只写在这台的 spec; 别的 host 不写, 消费者 (lossilk.music)
     # 读到缺失就退回本地 ~/Music。
     storage.music = "/mnt/win_d/Music";
+    # 本机唯一 GPU 是 NVIDIA (RTX 4060, 无 iGPU), 所以 VA-API 只有
+    # nvidia-vaapi-driver 一条路可走。消费方见 lossilk.desktop._.browsers._.chrome:
+    # Chromium 对 nvidia-drm 设备默认跳过 VA-API, 得靠这个事实给 chrome 补开关。
+    gpu.vaapi = "nvidia";
     displays.eDP-1 = {
       primary = true;
       refresh = 240.0;
@@ -129,6 +133,12 @@
       # 若将来 NVIDIA 修掉 explicit sync 下的这个崩溃, 可再删掉这一行回到完全默认。
       environment.sessionVariables = {
         __NV_DISABLE_EXPLICIT_SYNC = "1";
+        # nvidia-vaapi-driver 只提供 nvidia_drv_video.so, 其自述(README)写明 libva
+        # 2.20+ 必须点名才会加载它 —— libva 不会按 GPU 厂商自动挑。写在这里而不是
+        # chrome 切面: "这台机器是 NVIDIA" 是机器事实, 且 libva 的消费者不止 chrome
+        # (firefox / mpv 同样读这个变量), 而 GUI 程序的 env 来自 greetd 会话 (pam_env),
+        # 不吃 HM 的 home.sessionVariables。
+        LIBVA_DRIVER_NAME = "nvidia";
       };
 
       # Windows NTFS 数据盘 (nvme1n1p1, label 数据): 绝不分区/格式化 → 不进 disko;

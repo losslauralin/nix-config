@@ -15,12 +15,15 @@
       # 该文件上游自 2019 年未更新, 无新版本可升; nixpkgs 的同版本包可正常构建.
       virtualisation.arion.package = pkgs.arion;
 
-      # 开机自启的 arion 服务在 clash-verge TUN/DNS 就绪前跑 pull 会失败,
-      # 且 arion 生出的 unit 是 Restart=no → 一次竞速失败后永远装死。
-      # 这里补 ordering + 失败重试, 直到镜像拉取/容器起来。
+      # 开机的 arion 服务在两处会竞速失败, 而 arion 生出的 unit 是 Restart=no
+      # → 一次失败后永远装死。这里补 ordering + 失败重试, 直到容器起来:
+      #  - network-online.target: 早于 clash-verge TUN/DNS 就绪时 pull 会失败;
+      #  - podman.socket: socket 由 docker-compose 经 /run/docker.sock 连;
+      #    switch 会把它停了再起, 启动顺序不定就报 "Cannot connect to the
+      #    Docker daemon", 让 nh 在收尾时把它算成 failed unit (exit 4)。
       systemd.services.arion-axonhub = {
-        wants = ["network-online.target"];
-        after = ["network-online.target"];
+        wants = ["network-online.target" "podman.socket"];
+        after = ["network-online.target" "podman.socket"];
         serviceConfig = {
           Restart = "on-failure";
           RestartSec = 30;

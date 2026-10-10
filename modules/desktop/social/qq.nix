@@ -3,9 +3,9 @@
 # 本体。nixpkgs 的 wrapper 只在 `NIXOS_OZONE_WL` 与 `WAYLAND_DISPLAY` 都非空时才追加
 # `--ozone-platform=wayland --enable-features=WaylandWindowDecorations --enable-wayland-ime=true
 # --wayland-text-input-version=3` (pkgs/by-name/qq/qq 的 makeShellWrapper; `commandLineArgs` 默认空串)。
-# 本仓库不设置 `NIXOS_OZONE_WL` (全仓零处赋值, 本机 QQ 进程环境里也没有): 全局开会把所有
-# Chromium/Electron 程序一起切到 Wayland 并改掉它们的输入法路径。所以这组标志由每个包自己的
-# `commandLineArgs` 显式补。fcitx5 的 Wayland frontend 依赖 text-input-v3 才能进 Electron 正文。
+# `NIXOS_OZONE_WL` 全局开会把所有 Chromium/Electron 程序一起切到 Wayland 并改掉它们的输入法
+# 路径, 所以这组标志由每个包自己的 `commandLineArgs` 显式补。fcitx5 的 Wayland frontend
+# 依赖 text-input-v3 才能进 Electron 正文。
 #
 # 修复包走上游 flake 的 NixOS 模块 (`inputs.linuxqq-wayland-fix` 的 `programs.linuxqq-wayland-fix`),
 # 启动器用 LD_PRELOAD 注入四个库: 屏幕共享 (portal + PipeWire)、剪贴板 (v0.2.19 起 QQ 直接读写

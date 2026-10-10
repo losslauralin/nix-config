@@ -8,7 +8,7 @@ default: check
 help:
     just -l
 
-# NH NixOS switch workflow [args]  (e.g. just os-switch .#nixos-wsl --ask)
+# NH NixOS switch workflow [args]  (e.g. just os-switch .#mechrevo-nixos-noctalia --ask)
 [group('nix')]
 os-switch *args:
     nh os switch {{ args }}
@@ -72,7 +72,7 @@ check *args:
     fi
 
 # Generic nix build with --no-link, wrapped with nom progress (NO_NOM=1 or non-tty disables).
-# Example: just nb .#nixosConfigurations.nixos-wsl.config.system.build.toplevel
+# Example: just nb .#nixosConfigurations.mechrevo-nixos-noctalia.config.system.build.toplevel
 [group('nix')]
 nb *args:
     #!/usr/bin/env bash
@@ -187,7 +187,7 @@ check-all: fmt-check check
 # Build <host>'s system and diff against the currently running system.
 # Useful before `just os-switch` to preview package/version changes.
 # Build step wrapped with nom; nvd diff prints itself afterwards.
-# Example: just diff nixos-wsl
+# Example: just diff mechrevo-nixos-noctalia
 [group('nix')]
 diff host *args:
     #!/usr/bin/env bash
@@ -216,7 +216,7 @@ diff host *args:
 
 # Diff <host>'s system between a git ref and the current working tree.
 # Useful for "what did I change since <ref>". Both build steps go through nom.
-# Example: just diff-revs nixos-wsl HEAD~5
+# Example: just diff-revs mechrevo-nixos-noctalia HEAD~5
 [group('nix')]
 diff-revs host ref:
     #!/usr/bin/env bash
@@ -252,7 +252,7 @@ diff-revs host ref:
     fi
 
 # Why does <host>'s system depend on <attr>? <attr> is any installable or store path.
-# Example: just why nixos-wsl /nix/store/...-firefox-...
+# Example: just why mechrevo-nixos-noctalia /nix/store/...-firefox-...
 [group('nix')]
 why host attr:
     nix why-depends .#nixosConfigurations.{{ host }}.config.system.build.toplevel {{ attr }}
@@ -279,7 +279,7 @@ tree host:
 repl *args:
     nix repl . {{ args }}
 
-# List available disk image variants for a host  (e.g. just list-image-variants nixos-wsl)
+# List available disk image variants for a host  (e.g. just list-image-variants nixos-noctalia-vm)
 [group('nix')]
 list-image-variants host:
     #!/usr/bin/env bash
@@ -292,7 +292,7 @@ list-image-variants host:
 
 # Build a platform-specific disk image. Requires explicit host AND variant — no defaults.
 # Usage: just build-image <host> <variant> [extra nixos-rebuild flags]
-# Example: just build-image nixos-wsl amazon
+# Example: just build-image nixos-noctalia-vm amazon
 # WARNING: images can be multiple GB. Run `just list-image-variants <host>` first.
 # Wrapped with nom in passthrough mode (nixos-rebuild doesn't speak internal-json).
 [group('nix')]

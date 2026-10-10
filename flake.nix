@@ -32,7 +32,6 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nixos-wsl.url = "github:nix-community/NixOS-WSL";
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -75,8 +74,10 @@
     # Paseo: daemon + 客户端的自托管 AI coding agent 界面。上游 flake 的
     # nixpkgs 不 follow 的话会引入第二份 nixpkgs (体积翻倍 + Electron/系统库
     # 版本可能分叉), 所以照 umbriel 的写法统一 follows。
-    # 注意: 因为它构建自源码 (buildNpmPackage), 换了 nixpkgs 后上游的
-    # nix/npm-deps.hash 未必匹配 —— 见 modules/ai/paseo.nix 的 npmDepsHash。
+    # buildNpmPackage 要上游的 nix/npm-deps.hash, 由上游 CI 随 package-lock
+    # 一起同步, 照抄无需本地 override。只有换 nixpkgs rev 后 FOD 真的不匹配时
+    # 才要 (overrideAttrs 够不到它, 上游为此留了参数):
+    #   .override { npmDepsHash = "sha256-..."; }
     paseo = {
       url = "github:getpaseo/paseo";
       inputs.nixpkgs.follows = "nixpkgs";

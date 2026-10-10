@@ -1,6 +1,6 @@
 # nix-config
 
-My NixOS config. It uses [denful/den](https://github.com/denful/den), so most features live as aspects that hosts and users opt into. The repo currently covers a MECHREVO laptop, two QEMU VMs, and a WSL2 shell.
+My NixOS config. It uses [denful/den](https://github.com/denful/den), so most features live as aspects that hosts and users opt into. The repo currently covers a MECHREVO laptop and two QEMU VMs.
 
 ## Quick Start
 
@@ -31,7 +31,6 @@ After cloning, run `nix develop` once to install the pre-commit hooks.
 | `mechrevo-nixos-noctalia` | Bare metal (MECHREVO laptop) | x86_64-linux | Umbriel + Noctalia shell + Noctalia Greeter |
 | `nixos-noctalia-vm` | QEMU VM | x86_64-linux | Umbriel + Noctalia shell + Noctalia Greeter |
 | `nixos-headless-vm` | QEMU VM | x86_64-linux | — (headless) |
-| `nixos-wsl` | WSL2 | x86_64-linux | — (terminal-only) |
 
 ## Architecture
 
@@ -130,16 +129,6 @@ Edit host config -> `just build-vm` -> `just run-vm` -> iterate, then deploy to 
 
 > When creating a new VM host, remember `git add` for new files (import-tree only scans git-tracked files — footgun #1 in AGENTS.md).
 
-## Install (WSL2)
-
-```bash
-# Import the WSL tarball (build on bare-metal or VM first)
-just os-build .#nixos-wsl
-tar -czf nixos-wsl.tar.gz -C "$(nix eval --raw .#nixosConfigurations.nixos-wsl.config.system.build.toplevel)" .
-wsl --import nixos-wsl C:\wsl\nixos-wsl nixos-wsl.tar.gz
-wsl -d nixos-wsl
-```
-
 ## Directory Structure
 
 ```
@@ -179,7 +168,6 @@ nix-config/
 | [numtide/nixos-facter](https://github.com/numtide/nixos-facter) | Hardware detection |
 | [NixOS/nixos-hardware](https://github.com/NixOS/nixos-hardware) | Hardware-specific tuning |
 | [Noctalia family](https://noctalia.dev/) | Noctalia shell + Umbriel compositor + Noctalia Greeter — plain nixpkgs NixOS modules plus the native HM module, no flake input |
-| [NixOS-WSL](https://github.com/nix-community/NixOS-WSL) | NixOS on WSL2 |
 | [treefmt-nix](https://github.com/numtide/treefmt-nix) | Multi-language formatting (alejandra, shfmt, shellcheck, deadnix, statix, …) |
 | [cachix/git-hooks.nix](https://github.com/cachix/git-hooks.nix) | Declarative pre-commit hooks |
 | [DeterminateSystems/determinate-nix-action](https://github.com/DeterminateSystems/determinate-nix-action) | Nix installer for GitHub Actions runners |

@@ -428,7 +428,7 @@
     "llama-cpp-ver": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-+JM6Rl8Jeh0n8s7ifzNHGFKefybRnemtf0vRDtcfDbg=",
+        "narHash": "sha256-BMNqpkqPtPy7pO1bJd5eEUrAETnnOIUm2e9VGvjGQFQ=",
         "type": "file",
         "url": "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
       },

@@ -50,7 +50,13 @@
         arjun
         exploitdb
         responder
-        netexec
+        # netexec 暂时摘掉: nixpkgs 的 netexec 把 python 钉在 python312, 而 python312
+        # 是 Hydra 不再构建的旧集合 (本 pin 的默认已经是 python314), 整条闭包 248 个
+        # drv 都得现场构建; 其中 anyio-4.14.2 的测试从 CPython 3.12.15 起就是坏的
+        # (nixpkgs#570271), 于是整个 system switch 构建不出来 (toplevel -> etc ->
+        # home-manager 一路挂在这条链上)。
+        # 等 pin 走过 anyio 4.15.1 (nixpkgs 20f328cd, 2026-10-02 已进 staging) 再放回。
+        # netexec
         python3Packages.impacket
 
         aircrack-ng

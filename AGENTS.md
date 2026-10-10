@@ -129,4 +129,3 @@ explicitly (`{ nixosSecrets, ... }`: the `...` binds nothing).
 
 - New `modules/**/*.nix` files must be **`git add`ed** before evaluation; **import-tree** only scans git-tracked files.
 - A `/nix/store` path that an imperative tool wrote into a dotfile (the `gh` credential helper in `~/.gitconfig` is the usual case) dies at the next `nix store gc`: point those files at the bare command name, or at `/run/current-system/sw/bin/`. A file Nix regenerates each activation carries its store paths safely.
-- Skills for concrete workflows: `.agents/skills/add-aspect`, `.agents/skills/pkgs-by-name-package`, `.agents/skills/noctalia-terminal-theming`, `.agents/skills/commit-conventions`.

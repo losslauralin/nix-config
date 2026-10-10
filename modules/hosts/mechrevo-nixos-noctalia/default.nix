@@ -43,6 +43,7 @@
       desktop._.apps._.obsidian
       desktop._.apps._.hmcl # Minecraft Java 版启动器 (LittleSkin 外置登录)
       desktop._.apps._.obs-studio # OBS Studio: 游戏录像/回放 + 直播推流
+      desktop._.social._.piliplus # B 站第三方客户端 (Flutter; 上游最新版源码构建需更新的 Flutter)
       desktop._.social._.qq
       desktop._.social._.telegram
       desktop._.social._.wechat

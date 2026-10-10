@@ -1,11 +1,11 @@
-# lossilk.desktop._.apps._.hmcl —— HMCL (Hello Minecraft! Launcher): Minecraft Java 版启动器。
+# HMCL (Hello Minecraft! Launcher): Minecraft Java 版启动器。
 #
 # GUI 应用, 纯用户会话语义: 只用 homeManager class, 装在 home.packages。
 # 不写 nixos 半边 —— HMCL 自己管理游戏实例、Java 运行时和 authlib-injector,
 # 没有需要 root 的系统服务或 udev 规则。LWJGL 需要的 glfw3-minecraft、openal、
-# libGL、vulkan-loader, 以及 xrandr(1), 都已经由 nixpkgs 包的 wrapper 写进
-# LD_LIBRARY_PATH / PATH (见 pkgs/by-name/hm/hmcl/package.nix 的 runtimeDeps),
-# 所以不需要在 host 上另开 gaming 切面 (与 apps._.bottles 同一个判断)。
+# libGL、vulkan-loader 都在 nixpkgs 包的 `runtimeDeps` 里 (走 LD_LIBRARY_PATH),
+# xrandr(1) 在 PATH 里, 所以不需要在 host 上另开 gaming 切面
+# (与 apps._.bottles 同一个判断)。
 #
 # 为什么是 HMCL 而不是 PrismLauncher:
 # 目标服务器 (Enigmatica 10, MC 1.21.1 + NeoForge) 用 LittleSkin 做外置登录
@@ -18,16 +18,14 @@
 # system 级的 programs.nix-ld。HMCL 自带 "添加认证服务器 (外置登录)",
 # 直接填 https://littleskin.cn/api/yggdrasil 就行, 零额外二进制、零 nix-ld。
 #
-# Java: nixpkgs 的 hmcl 默认 minecraftJdks = [ hmclJdk jdk25 ], 其中
-# hmclJdk = jdk.override { enableJavaFX = true } 且 jdk = jdk21 —— 也就是
-# Java 21 已经在 wrapper 的 PATH 里, 正好是 NeoForge 21.1 要求的大版本,
-# 因此不需要 override minecraftJdks。
+# Java: nixpkgs 的 hmcl 默认 `minecraftJdks = [ hmclJdk jdk25 ]`,
+# `hmclJdk = jdk.override { enableJavaFX = true; }`, 而 nixpkgs 的默认 `jdk` 是
+# Java 21 —— 正好是 NeoForge 21.1 要求的大版本, 所以不需要 override minecraftJdks。
 # 若 HMCL 仍提示缺 Java 并想自己下载 JRE: 那些是通用 glibc 构建, 在 NixOS 上
 # 同样需要 nix-ld 才能跑, 所以优先在实例设置里手选系统 Java 21。
 #
-# Wayland: 本机是 Wayland-only (Umbriel)。HMCL 的 "使用系统 GLFW" 开关在
-# 高级设置里, 属于应用内状态而不是声明式选项, 这里不写 —— 包 wrapper 已经把
-# glfw3-minecraft 放进 LD_LIBRARY_PATH。
+# Wayland: HMCL 的 "使用系统 GLFW" 开关在高级设置里, 属于应用内状态而不是
+# 声明式选项, 这里不写 (glfw3-minecraft 已在 `runtimeDeps` 里)。
 _: {
   lossilk.desktop._.apps._.hmcl.homeManager = {pkgs, ...}: {
     home.packages = [

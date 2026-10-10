@@ -36,6 +36,7 @@
     users.loss = {};
     includes = with lossilk; [
       desktop._.umbriel-noctalia-desktop
+      nix._.nh # 周期性回收: systemd 跑 `nh clean all` (系统 + 所有用户 profile + gcroots)
       ai._.axonhub._.local
       ai._.paseo-daemon # Paseo daemon: host 级常驻服务, 跑在 loss 用户下
       ai._.paseo # Paseo 桌面客户端: GUI 应用, 只上有桌面的机器

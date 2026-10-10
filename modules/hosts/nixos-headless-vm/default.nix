@@ -34,6 +34,7 @@
     includes = with lossilk; [
       system
       nix
+      nix._.nh # 周期性回收: systemd 跑 `nh clean all`
       networking
       security
       networking._.ssh._.server

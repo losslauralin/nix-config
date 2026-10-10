@@ -13,6 +13,7 @@
     # 由明确 opt-in 的 user（modules/users/loss.nix 中 den.batteries.host-aspects）接收。
     includes = with lossilk; [
       desktop._.umbriel-noctalia-desktop
+      nix._.nh # 周期性回收: systemd 跑 `nh clean all`
       virt._.vm
       ai._.axonhub._.local
       ai._.paseo-daemon # Paseo daemon: host 级常驻服务, 跑在 loss 用户下

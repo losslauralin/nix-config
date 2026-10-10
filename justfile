@@ -147,17 +147,10 @@ store-clean *args="all":
 history:
     nix profile history --profile /nix/var/nix/profiles/system
 
-# Remove old system and home-manager profile generations
-[group('nix')]
-clean:
-    sudo nix profile wipe-history --profile /nix/var/nix/profiles/system
-    nix profile wipe-history --profile "$${XDG_STATE_HOME:-$${HOME}/.local/state}/nix/profiles/home-manager"
-
-# Garbage collect unused nix store entries older than seven days
+# Drop generations and gcroots older than seven days, then collect unreachable store paths
 [group('nix')]
 gc:
-    sudo nix-collect-garbage --delete-older-than 7d
-    nix-collect-garbage --delete-older-than 7d
+    nh clean all --keep-since 7d
 
 # Show all automatic gc roots in the nix store
 [group('nix')]

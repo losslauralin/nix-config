@@ -75,6 +75,16 @@ in {
         experimental-features = ["nix-command" "flakes"];
         warn-dirty = false;
         tarball-ttl = 60 * 60 * 24;
+        # HTTP/2 默认开, 但它是**一条** TCP 连接多路复用: 这条连接被重置, 同一批
+        # 下载全部作废; 而按连接限速的线路上, 一条连接也就只能拿到一份带宽。
+        # 证据: (1) 本机 2026-10-11 对 cache.numtide.com 发 8 个并发 range 请求,
+        # h2 下 6/8 直接连接失败 (curl exit 000), 单发则正常;
+        # (2) NixOS/nix#11352 —— h2 下 curl 报错, http2 = false 是确认可行的绕法;
+        # (3) 有报告称 h2 在限速线路上比 h1.1 慢一个数量级, 关掉后 nix 会按
+        # http-connections (默认 25) 开成多条独立连接。
+        # 国内镜像 0.1s 延迟, 两种协议无所谓; 受影响的是官方和第三方缓存。
+        # 想回退: 删掉这行, 它只影响传输层, 与上面的缓存顺序无关。
+        http2 = false;
         # 列表型选项在模块系统里拼接合并。nixpkgs 默认已带 cache.nixos.org 的
         # URL 与公钥, 某些模块还会再追加一次; 这里去重, 避免重复查询同一个缓存。
         # 但带 ?priority= 的 URL 与不带的是两个不同的 StoreReference, 去重不了 ——

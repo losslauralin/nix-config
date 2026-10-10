@@ -428,11 +428,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1791031785,
-        "narHash": "sha256-2l9d/L+scfV2etUb3OBaMDJIL//hOLEs3czh0m7Mfyw=",
+        "lastModified": 1791519390,
+        "narHash": "sha256-BOOfZyo5PcWBY0w1Usb6xILNNaOc3Hz830f1jRyvaw8=",
         "owner": "SHORiN-KiWATA",
         "repo": "linuxqq-wayland-fix",
-        "rev": "0b59d21cca18c715b14471561627b1b4e732404d",
+        "rev": "01bdc033f9b893847e7c3c4a7a8f9ce1e1143947",
         "type": "github"
       },
       "original": {

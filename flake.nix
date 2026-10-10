@@ -5,12 +5,23 @@
 
   nixConfig = {
     # 与 modules/nix/default.nix 的 nix.settings 保持一致: 前者管系统 rebuild,
-    # 这里管 flake 求值 / 裸 `nix build` 阶段。缓存可用的顺序同理 —— 先第三方
-    # (它们才有上游包的产物), 国内镜像只镜像 cache.nixos.org, 不必在此重复列出。
+    # 这里管 flake 求值 / 裸 `nix build` 阶段。第三方必须带与那边相同的
+    # ?priority= —— Nix 是按 priority 排序的, 不带参数的 numtide 自报 30, 会重新
+    # 爬到国内镜像和 cache.nixos.org (40) 前面, 那份文件里解释过为什么不能这样。
+    # 国内镜像只镜像 cache.nixos.org, 不必在此重复列出。
+    # 生效条件: 这份 nixConfig 的值得先被接受一次 —— 交互式回答 y 会把它记进
+    # ~/.local/share/nix/trusted-settings.json (按值做白名单), 之后照旧生效。
+    # accept-flake-config = true 是另一个路子, 但它全局放行任何 flake 的 nixConfig:
+    # 任何被求值的 flake 都能给你加 substituter 和公钥 —— 别为了省一次提问开它。
+    # 本机管 rebuild / 换包的是 modules/nix/default.nix 生成的 /etc/nix/nix.conf,
+    # 这份只影响 flake 命令自己那一段。
+    # 注意: 在 direnv 下提问会卡 —— 提示由 direnv 起的 nix 进程打出, 它的 stdin
+    # 不是你的 tty。要在自己的终端里回答, 就离开 repo 跑一次 `nix flake check
+    # <repo 路径>`。
     extra-substituters = [
-      "https://nix-community.cachix.org"
-      "https://catppuccin.cachix.org"
-      "https://cache.numtide.com"
+      "https://nix-community.cachix.org?priority=30"
+      "https://catppuccin.cachix.org?priority=31"
+      "https://cache.numtide.com?priority=32"
     ];
     extra-trusted-public-keys = [
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="

@@ -1,8 +1,18 @@
-# 二进制缓存。Nix 按列表顺序依次查询, 第一个命中的生效, 所以顺序即优先级:
-#   1. 第三方 cachix —— 只有它们才有 nix-community / catppuccin / numtide 的构建产物
-#      (den / nixos-hardware / noctalia / umbriel 这类上游包 nixpkgs 官方缓存里没有)。
-#   2. cache.nixos.org —— 官方, 覆盖绝大多数 nixpkgs (含 unstable 里的常见包)。
-#   3. 国内镜像 —— 只镜像 cache.nixos.org, 放最后兜底; 放前面会白问一轮。
+# 二进制缓存。顺序**不是**列表顺序 —— Nix 把所有 substituter 打开后按 priority 升序
+# 稳定排序 (nix 源码 libstore/store-registration.cc: getDefaultSubstituters)。priority
+# 取自 URL 上的 ?priority=, 没写就用该站 /nix-cache-info 自报的值。
+#
+# 这正是要显式写 ?priority= 的原因: 各站自报的是 numtide 30 / cachix 41 /
+# cache.nixos.org 与所有国内镜像 40。numtide 那个 30 比谁都高, 于是它过去写在列表
+# 第几行都没用 —— 永远第一个被问, 每条 nixpkgs 路径都先落到它头上。它 narinfo 要
+# 0.9-1.0s (国内镜像 0.07-0.2s, 官方 0.75s), 并发拉 nar 时还会掉连接
+# (HTTP error 206 / curl 55 "Failed sending data to the peer"), 而 fallback 只能事后
+# 补救, 于是 os-switch 报错。顺序钉死后这类路径根本不会问到它。
+#
+#   10-14 国内镜像: 内容与 cache.nixos.org 相同, 缺的路径 0.1s 就返回 404, 很便宜。
+#   20    cache.nixos.org: 镜像同步滞后于官方时的真值源。
+#   30-32 第三方: 只有它们有 den / umbriel / noctalia 这类非 nixpkgs 产物, 但它们同时
+#         持有大量 nixpkgs 副本 —— 只要排在官方之前, nixpkgs 就又回到它们手上了。
 #
 # 缓存来源都已经官方核实, 不要凭记忆加 key:
 #   - nix-community: https://nix-community.org/cache/
@@ -10,18 +20,26 @@
 #   - numtide:       https://cache.numtide.com (已从 cachix 迁移, 不再是 numtide.cachix.org)
 let
   substituters = [
-    "https://nix-community.cachix.org"
-    "https://catppuccin.cachix.org"
-    "https://cache.numtide.com"
-    "https://cache.nixos.org/"
-    "https://mirrors.ustc.edu.cn/nix-channels/store"
-    "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
-    "https://mirrors.cernet.edu.cn/nix-channels/store"
-    "https://mirror.sjtu.edu.cn/nix-channels/store"
-    "https://mirrors.bfsu.edu.cn/nix-channels/store"
-    # nju 不再列入: 2026-10 起该镜像无响应 (curl 5s 超时), 而 fallback = true 会在
-    # 每个缺失路径上对它重试 5 次 —— 排在前面的镜像全空时, 这份"兜底"变成纯等待。
-    "https://mirror.iscas.ac.cn/nix-channels/store"
+    # 2026-10-11 实测 narinfo: cqupt 0.07s / ustc 0.10s / tuna 0.11s / nju 0.15s /
+    # sjtu 0.18s / cernet 0.23s (302 分发到就近成员站, 联通线路落到 chinanet.ustc)。
+    # 缺的路径在这几个站上都是 0.1s 内 404, 所以镜像放最前面不亏。
+    "https://mirrors.ustc.edu.cn/nix-channels/store?priority=10"
+    "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store?priority=11"
+    "https://mirrors.cqupt.edu.cn/nix-channels/store?priority=12"
+    "https://mirrors.nju.edu.cn/nix-channels/store?priority=13"
+    "https://mirror.sjtu.edu.cn/nix-channels/store?priority=14"
+    "https://mirrors.cernet.edu.cn/nix-channels/store?priority=15"
+    # iscas 不再列入: 2026-10-11 抽查 fmt / cni-plugins / font-alias / bun 四个来自
+    # 真实 switch 的路径全部 404, 同级镜像全部 200 —— 它 nix-cache-info 还在响应,
+    # 但 store 是空的, 留着只会给每个缺失路径白加一次问询。
+    # bfsu / sustech 也不再列入: 实测 302 跳到 tuna, 等于同一个源多绕一跳。
+    # nju 曾因无响应被移除过, 2026-10-11 复测已恢复 (0.15s), 重新列入。
+    "https://cache.nixos.org/?priority=20"
+    # 第三方垫底: narinfo 比国内镜像慢十几倍, 且 numtide 并发不稳, 只该用于我们自己
+    # 搭不出来的上游产物。
+    "https://nix-community.cachix.org?priority=30"
+    "https://catppuccin.cachix.org?priority=31"
+    "https://cache.numtide.com?priority=32"
   ];
 
   # 只列第三方 key。cache.nixos.org-1 必须由这里显式带上: 下面用 mkForce 接管
@@ -59,6 +77,9 @@ in {
         tarball-ttl = 60 * 60 * 24;
         # 列表型选项在模块系统里拼接合并。nixpkgs 默认已带 cache.nixos.org 的
         # URL 与公钥, 某些模块还会再追加一次; 这里去重, 避免重复查询同一个缓存。
+        # 但带 ?priority= 的 URL 与不带的是两个不同的 StoreReference, 去重不了 ——
+        # catppuccin 的上游模块会再追加一份不带参数的 (它没有 API 让我们改 URL),
+        # 那份按自报 41 排到最后, 只会对同一个 cache 多问一次, 影响可忽略。
         substituters = lib.mkForce (lib.unique substituters);
         trusted-public-keys = lib.mkForce (lib.unique trustedPublicKeys);
         builders-use-substitutes = true;

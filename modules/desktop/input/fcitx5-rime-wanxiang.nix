@@ -98,6 +98,20 @@
                 - wanxiang_algebra:/pro/直接辅助
             menu/page_size: 6
             menu/alternative_select_labels: ["1.", "2.", "3.", "4.", "5.", "6."]
+
+            # 固定这几个开关的状态, 省得每次部署/重启都回默认。写法是按下标
+            # 改方案文件 switches 列表里那一项的 reset; 下标是位置, 升级
+            # rime-wanxiang 后开关增减就会移位, 届时要拿数据包里的
+            # wanxiang_pro.schema.yaml 的 switches 顺序重新核对一遍。
+            #   3  emoji           表情开
+            #   5  chaifen_switch  拆分开
+            #   10 注释组 [comment_off, fuzhu_hint, tone_hint] 1 = 辅助开(辅助码提示)
+            #      (辅助码提示和读音提示同一组, 只能开一个)
+            #   12 abbrev          简码开 (上游已 reset: 1, 写出来是为了不随上游默认漂移)
+            switches/@3/reset: 1
+            switches/@5/reset: 1
+            switches/@10/reset: 1
+            switches/@12/reset: 1
         '';
 
         "fcitx5/themes/macos-light-blur/theme.conf".text = ''

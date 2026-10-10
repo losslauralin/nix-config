@@ -1,6 +1,6 @@
 ---
 name: nix-eval-recursion
-description: Infinite recursion in Nix evaluation. Use when an eval aborts with "infinite recursion encountered" (nix eval, nix flake check, a build); when writing or reviewing an overlay (`final: prev:`) whose returned attribute set derives from `final`; when a call must produce an attribute set for flake-parts (`withSystem`, `getSystem`); or when a value is forced earlier than expected because a set pattern demanded it.
+description: Infinite recursion in Nix evaluation. Use when an eval aborts with "infinite recursion encountered" (nix eval, nix flake check, a build); when writing or reviewing an overlay in the final-prev form whose returned attribute set derives from `final`; when a call must produce an attribute set for flake-parts (`withSystem`, `getSystem`); or when a value is forced earlier than expected because a set pattern demanded it.
 ---
 
 # Infinite recursion in Nix evaluation

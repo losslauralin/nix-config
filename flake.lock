@@ -428,13 +428,13 @@
     "llama-cpp-ver": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-BMNqpkqPtPy7pO1bJd5eEUrAETnnOIUm2e9VGvjGQFQ=",
+        "narHash": "sha256-rTKc+V3jGX93XSGOx6JsIqcW9hpM9VDXOi01ajalkSI=",
         "type": "file",
-        "url": "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
+        "url": "https://api.github.com/repos/ggml-org/llama.cpp/git/refs/tags/v0.6.0"
       },
       "original": {
         "type": "file",
-        "url": "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
+        "url": "https://api.github.com/repos/ggml-org/llama.cpp/git/refs/tags/v0.6.0"
       }
     },
     "llm-agents": {

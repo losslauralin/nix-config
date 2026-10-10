@@ -146,6 +146,16 @@
     nixkits = {
       url = "github:Kihara777/NixKits";
       inputs.nixpkgs.follows = "nixpkgs";
+      # 上游把 llama-cpp-ver 钉在 releases/latest —— 一个会动的地址, 上游一发版
+      # 就让我们整个 flake 求值失败 (narHash mismatch), 而那份 35 KB 的 JSON 我们
+      # 一个字节都不用。
+      #
+      # 它只喂 nixkits 的 llama-cpp-rocm, 那里的读法是
+      #   tryEval (fromJSON (readFile f)).tag_name  →  失败就回退 nixpkgs 的版本
+      # 所以换成一个不可变的 JSON 就行, 不需要它还带 tag_name。
+      # 不用 releases/tags/<tag>: 那份 JSON 里的 download_count 会变, 等于换个
+      # 姿势复发。git/refs 的响应没有这类字段。
+      inputs.llama-cpp-ver.url = "file+https://api.github.com/repos/ggml-org/llama.cpp/git/refs/tags/v0.6.0";
     };
   };
 }

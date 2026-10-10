@@ -19,7 +19,8 @@ let
     "https://mirrors.cernet.edu.cn/nix-channels/store"
     "https://mirror.sjtu.edu.cn/nix-channels/store"
     "https://mirrors.bfsu.edu.cn/nix-channels/store"
-    "https://mirror.nju.edu.cn/nix-channels/store"
+    # nju 不再列入: 2026-10 起该镜像无响应 (curl 5s 超时), 而 fallback = true 会在
+    # 每个缺失路径上对它重试 5 次 —— 排在前面的镜像全空时, 这份"兜底"变成纯等待。
     "https://mirror.iscas.ac.cn/nix-channels/store"
   ];
 

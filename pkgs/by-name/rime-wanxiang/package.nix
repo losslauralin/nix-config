@@ -17,11 +17,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     })
     (fetchurl {
       # 大模型语法包 (必装组件): 所有版本用户均必须下载, 与方案文件放一起.
-      # 上游只有 LTS release tag, 内容不定期覆盖更新, hash 失效时重新 prefetch.
-      # 最近一次: 2026-10-01 上游原地重传该 asset (release 本身是 2025-12-07 发的),
-      # 于是构建报 hash mismatch。409 MB 的文件钉不住, 也不能进 git —— 只能重 prefetch。
+      # 上游只有 tool / dict-nightly / LTS 三个滚动 tag, 没有版本化 release, 这个
+      # asset 会被原地重传, hash 定期失效 (2026-10-01, 2026-10-09 各中过一次)。
+      # 重钉不用再下那近 400 MB: GitHub 的 asset API 直接给 sha256 digest, 转成 SRI
+      # 后与构建报出的 got 对一下就行; 文件本身进不了 git。
       url = "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram";
-      hash = "sha256-hzy7s1n89N+LIAGDaD3ci+ezIerEyGT40sf8MTbUJ58=";
+      hash = "sha256-YWnzXUiqEBjm7/0Wy2rgfzB5ZM/+XYx5uX+vIWRpO+w=";
     })
   ];
 

@@ -9,7 +9,7 @@ Adapted from [`eric-design-skill`](https://github.com/AkaraChen/eric-design-skil
 
 The reader is tired and has a task. Clear and brief beats clever. **Delete every word that does no work** — in that order: delete, reuse what the repo already has, then add.
 
-Scope: this skill is text a human reads. Text an agent reads (a skill, `AGENTS.md`, a pointer line) belongs to `writing-for-agents`; commit messages to `commit-conventions`.
+Scope: this skill is text a human reads. Text an agent reads — a skill, `AGENTS.md`, a pointer line — and commit messages are outside it.
 
 ## Recon the voice first
 
@@ -66,5 +66,5 @@ Keep it calm and literal, and phrase the action positively: `只删 .desktop` ov
 
 - A review is read-only; write the edit when the user also asks for the implementation.
 - Wording never licenses behavior. A comment that no longer matches the code is a code question — put the question before rewriting either half.
-- One file, one owner: skill and `AGENTS.md` text goes to `writing-for-agents`, commit messages to `commit-conventions`. Neither is restated here.
+- One file, one owner: a rule stated here is not restated in the comments it governs, and commit messages stay out of this file.
 - A `HIGH` found in a file the user did not ask about gets reported, not fixed.

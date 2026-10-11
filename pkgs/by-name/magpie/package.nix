@@ -6,14 +6,25 @@
 # 上游那个二进制会自更新。它判断"能不能更新"看的是 Writable(dir) ||
 # CanElevate() —— Linux 上 CanElevate() 只是看 PATH 里有没有 pkexec, NixOS 有,
 # 于是 store 路径里它也认为可以更新: 默认 6 小时查一次 feed, 拿到新版本后在
-# 退出时经 pkexec 覆盖 /nix/store/.../bin/magpie, 那会让这个 path 的内容与 Nix
-# 记录的 hash 不一致 (输入侧没有任何开关能关掉它, 只有 MAGPIE_UPDATE_FEED 能改
-# feed 地址)。
+# 退出时经 pkexec 覆盖解析出来的那个文件 (wrapProgram 之后是 bin/.magpie-wrapped),
+# 那会让这个 path 的内容与 Nix 记录的 hash 不一致 —— 而且重建修不回来: path 名与
+# hash 都没变, Nix 认为它已经在了。输入侧没有开关能关掉它, 只有 MAGPIE_UPDATE_FEED
+# 能改 feed 地址。
 #
-# stripped 的 Go 二进制 patch 不进去, 源码可以。nix-store-guard.patch 把上游
-# 已有的"由 Homebrew 安装"拒绝分支扩到 store 路径: `magpie update` 输出
-# "已由 Nix 安装", GUI 那条 placeExe/exeStuck 也把 store 判为不可更新, 于是它
-# 只报状态、不下载、不提权。
+# stripped 的 Go 二进制 patch 不进去, 源码可以。nix-store-guard.patch 三处:
+#
+# - update_cli.go: 把上游已有的"由 Homebrew 安装"拒绝分支扩到 store 路径,
+#   `magpie update` 报"已由 Nix 安装", 不下载不提权。
+# - internal/gui/scheme_linux.go 的 registerScheme(): 它原本在 GUI 启动时往
+#   $XDG_DATA_HOME/applications 写一份 desktop entry, Exec 是本进程解析出的 store
+#   路径 —— 那是 imperative 工具写进 dotfile 的 store 路径, gc 一收 launcher 里那条
+#   就悬空, 而且起不来也就再没法自愈。写文件那段去掉了, 保留后面 xdg-mime default
+#   那次调用: 于是 launcher 命中的是包里 share/applications 那份 (Exec=magpie, 裸
+#   命令名), 随 profile 走, GC 安全。
+# - internal/gui/update.go 的 exeStuck(): 意图是让 GUI 那条自更新路也把 store 判为
+#   不可更新, 但这行现在是空转的 —— 它把 NixStore 加进了"返回空串 = 可以就地替换"
+#   的那条分支, 方向反了, 于是 GUI 仍会下载、stage、给出"重启以更新"。要真堵上得让
+#   它在 store 时返回一个非空的 stuck 理由。
 {
   lib,
   buildGoModule,
@@ -66,6 +77,10 @@ buildGoModule (finalAttrs: {
 
   # 上游 install.sh 手写的那份 desktop entry 和图标, 并进包本身而不是靠
   # activation script 往外拷。Exec 用裸命令名, 不落 store 路径。
+  #
+  # 这份 entry 是 launcher 唯一命中的那份: 上游自己往 $XDG_DATA_HOME 写的那份由
+  # nix-store-guard.patch 去掉了 (理由见文件开头)。所以 Exec 是裸名这件事是有承重
+  # 的 —— 改成 store 路径就等于把 GC 悬空那个坑请回来。
   #
   # 图标按 hicolor 的 index.theme 声明分档装, 不能只装一档。图标查找是按主题的
   # index.theme `Directories=` 那张表逐目录找 <名字>.png 的, 表里没有的档名等于

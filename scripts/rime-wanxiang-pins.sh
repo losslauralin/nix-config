@@ -12,6 +12,9 @@
 #   ./scripts/rime-wanxiang-pins.sh --update # 升到上游 latest: version + 两个 hash 一次改完
 #
 # 需要已登录的 gh(顺便避开 GitHub 匿名限流)。
+#
+# 退出码: 0 = pin 有效; 1 = pin 确定过期; 2 = 检查做不了(离线 / gh 没登录 / API 失败)。
+# 分开是为了让 os-switch 能只对 1 拦人 —— 离线时 nh 照样能跑, 不该被挡。
 set -euo pipefail
 
 mode="check"
@@ -31,6 +34,10 @@ esac
 
 say() { printf '%s\n' "$*"; }
 die() {
+  printf 'error: %s\n' "$*" >&2
+  exit 2
+}
+stale_error() {
   printf 'error: %s\n' "$*" >&2
   exit 1
 }
@@ -100,7 +107,7 @@ fi
 
 if ((stale || bump)); then
   if [[ $mode == check ]]; then
-    die "pin 过期 (nix 要到构建时才会发现, 且得先把 398 MB 下完): 跑 $0 --write 重钉 hash, 或 $0 --update 连版本一起升"
+    stale_error "pin 过期 (nix 要到构建时才会发现, 且得先把 398 MB 下完): 跑 $0 --write 重钉 hash, 或 $0 --update 连版本一起升"
   fi
 
   if ((bump)); then

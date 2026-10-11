@@ -9,9 +9,26 @@ help:
     just -l
 
 # NH NixOS switch workflow [args]  (e.g. just os-switch .#mechrevo-nixos-noctalia --ask)
+# 先查 rime-wanxiang 的 pin 再切: 上游那个语法包是原地重传的滚动 asset, 一旦被重传,
+# 仓库里的 hash 就烂了, 而 nix 要到构建时才发现 —— 那时已经白下了 398 MB, 报的是
+# hash mismatch。检查本身做不了(离线 / gh 没登录)时只警告, 不拦: 那种情况 nh 照样能跑。
 [group('nix')]
 os-switch *args:
-    nh os switch {{ args }}
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if [[ ${WANXIANG_CHECK:-1} == 1 ]]; then
+      status=0
+      ./scripts/rime-wanxiang-pins.sh || status=$?
+      if ((status == 1)); then
+        echo "→ 先跑: just wanxiang-repin (或 just wanxiang-update); 明知要跳过检查: WANXIANG_CHECK=0 just os-switch" >&2
+        exit 1
+      elif ((status != 0)); then
+        echo "warning: 跳过 wanxiang pin 检查 (exit $status)" >&2
+      fi
+    fi
+
+    exec nh os switch {{ args }}
 
 # NH NixOS build workflow [args]
 [group('nix')]

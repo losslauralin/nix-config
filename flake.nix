@@ -89,11 +89,14 @@
     # 钉 release tag, 不跟默认分支: 裸 url 会让 lock 漂到未发布的 master
     # commit 上 (曾经漂到 v0.11.2 之后 21 个 commit)。升级 = 改这个 tag。
     #
-    # tag 必须跟 pin 的 nixpkgs 里的 paseo 同版 (现在是 0.11.1): desktop
-    # 用 .override { paseo = pkgs.paseo; } 复用 nixpkgs 的 npmDeps, 而那是
-    # 某个 package-lock.json 的 npm 缓存, 版本错开就对不上。
+    # tag 必须跟 pin 的 nixpkgs 里 pkgs.paseo 的版本一致 (现在两边都是 0.11.2):
+    # desktop 用 .override { paseo = pkgs.paseo; } 借 nixpkgs 那份 npmDeps, 而
+    # 那是某个 package-lock.json 的 npm 缓存 —— 版本错开就对不上, 上游
+    # desktop-package.nix 也把 "Same lockfile, same content" 写成前提。两侧都
+    # 没有工具盯着: tag 引用 nix flake update 不会动, nixpkgs 那侧随 nixpkgs
+    # 自己走, 所以改版本时两处一起看。
     paseo = {
-      url = "github:getpaseo/paseo/v0.11.1";
+      url = "github:getpaseo/paseo/v0.11.2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

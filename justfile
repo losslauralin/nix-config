@@ -127,14 +127,15 @@ run-vm host *args:
     [[ -x $runner ]] || { echo "missing $runner — run: just build-vm {{ host }}" >&2; exit 1; }
     exec "$runner" {{ args }}
 
-# 更新指定的 flake input 和/或本地包, 名字自动分辨 (input -> nix flake update, 本地包 -> nix-update)
+# 更新指定的 flake input 和/或本地包, 名字自动分辨
+# (input -> nix flake update, 本地包 -> nix-update, rime-wanxiang -> rime-wanxiang-pins.sh)
 [group('nix')]
 up *names:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # 空参数故意什么都不做: 那等于全部 input 一起动 + flake.lock 直接提交, 手滑的代价太大,
-    # 所以全量必须写成 `just up all`。
+    # 空参数故意什么都不做: 那等于全部 input 一起动 + 一串提交, 手滑的代价太大, 所以全量
+    # 必须写成 `just up all`。
     #
     # 参数只从插值来: shebang recipe 拿不到 $@ (just 不传位置参数), 所以先把它还原成位置
     # 参数, 后面按名字分发才写得了。`just up` 无参时这行就是 `set --`, $# 还是 0。
@@ -143,16 +144,21 @@ up *names:
     if [[ $# == 0 ]]; then
       {
         echo "用法: just up all|<名字>..."
-        echo "  all      全部 flake input + 全部能推的本地包"
-        echo "  <名字>   flake.lock 里的 input 名, 或 pkgs/by-name 里带 updateScript 的包"
+        echo "  all      全部 flake input + 全部能被 up 推的包"
+        echo "  <名字>   flake.lock 里的 input 名, 或 pkgs/by-name 里能被 up 推的包"
       } >&2
       exit 1
     fi
 
-    # 两类名单都问机器, 不靠前缀约定 —— input 取自 flake.lock 里 root inputs 的键 (跳过
-    # follows 那种数组值); 本地包问 nix 有没有 updateScript, 别 grep 包文件:
-    # pkgs/by-name/rime-wanxiang/package.nix 的注释里就写着 "passthru.updateScript" (那条
-    # 说的正是故意不写), 而 aghub 把赋值放在 passthru 块里, grep 两种写法都会认错。
+    # 三类名单都问机器, 不靠前缀约定:
+    #   - input 取自 flake.lock 里 root inputs 的键 (跳过 follows 那种数组值);
+    #   - 本地包问 nix 有没有 updateScript, 别 grep 包文件:
+    #     pkgs/by-name/rime-wanxiang/package.nix 的注释里就写着 "passthru.updateScript" (那条
+    #     说的正是故意不写), 而 aghub 把赋值放在 passthru 块里, grep 两种写法都会认错;
+    #   - rime-wanxiang 是唯一的第三类, 只能写死在这: 它两个源的 src 都不是版本可插值的
+    #     (release tag + 一个原地重传的滚动 asset), nix-update 推不动, 升级路径是
+    #     scripts/rime-wanxiang-pins.sh —— 走 gh 的 asset digest, 不下载那 398 MB。正因为
+    #     如此它故意不写 updateScript, 上面那条问不出来。
     mapfile -t input_names < <(
       jq -r '. as $l | $l.nodes.root.inputs | to_entries[]
              | select(.value | type == "string") | .key' flake.lock
@@ -162,9 +168,10 @@ up *names:
         --apply 'p: builtins.filter (n: p.${builtins.currentSystem}.${n} ? updateScript) (builtins.attrNames p.${builtins.currentSystem})' \
       | jq -r '.[]'
     )
+    special_pkgs=(rime-wanxiang)
 
     if [[ $# == 1 && $1 == all ]]; then
-      names=("${input_names[@]}" "${local_pkgs[@]}")
+      names=("${input_names[@]}" "${local_pkgs[@]}" "${special_pkgs[@]}")
     elif [[ " $* " == *" all "* ]]; then
       echo "all 是通配, 不能跟具体名字一起给" >&2
       exit 1
@@ -183,16 +190,26 @@ up *names:
 
     inputs=()
     locals=()
+    specials=()
     unknown=()
     for n in "${names[@]}"; do
+      # 一个名字同时落进两类 = 怎么推都有一半是猜的, 直接停。现在不该发生 (rime-wanxiang
+      # 故意没有 updateScript, 进不了 local_pkgs), 哪天有人给它补上就会撞到这里。
+      classes=0
+      contains "$n" "${input_names[@]}" && classes=$((classes + 1))
+      contains "$n" "${local_pkgs[@]}" && classes=$((classes + 1))
+      contains "$n" "${special_pkgs[@]}" && classes=$((classes + 1))
+      if ((classes > 1)); then
+        echo "$n 同时属于多类名单, 拒绝猜" >&2
+        exit 1
+      fi
+
       if contains "$n" "${input_names[@]}"; then
-        if contains "$n" "${local_pkgs[@]}"; then
-          echo "$n 既是 flake input 又是本地包, 拒绝猜" >&2
-          exit 1
-        fi
         inputs+=("$n")
       elif contains "$n" "${local_pkgs[@]}"; then
         locals+=("$n")
+      elif contains "$n" "${special_pkgs[@]}"; then
+        specials+=("$n")
       else
         unknown+=("$n")
       fi
@@ -203,19 +220,34 @@ up *names:
       {
         echo "不认识: ${unknown[*]}"
         echo "flake input: ${input_names[*]}"
-        echo "能推的本地包: ${local_pkgs[*]}"
-        echo "gf / piliplus 的 src 不是版本可插值的, 推不动; rime-wanxiang 走 just wanxiang-update"
+        echo "能被 up 推的包: ${local_pkgs[*]} ${special_pkgs[*]}"
+        echo "gf / piliplus 的 src 不是版本可插值的, 推不动"
       } >&2
       exit 1
     fi
 
-    # 先 input 后本地包: flake.lock (以及 paseo 对齐时一起动的 flake.nix) 在这里提交,
-    # 本地包的改动留在工作区, 末尾打印 diff。
+    # up 跑完不该留脏东西: flake.lock (+ paseo 对齐时一起动的 flake.nix) 一个提交, 每个被
+    # 推的包各一个提交 —— 分类提交, 不是全塞进一个。
     #
     # 不能用 nix 的 --commit-lock-file: nixpkgs 一动, pkgs.paseo 的版本就可能越过 paseo
     # input 钉的 tag, 而那个状态会被 modules/ai/paseo.nix 的断言拒绝评估 —— 不能提交
     # 进去。顺序改成: 写 lock -> 对齐 paseo -> 一起提交。脚本(见 scripts/paseo-pins.sh)
     # 只在真改了 flake.nix 时把文件名打到 stdout; 没改就只交 flake.lock。
+    #
+    # 例外是**开跑前就脏**的包文件: git 是按文件提交的, 提交一个本来就带在途改动的
+    # package.nix 会把那些改动一起卷进去, 所以只留在工作区并打印 (末尾那条 status 就是
+    # 给它们留的)。flake.nix 那边由 paseo-pins.sh 自己挡 (脏着就拒绝 --align)。
+    mapfile -t dirty_before < <(git status --porcelain -- pkgs/by-name | cut -c4-)
+
+    commit_pkg() {  # <包名>, 路径按 by-name 约定推出来
+      local name=$1 path="pkgs/by-name/$1/package.nix"
+      if contains "$path" "${dirty_before[@]}"; then
+        echo "$path 开跑前就有未提交改动, 不替它提交" >&2
+      elif ! git diff --quiet -- "$path"; then
+        git commit -m "chore($name): update" -- "$path"
+      fi
+    }
+
     if ((${#inputs[@]})); then
       nix flake update "${inputs[@]}"
 
@@ -233,18 +265,26 @@ up *names:
       fi
 
       if ((commit_it)); then
-        msg=(-m 'flake.lock: Update')
-        if [[ -n $aligned ]]; then
-          msg+=(-m 'The paseo input tag follows nixpkgs, so the desktop keeps borrowing pkgs.paseo npmDeps.')
-        fi
-        git commit "${msg[@]}" -- "${paths[@]}"
+        git commit -m 'chore(packages): update flake inputs' -- "${paths[@]}"
       fi
     fi
+
     for p in "${locals[@]}"; do
       nix-update --flake "$p"
+      commit_pkg "$p"
     done
-    if ((${#locals[@]})); then
-      git diff --stat -- pkgs/by-name
+
+    for p in "${specials[@]}"; do
+      case "$p" in
+      rime-wanxiang) ./scripts/rime-wanxiang-pins.sh --update ;;
+      esac
+      commit_pkg "$p"
+    done
+
+    # 剩下的脏 = 开跑前就脏、up 没动的那些, 明说一句, 免得"up 完了工作区还有东西"看着像漏了。
+    if [[ -n $(git status --porcelain -- pkgs/by-name) ]]; then
+      echo "仍留在工作区 (开跑前就脏, 未提交):" >&2
+      git status --short -- pkgs/by-name >&2
     fi
 
 # Update common Nixpkgs inputs when this flake defines them

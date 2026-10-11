@@ -8,6 +8,6 @@
 # 代价: 这些二进制没有构建来源, 库在运行时按名字解析, 不受 nixpkgs 版本钉住 ——
 # store 里的库一升级它们可能就断, 而且没有 rebuild 跟着走。Nix 自己构建的软件
 # 不受影响, 它们照旧走 store 里的解释器; 这里只在没人给路径的时候接手。
-{lossilk, ...}: {
+_: {
   lossilk.system._.nix-ld.nixos.programs.nix-ld.enable = true;
 }

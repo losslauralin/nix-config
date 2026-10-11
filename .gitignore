@@ -12,10 +12,13 @@
 .claude/settings.local.json
 .claude/memory/
 .claude/plans/
-# `skills add` mirrors .agents/skills into .claude/skills as symlinks.
+# The skill hub (aghub) mirrors .agents/skills into .claude/skills as copies.
 # The real skills live in .agents/skills and are edited in place here,
 # so this mirror is derived state, not a second source of truth.
 .claude/skills/
+# A hub transaction leaves one lock per skill it moved and does not always
+# clear it, which would otherwise show up as an untracked file forever.
+.agents/skills/.*.aghub-skill-transaction.lock
 .cunzhi-memory/
 .spec-workflow/
 .trellis/

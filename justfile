@@ -137,6 +137,22 @@ up-nix:
 override-pkgs hash:
     nix flake update --commit-lock-file nixpkgs --override-input nixpkgs github:NixOS/nixpkgs/{{ hash }}
 
+# 检查 rime-wanxiang 两个上游 asset 的 hash 是否还对得上（不下载任何东西）
+# 第二个源是原地重传的滚动 asset, 上游一改仓库里的 hash 就烂, 而 nix 只会在构建时发现
+[group('nix')]
+wanxiang-check:
+    ./scripts/rime-wanxiang-pins.sh
+
+# 同上, 但把 package.nix 里过期的 hash 直接改掉
+[group('nix')]
+wanxiang-repin:
+    ./scripts/rime-wanxiang-pins.sh --write
+
+# 升 rime-wanxiang 到上游 latest: version + 两个 hash 一次改完
+[group('nix')]
+wanxiang-update:
+    ./scripts/rime-wanxiang-pins.sh --update
+
 # NH store/profile cleanup workflow. Default subcommand: all.
 [group('nix')]
 store-clean *args="all":

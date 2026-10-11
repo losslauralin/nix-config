@@ -2,7 +2,6 @@
   lib,
   fetchurl,
   stdenvNoCC,
-  nix-update-script,
   unzip,
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
@@ -46,7 +45,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  passthru.updateScript = nix-update-script {};
+  # 故意不写 passthru.updateScript: `nix-update-script {}` 展开出来就是一个裸的
+  # nix-update 可执行文件（不带 --flake / 不带 attr / 不带 --url），它按 nix-update
+  # 的 run_update_script 契约在包目录里跑、从 UPDATE_NIX_ATTR_PATH 取属性名，而且
+  # nix-update 只读 `pkg.src`。本包是 `srcs` 两源、其中一个是原地重传的滚动 asset，
+  # 那条路既走不到也更新不了任何东西 —— 挂着只会让人以为这里有自动化。
 
   meta = {
     description = "Wanxiang Rime data (Moqi auxiliary codes) with LTS grammar model";

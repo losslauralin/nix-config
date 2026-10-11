@@ -60,6 +60,7 @@
       security._.sops
       system._.boot._.plymouth # 图形启动画面 / quiet boot
       system._.filesystems._.ntfs # Windows 数据盘按需挂载支持
+      system._.nix-ld # 通用 Linux 二进制 (npm/bun 全局装的 CLI) 的运行垫片
       system._.peripherals._.bluetooth # 真机蓝牙外设支持
       system._.power-mgmt # 笔记本电源模式 / thermal / upower
       networking._.clash-verge # Clash Verge Rev GUI: TUN 走 root 特权服务 (非 setuid)

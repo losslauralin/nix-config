@@ -1,0 +1,85 @@
+# magpie —— 给本机每个 AI 编码 agent 挑模型用的桌面应用。
+#
+# 上游把构建产物放在单独的 yetone/magpie-releases 仓库 (dmg/zip/exe/裸 ELF),
+# 源码在 yetone/magpie (MIT)。这里走源码构建, 理由不是偏好:
+#
+# 上游那个二进制会自更新。它判断"能不能更新"看的是 Writable(dir) ||
+# CanElevate() —— Linux 上 CanElevate() 只是看 PATH 里有没有 pkexec, NixOS 有,
+# 于是 store 路径里它也认为可以更新: 默认 6 小时查一次 feed, 拿到新版本后在
+# 退出时经 pkexec 覆盖 /nix/store/.../bin/magpie, 那会让这个 path 的内容与 Nix
+# 记录的 hash 不一致 (输入侧没有任何开关能关掉它, 只有 MAGPIE_UPDATE_FEED 能改
+# feed 地址)。
+#
+# stripped 的 Go 二进制 patch 不进去, 源码可以。nix-store-guard.patch 把上游
+# 已有的"由 Homebrew 安装"拒绝分支扩到 store 路径: `magpie update` 输出
+# "已由 Nix 安装", GUI 那条 placeExe/exeStuck 也把 store 判为不可更新, 于是它
+# 只报状态、不下载、不提权。
+{
+  lib,
+  buildGoModule,
+  fetchFromGitHub,
+  nix-update-script,
+  pkg-config,
+  fontconfig,
+  gtk3,
+  webkitgtk_4_1,
+}:
+buildGoModule (finalAttrs: {
+  pname = "magpie";
+  version = "0.1.1184";
+
+  src = fetchFromGitHub {
+    owner = "yetone";
+    repo = "magpie";
+    rev = "dde3a31a3d825de3dbbcfd614e20c386e83f0d03";
+    hash = "sha256-aSKjk+HCMksiSrYyf80nPU3j4DC4lf52XaEpTZelscE=";
+  };
+
+  vendorHash = "sha256-RevP93sHMwgwQxSh4WzKkNIupNQhU/sP3b/g/lpMS+E=";
+
+  # 照上游自己的 recipe (Makefile 的 release-linux): TAGS 在 Linux 上加 gtk3
+  # —— wails v3 默认走 GTK4 + WebKitGTK6, 这个 tag 才是 GTK3 + WebKitGTK 4.1;
+  # LDFLAGS 把版本号注进 main.version。buildGoModule 已经带 -trimpath。
+  tags = ["production" "gtk3"];
+  ldflags = ["-s" "-w" "-X main.version=${finalAttrs.version}"];
+
+  # cgo 面很小: `#cgo pkg-config: fontconfig`、`gtk+-3.0`, 加 wails v3 的
+  # webkit2gtk-4.1。前端是提交进仓库再 go:embed 的, 不需要 node/npm。
+  nativeBuildInputs = [pkg-config];
+  buildInputs = [
+    fontconfig
+    gtk3
+    webkitgtk_4_1
+  ];
+
+  patches = [./nix-store-guard.patch];
+
+  # 上游的测试是集成测试: 自己起网关、WebDAV 服务器、去 feed 查新版本、下载
+  # release, 在构建沙箱里跑不过 (实测 FAIL github.com/yetone/magpie)。上游自己的
+  # release workflow 也不跑它 —— Linux 那个 job 构建完是直接启动应用 curl 网关。
+  # 要开就把 doCheck 去掉, 然后把失败的用例逐个看一遍。
+  doCheck = false;
+
+  # 上游 install.sh 手写的那份 desktop entry 和图标, 并进包本身而不是靠
+  # activation script 往外拷。Exec 用裸命令名, 不落 store 路径。
+  postInstall = ''
+    install -Dm444 ${./magpie.desktop} $out/share/applications/magpie.desktop
+    install -Dm444 internal/gui/icon-1024.png \
+      $out/share/icons/hicolor/1024x1024/apps/magpie.png
+  '';
+
+  passthru.updateScript = nix-update-script {};
+
+  meta = {
+    description = "Pick the model each AI coding agent on your machine uses";
+    longDescription = ''
+      终端与桌面两用: `magpie` 起桌面应用, 也算网关 (默认 127.0.0.1:3425)。
+      本包由源码构建并带 store 护栏, 覆盖上游的自更新行为; 原因见文件开头的注释。
+    '';
+    homepage = "https://usemagpie.ai/";
+    license = lib.licenses.mit;
+    mainProgram = "magpie";
+    platforms = lib.platforms.linux;
+    maintainers = [];
+  };
+})

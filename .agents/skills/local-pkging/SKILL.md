@@ -106,4 +106,4 @@ An aspect is only *defined* when its file is imported by import-tree, and only *
 | `advanced-fhs-env.md` | `autoPatchelf` fails outright |
 | `appimage.md` | the upstream artifact is an AppImage |
 | `self-updating-apps.md` | the app replaces its own binary at runtime |
-| `gtk-webview-nixos-fix` (skill) | a GTK/WebKitGTK app renders wrong while its backend is healthy |
+| `gtk-webview-nixos-fix` (skill) | a GTK/WebKitGTK app renders wrong, or dies when a dialog opens, while its backend is healthy |

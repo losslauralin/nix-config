@@ -209,9 +209,36 @@ up *names:
       exit 1
     fi
 
-    # 先 input 后本地包: flake.lock 由 nix 直接提交, 本地包的改动留在工作区, 末尾打印 diff。
+    # 先 input 后本地包: flake.lock (以及 paseo 对齐时一起动的 flake.nix) 在这里提交,
+    # 本地包的改动留在工作区, 末尾打印 diff。
+    #
+    # 不能用 nix 的 --commit-lock-file: nixpkgs 一动, pkgs.paseo 的版本就可能越过 paseo
+    # input 钉的 tag, 而那个状态会被 modules/ai/paseo.nix 的断言拒绝评估 —— 不能提交
+    # 进去。顺序改成: 写 lock -> 对齐 paseo -> 一起提交。脚本(见 scripts/paseo-pins.sh)
+    # 只在真改了 flake.nix 时把文件名打到 stdout; 没改就只交 flake.lock。
     if ((${#inputs[@]})); then
-      nix flake update "${inputs[@]}" --commit-lock-file
+      nix flake update "${inputs[@]}"
+
+      aligned=""
+      if contains nixpkgs "${inputs[@]}"; then
+        aligned=$(./scripts/paseo-pins.sh --align) || exit 1
+      fi
+
+      paths=(flake.lock)
+      commit_it=0
+      git diff --quiet -- flake.lock || commit_it=1
+      if [[ -n $aligned ]]; then
+        paths+=("$aligned")
+        commit_it=1
+      fi
+
+      if ((commit_it)); then
+        msg=(-m 'flake.lock: Update')
+        if [[ -n $aligned ]]; then
+          msg+=(-m 'The paseo input tag follows nixpkgs, so the desktop keeps borrowing pkgs.paseo npmDeps.')
+        fi
+        git commit "${msg[@]}" -- "${paths[@]}"
+      fi
     fi
     for p in "${locals[@]}"; do
       nix-update --flake "$p"
@@ -234,6 +261,19 @@ override-pkgs hash:
 [group('nix')]
 outdated:
     ./scripts/flake-outdated.sh
+
+# 检查 paseo input 的 tag 是否与 nixpkgs 里的 pkgs.paseo 同版 —— desktop 借它的
+# npmDeps, 错版时 npm ci 对不上, 而构建要先下完 2.5 GiB 的 npm FOD 才走到那一步
+# (只读, 不改任何文件; 不一致非 0 退出)
+[group('nix')]
+paseo-check:
+    ./scripts/paseo-pins.sh
+
+# 同上, 但直接把 flake.nix 里 paseo input 的 tag 改成 nixpkgs 那一版并重锁
+# (stdout 那一行是给 `just up` 的信号, 手跑时丢掉)
+[group('nix')]
+paseo-align:
+    ./scripts/paseo-pins.sh --align >/dev/null
 
 # 检查 rime-wanxiang 两个上游 asset 的 hash 是否还对得上（不下载任何东西）
 # 第二个源是原地重传的滚动 asset, 上游一改仓库里的 hash 就烂, 而 nix 只会在构建时发现

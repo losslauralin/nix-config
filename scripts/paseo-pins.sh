@@ -57,6 +57,10 @@ url_prefix='github:getpaseo/paseo/v'
 
 # 两侧版本一次问出来。getFlake 读的是**工作区**(脏树照读), 所以不必先提交; 解析用的
 # 是 flake.lock 里已锁定的 rev, 不需要 gh/token。
+#
+# 单引号是故意的: 下面 expr 里的 ${...} 是 Nix 的字符串插值, 正该原样交给 nix, 不该由
+# shell 展开 —— 所以这条 SC2016 关掉, 而不是改用双引号。
+# shellcheck disable=SC2016
 pair=$(nix eval --impure --raw --expr '
   let
     f = builtins.getFlake (toString ./.);
@@ -90,12 +94,12 @@ matches=$(grep -c "$url_prefix" "$flake_file" || true)
 git diff --quiet -- "$flake_file" ||
   die "$flake_file 有未提交改动 —— 对齐要连它一起提交, 会和你的改动混在一起。先收掉 (提交或 stash) 再跑。"
 
-old_tag=$(sed -n "s|.*$url_prefix\([^\"]*\)\".*|\1|p" "$flake_file" | head -1)
-sed -i "s|$url_prefix[^\"]*|$url_prefix$nixpkgs_version|" "$flake_file"
+old_tag=$(sed -n "s|.*${url_prefix}\([^\"]*\)\".*|\1|p" "$flake_file" | head -1)
+sed -i "s|${url_prefix}[^\"]*|${url_prefix}${nixpkgs_version}|" "$flake_file"
 
 if ! out=$(nix flake update paseo 2>&1); then
   # 半成品不能留: 先把 tag 还原回去再报错。
-  sed -i "s|$url_prefix[^\"]*|$url_prefix$old_tag|" "$flake_file"
+  sed -i "s|${url_prefix}[^\"]*|${url_prefix}${old_tag}|" "$flake_file"
   printf '%s\n' "$out" >&2
   die "改完 tag 后 nix flake update paseo 失败, $flake_file 已还原。若是 GitHub API 限流 (403), 带上 gh 的 token 重试: NIX_CONFIG=\"access-tokens = github.com=\$(gh auth token)\""
 fi

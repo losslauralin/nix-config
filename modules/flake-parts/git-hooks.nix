@@ -7,7 +7,7 @@
 #
 #   pre-commit  → treefmt (--fail-on-change): format + static lint
 #
-# Heavy validation (`nix flake check`) is deferred to GitHub Actions.
+# Heavy validation (`nix flake check`) is not part of any hook.
 # Run `nix flake check --no-warn-dirty` manually before push when desired.
 #
 # Hooks are installed automatically when entering the devshell

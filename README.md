@@ -55,15 +55,15 @@ modules/
 
 ## Workflow
 
-Validation runs in two places: local hooks from `nix develop`, and GitHub Actions. The `justfile` is the entry point for both humans and CI.
+Validation is local: hooks installed by `nix develop`, plus `just` recipes. Nothing runs it for you on push — `just check` before pushing when it matters.
 
-| Stage | Local | CI |
-|---|---|---|
-| Format + static lint (alejandra, deadnix, statix, shfmt, shellcheck, ruff, ...) | `pre-commit` -> `treefmt --fail-on-change` (installed by `nix develop`) | covered by `nix flake check` |
-| Module / package / overlay evaluation | manual `just check` before push when desired | `nix flake check --no-warn-dirty` |
-| Authoritative gate | hooks + `just check-all` | `.github/workflows/check.yml` (ubuntu + determinate-nix-action v3 + magic-nix-cache v14) |
+| Stage | How |
+|---|---|
+| Format + static lint (alejandra, deadnix, statix, shfmt, shellcheck, ruff, ...) | `pre-commit` -> `treefmt --fail-on-change`, installed by `nix develop` |
+| Module / package / overlay evaluation | `just check` (`nix flake check`) |
+| Authoritative gate | `just check-all` — formatting plus `nix flake check` |
 
-CI runs the full `nix flake check`. It cannot use `--no-build` because the catppuccin Home Manager bottom module goes through IFD; magic-nix-cache keeps the cost tolerable. Locally, use `just check` when you want the same pre-push signal.
+`nix flake check` cannot use `--no-build`: the catppuccin Home Manager bottom module goes through IFD, and `--no-build` would reject the derivation it needs.
 
 `justfile` is generated from `modules/flake-parts`. It wraps `nix flake check`, `nix build`, `treefmt`, `nvd`, `nix why-depends`, `nix-tree`, and `nix repl`. Build/check recipes use `nix-output-monitor` when stdout is a tty; set `NO_NOM=1` or pipe output to skip it. Run `just help` for the full recipe list.
 
@@ -170,8 +170,6 @@ nix-config/
 | [Noctalia family](https://noctalia.dev/) | Noctalia shell + Umbriel compositor + Noctalia Greeter — plain nixpkgs NixOS modules plus the native HM module, no flake input |
 | [treefmt-nix](https://github.com/numtide/treefmt-nix) | Multi-language formatting (alejandra, shfmt, shellcheck, deadnix, statix, …) |
 | [cachix/git-hooks.nix](https://github.com/cachix/git-hooks.nix) | Declarative pre-commit hooks |
-| [DeterminateSystems/determinate-nix-action](https://github.com/DeterminateSystems/determinate-nix-action) | Nix installer for GitHub Actions runners |
-| [DeterminateSystems/magic-nix-cache](https://github.com/DeterminateSystems/magic-nix-cache-action) | Shared store cache between CI runs |
 | [rust-overlay](https://github.com/oxalica/rust-overlay) | Rust toolchain |
 | [pkgs-by-name-for-flake-parts](https://github.com/drupol/pkgs-by-name-for-flake-parts) | Custom package auto-discovery |
 

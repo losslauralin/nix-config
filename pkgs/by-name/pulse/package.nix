@@ -63,6 +63,22 @@
 #   libsoup-3.0.so.0                       -> libsoup_3
 #   libayatana-appindicator3.so.1          -> libayatana-appindicator (托盘, 可选:
 #                                            这一项缺失只让 NewTray 报错, 不拦启动)
+#
+# 不在上面那张表里的还有一条: GPU 面板。pulse 读 NVIDIA 卡只有 NVML 一条路 ——
+# 二进制里是 pulse/internal/metrics.loadNVML / nvmlGPUs 加一整套 nvml* 符号
+# (nvmlInit_v2 / nvmlDeviceGetCount_v2 / GetName / GetMemoryInfo / GetTemperature /
+# GetUtilizationRates / GetEncoder|DecoderUtilization), 配一个裸 soname
+# "libnvidia-ml.so.1"; 全二进制搜不到 "nvidia-smi", 它不 shell out。AMD 那条
+# (metrics.amdGPUs) 读的是 /sys/class/drm/card[0-9] 下的 gpu_busy_percent /
+# mem_info_vram_*, 对 nvidia-drm 不适用。
+#
+# 同一个 soname 问题在这里比 GTK 那批更硬: 本机没有 /etc/ld.so.cache
+# (ldconfig -p 找不到缓存文件, /etc/ld.so.conf 与 /etc/ld.so.conf.d 都不存在),
+# 会话里也没有 LD_LIBRARY_PATH, 而 libnvidia-ml.so.1 全机只存在于
+# /run/opengl-driver/lib —— 即硬件驱动库在 NixOS 上的约定位置 (hardware.graphics
+# 决定, 见 postFixup 的 driverLink)。所以不带这条路径时 dlopen 直接
+# "cannot open shared object file", GPU 一栏空着。实测 (ctypes 复现 pulse 的调用):
+# 裸 soname 失败; 加上该路径后 nvmlInit_v2 返回 0, 报出 RTX 4060 与利用率。
 {
   lib,
   stdenv,
@@ -70,6 +86,7 @@
   makeWrapper,
   patchelf,
   nix-update-script,
+  addDriverRunpath,
   at-spi2-core,
   cairo,
   gdk-pixbuf,
@@ -83,8 +100,9 @@
   pango,
   webkitgtk_4_1,
 }: let
-  # 上游用裸 soname dlopen 的库, 见文件头: 这份列表就是 LD_LIBRARY_PATH 的全部内容
-  # (buildInputs 还兼一个作用 —— 构建沙箱里得有这些库, installCheck 才跑得起来)。
+  # 上游用裸 soname dlopen 的库, 见文件头: 这份列表加上 postFixup 里的 driverLink
+  # 就是 LD_LIBRARY_PATH 的全部内容 (buildInputs 还兼一个作用 —— 构建沙箱里得有这些
+  # 库, installCheck 才跑得起来)。
   #
   # 过一遍 getLib 不是多余的: makeLibraryPath 把每一项拼成 `$pkg/lib`, 而 `$pkg`
   # 取的是 *默认输出*。glib 与 pango 的 outputs 首项是 "bin", 默认输出就是
@@ -180,7 +198,18 @@ in
 
       wrapProgram $out/bin/pulse \
         --prefix XDG_DATA_DIRS : ${gtk3}/share/gsettings-schemas/${gtk3.name} \
-        --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs}
+        --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs} \
+        --prefix LD_LIBRARY_PATH : ${addDriverRunpath.driverLink}/lib
+
+      # 上面第二条 --prefix 是 GPU 面板用的: NVML (libnvidia-ml.so.1) 只在硬件驱动库
+      # 目录里, 而它不是任何包的 store 路径 —— 是 /run/opengl-driver (driverLink, 由
+      # hardware.graphics 决定的符号链接农场), 所以拼不进 makeLibraryPath 那份列表,
+      # 只能单独给一条。理由与实测见文件头。
+      # 没有 NVIDIA 的机器 (VM host) 上这个目录不存在, LD_LIBRARY_PATH 里多一个死路径
+      # 不影响查找 —— 所以无条件加, 不从 host 事实门控。
+      #
+      # 注释写在调用之后而不是两条 --prefix 之间: 续行反斜杠会把整个调用拼成一行, 中间
+      # 那个 `#` 会连它后面的参数一起注释掉, 那正是这条修复要加的参数。
 
       # 只补解释器, 理由见文件头。必须排在 wrapProgram 之后: 它把真二进制挪到
       # .pulse-wrapped, 这时 $out/bin/pulse 已经是个脚本, patchelf 碰不了。

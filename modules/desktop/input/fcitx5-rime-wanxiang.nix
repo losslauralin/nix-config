@@ -103,6 +103,8 @@
             # 改方案文件 switches 列表里那一项的 reset; 下标是位置, 升级
             # rime-wanxiang 后开关增减就会移位, 届时要拿数据包里的
             # wanxiang_pro.schema.yaml 的 switches 顺序重新核对一遍。
+            # 已按 18.1.2 核对: 3/5/10/12 都还在原位 (@8 从 prediction 换成了
+            # context_reorder, 与这几个下标无关)。
             #   3  emoji           表情开
             #   5  chaifen_switch  拆分开
             #   10 注释组 [comment_off, fuzhu_hint, tone_hint] 1 = 辅助开(辅助码提示)

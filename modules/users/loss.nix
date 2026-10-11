@@ -58,7 +58,7 @@
       # security / networking
       <lossilk/hacking>
       # 只取 agent 半边 (ssh-agent + GitHub over 443 经 clash 代理)。
-      # server 半边是 host 级服务, 仅 headless-vm 显式引 networking._.ssh._.server。
+      # server 半边是 host 级服务, 当前没有 host 引它 (原 headless VM 已移除)。
       <lossilk/networking/ssh/agent>
       <lossilk/security/sops>
       <lossilk/security/bitwarden>

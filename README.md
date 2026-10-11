@@ -1,6 +1,6 @@
 # nix-config
 
-My NixOS config. It uses [denful/den](https://github.com/denful/den), so most features live as aspects that hosts and users opt into. The repo currently covers a MECHREVO laptop and two QEMU VMs.
+My NixOS config. It uses [denful/den](https://github.com/denful/den), so most features live as aspects that hosts and users opt into. The repo currently covers a single MECHREVO laptop.
 
 ## Quick Start
 
@@ -9,7 +9,7 @@ just                # nix flake check (default)
 just os-switch .#<host> [--ask --update] # deploy via NH
 just os-build  .#<host> [--ask]          # build OS via NH without deploying
 just build <installable>                 # generic nix build
-just build-vm <vm-host>                 # build VM image to /tmp/result-<host>/
+just build-vm <host>                    # build VM image to /tmp/result-<host>/
 just update                             # nix flake update
 just fmt / just lint                    # format only / lint only
 just fmt-check                          # treefmt --fail-on-change (format + lint)
@@ -29,8 +29,6 @@ There is no devshell: nothing auto-installs git hooks any more. Validation runs 
 | Host | Type | Platform | Desktop |
 |------|------|----------|---------|
 | `mechrevo-nixos-noctalia` | Bare metal (MECHREVO laptop) | x86_64-linux | Umbriel + Noctalia shell + Noctalia Greeter |
-| `nixos-noctalia-vm` | QEMU VM | x86_64-linux | Umbriel + Noctalia shell + Noctalia Greeter |
-| `nixos-headless-vm` | QEMU VM | x86_64-linux | — (headless) |
 
 ## Architecture
 
@@ -121,13 +119,14 @@ just os-switch .#<host>
 ### VM test loop (avoid bare metal rebuilds)
 
 ```bash
-just build-vm nixos-noctalia-vm     # build VM image
-just test-vm nixos-noctalia-vm      # build + boot
+just build-vm <host>     # build a VM image of that host's own config
+just test-vm  <host>     # build + boot
 ```
 
-Edit host config -> `just build-vm` -> `just run-vm` -> iterate, then deploy to bare metal when stable.
+`just build-vm <host>` builds `system.build.vm` from that host's configuration, so a
+change can be exercised before it reaches the live system.
 
-> When creating a new VM host, remember `git add` for new files (import-tree only scans git-tracked files — see "Silent failures" in AGENTS.md).
+> When adding a new host, remember `git add` its files — import-tree only scans git-tracked files (see "Silent failures" in AGENTS.md).
 
 ## Directory Structure
 

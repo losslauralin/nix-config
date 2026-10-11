@@ -48,7 +48,7 @@ build *args:
       nix build --log-format internal-json -v {{ args }} |& "$nom_out/bin/nom" --json
     fi
 
-# nix build <host>'s VM image to /tmp/result-<host>/  (e.g. just build-vm nixos-noctalia-vm)
+# nix build <host>'s VM image to /tmp/result-<host>/  (e.g. just build-vm mechrevo-nixos-noctalia)
 # Wrapped with nom (NO_NOM=1 or non-tty disables).
 [group('nix')]
 build-vm host *args:
@@ -327,7 +327,7 @@ tree host:
 repl *args:
     nix repl . {{ args }}
 
-# List available disk image variants for a host  (e.g. just list-image-variants nixos-noctalia-vm)
+# List available disk image variants for a host  (e.g. just list-image-variants mechrevo-nixos-noctalia)
 [group('nix')]
 list-image-variants host:
     #!/usr/bin/env bash
@@ -340,7 +340,7 @@ list-image-variants host:
 
 # Build a platform-specific disk image. Requires explicit host AND variant — no defaults.
 # Usage: just build-image <host> <variant> [extra nixos-rebuild flags]
-# Example: just build-image nixos-noctalia-vm amazon
+# Example: just build-image mechrevo-nixos-noctalia amazon
 # WARNING: images can be multiple GB. Run `just list-image-variants <host>` first.
 # Wrapped with nom in passthrough mode (nixos-rebuild doesn't speak internal-json).
 [group('nix')]

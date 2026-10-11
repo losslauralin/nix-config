@@ -8,24 +8,22 @@ default: check
 help:
     just -l
 
+# 切之前把 rime-wanxiang 那个滚动 asset 的 hash 就地重打, 不再预检: 上游重传 gram 只
+# 意味着仓库里的 hash 过期, 不是错误, 拦下来只会挡住一次本来能成功的切换。重打走 gh
+# API 的 asset digest 字段, 不下载 —— 不重打的话要等构建时才发现 hash 不对, 那时 398 MB
+# 已经下完。切前顺带提醒 flake inputs 有没有新版 (UPDATE_CHECK=0 跳过)。
 # NH NixOS switch workflow [args]  (e.g. just os-switch .#mechrevo-nixos-noctalia --ask)
-# 先查 rime-wanxiang 的 pin 再切: 上游那个语法包是原地重传的滚动 asset, 一旦被重传,
-# 仓库里的 hash 就烂了, 而 nix 要到构建时才发现 —— 那时已经白下了 398 MB, 报的是
-# hash mismatch。检查本身做不了(离线 / gh 没登录)时只警告, 不拦: 那种情况 nh 照样能跑。
 [group('nix')]
 os-switch *args:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    if [[ ${WANXIANG_CHECK:-1} == 1 ]]; then
-      status=0
-      ./scripts/rime-wanxiang-pins.sh || status=$?
-      if ((status == 1)); then
-        echo "→ 先跑: just wanxiang-repin (或 just wanxiang-update); 明知要跳过检查: WANXIANG_CHECK=0 just os-switch" >&2
-        exit 1
-      elif ((status != 0)); then
-        echo "warning: 跳过 wanxiang pin 检查 (exit $status)" >&2
-      fi
+    ./scripts/rime-wanxiang-pins.sh --write \
+      || echo "warning: rime-wanxiang hash 未重打 (见上), 继续切换" >&2
+
+    if [[ ${UPDATE_CHECK:-1} == 1 ]]; then
+      ./scripts/flake-outdated.sh \
+        || echo "warning: 可用更新检查出错, 继续切换" >&2
     fi
 
     exec nh os switch {{ args }}
@@ -129,10 +127,29 @@ run-vm host *args:
     [[ -x $runner ]] || { echo "missing $runner — run: just build-vm {{ host }}" >&2; exit 1; }
     exec "$runner" {{ args }}
 
-# nix flake update [args]
+# 更新 flake inputs, 再更新本地包 (pkgs/by-name 里带 passthru.updateScript 的) [args]
 [group('nix')]
 update *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
     nix flake update {{ args }}
+
+    # 本地包不是 flake input: 能被 nix-update 推进的只有声明了 updateScript 的包。
+    # 问 nix 而不是 grep 包文件 —— pkgs/by-name/rime-wanxiang/package.nix 的注释里
+    # 就写着 "passthru.updateScript" (那条说的正是故意不写), 而 aghub 把赋值放在
+    # passthru 块里, grep 两种写法都会认错。
+    mapfile -t local_pkgs < <(
+      nix eval --json --impure .#packages \
+        --apply 'p: builtins.filter (n: p.${builtins.currentSystem}.${n} ? updateScript) (builtins.attrNames p.${builtins.currentSystem})' \
+      | jq -r '.[]'
+    )
+
+    for pkg in "${local_pkgs[@]}"; do
+      nix-update --flake "$pkg"
+    done
+
+    git diff --stat -- pkgs/by-name
 
 # Update all flake inputs and commit the lockfile
 [group('nix')]
@@ -153,6 +170,11 @@ up-nix:
 [group('nix')]
 override-pkgs hash:
     nix flake update --commit-lock-file nixpkgs --override-input nixpkgs github:NixOS/nixpkgs/{{ hash }}
+
+# 列出 flake inputs 里相对上游有新版的项目 (只读, 不写 flake.lock; 需联网)
+[group('nix')]
+outdated:
+    ./scripts/flake-outdated.sh
 
 # 检查 rime-wanxiang 两个上游 asset 的 hash 是否还对得上（不下载任何东西）
 # 第二个源是原地重传的滚动 asset, 上游一改仓库里的 hash 就烂, 而 nix 只会在构建时发现

@@ -11,12 +11,14 @@ commits; do not rewrite existing history. Write in English.
 The style below is what the repo already uses. Pick type and scope by the
 intent of the change, not by the file path.
 
-Pre-commit runs a `treefmt` hook over the staged files (see
-`modules/flake-parts/git-hooks.nix`), and it will reject your commit when it
-finds something to fix. That hook is a gate, so a rejected commit means the
-tree needs attention -- see [When a commit is rejected](#when-a-commit-is-rejected).
-Read the hook config itself when it matters; this skill describes the
-conventions, not the current state of the tooling.
+Nothing gates a commit for you: there is no devshell, so no git hook gets
+installed. The check still exists as a flake check (see
+`modules/flake-parts/git-hooks.nix` for why). The gate is `just check`, which
+runs `nix flake check` including `checks.pre-commit` -> `treefmt
+--fail-on-change` over the whole tree. Run it before committing; `just fmt`
+writes the formatting fixes it reports. Read the hook config itself when it
+matters; this skill describes the conventions, not the current state of the
+tooling.
 
 ## Types
 
@@ -126,11 +128,11 @@ invent scopes that do not map to a real shelf, route, or entity.
    Completion: the new commit appears with the intended message, and the
    working tree is clean or only holds intentionally uncommitted work.
 
-## When a commit is rejected
+## When the treefmt check fails
 
-The `treefmt` hook rejects a commit by rewriting the files it can format and
-failing on the ones it cannot. Work out which of the two happened before
-touching anything, because the responses differ:
+`treefmt --fail-on-change` rewrites the files it can format and fails on the
+ones it cannot. Work out which of the two happened before touching anything,
+because the responses differ:
 
 - **The hook rewrote files.** Those rewrites are the fix. Re-stage them and
   commit again.
@@ -142,16 +144,13 @@ touching anything, because the responses differ:
 A formatter pointed at vendored third-party code is the common case: lint rules
 written for this repo's own sources will find fault with code the repo does not
 own, and rewriting it silently diverges from upstream. Vendored directories are
-excluded from the formatter instead -- and because the hook passes an explicit
+excluded from the formatter instead -- and because the check passes an explicit
 file list, the exclusion has to be set both in `formatter.nix` (for a
-directory walk) and in `git-hooks.nix` (for the staged-file list). When a
-commit is rejected, read the hook's output rather than assuming it is wrong.
+directory walk) and in `git-hooks.nix` (for that staged-file list). When the
+check fails, read its output rather than assuming it is wrong.
 
-`--no-verify` skips the check for one commit. It is warranted when the commit
-itself is the change that makes the hook pass -- a formatter or hook config fix
-that the hook cannot yet see, because the hook reads the committed config. Reach
-for it only there, and say why in the commit body, so the next reader does not
-read it as a routine bypass.
+There is no hook left to skip. When your change is itself a formatter or hook
+config fix, just re-run `just check` after it lands.
 
 ## Good examples (from this repo)
 

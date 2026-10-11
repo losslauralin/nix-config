@@ -22,7 +22,7 @@ just help                               # just -l — full recipe list
 
 `flake.nix` is hand-written. To add an input, add it to the `inputs` attrset, import it from the module that needs it, then run `nix flake lock`. `vic/flake-file` is gone; its input/module sync fought with strict Nix module evaluation.
 
-After cloning, run `nix develop` once to install the pre-commit hooks.
+There is no devshell: nothing auto-installs git hooks any more. Run `just check` (or `just fmt`) when you need validation.
 
 ## Hosts
 
@@ -45,7 +45,7 @@ modules/
 ├── users/               ← per-user main aspects
 ├── system/              ← OS substrate: boot, filesystems, peripherals, power, XDG
 ├── networking/          ← NetworkManager, SSH, tailscale, wireguard, tools
-├── nix/  home-manager/  flake-parts/  ← git-hooks.nix, formatter.nix, devshell.nix live here
+├── nix/  home-manager/  flake-parts/  ← git-hooks.nix, formatter.nix live here
 ├── cli/                 ← shell family, prompt, CLI/TUI tools
 ├── dev/                 ← editors, git workflow, languages, project workflow
 ├── desktop/             ← compositor, shell, greeter, terminals, browsers, platform, appearance
@@ -55,11 +55,11 @@ modules/
 
 ## Workflow
 
-Validation is local: hooks installed by `nix develop`, plus `just` recipes. Nothing runs it for you on push — `just check` before pushing when it matters.
+Validation is local: `just` recipes, plus the `checks.pre-commit` step that `nix flake check` runs. Nothing runs it for you on commit or push — `just check` before pushing when it matters.
 
 | Stage | How |
 |---|---|
-| Format + static lint (alejandra, deadnix, statix, shfmt, shellcheck, ruff, ...) | `pre-commit` -> `treefmt --fail-on-change`, installed by `nix develop` |
+| Format + static lint (alejandra, deadnix, statix, shfmt, shellcheck, ruff, ...) | `treefmt --fail-on-change`, run as `checks.pre-commit` inside `just check`; `just fmt` to write, `just lint` for linters only |
 | Module / package / overlay evaluation | `just check` (`nix flake check`) |
 | Authoritative gate | `just check-all` — formatting plus `nix flake check` |
 
@@ -151,7 +151,7 @@ nix-config/
 │   ├── desktop/           ← desktop module category shelf
 │   ├── dev/               ← lossilk.dev._.*
 │   ├── security/  virt/  ai/
-│   └── flake-parts/       ← formatter.nix, git-hooks.nix, devshell.nix, deploy
+│   └── flake-parts/       ← formatter.nix, git-hooks.nix, deploy
 ├── pkgs/by-name/          ← custom packages (pkgs-by-name-for-flake-parts)
 └── scripts/               ← nixdaemon-proxy.sh
 ```

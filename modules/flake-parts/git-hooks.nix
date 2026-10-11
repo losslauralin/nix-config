@@ -10,8 +10,12 @@
 # Heavy validation (`nix flake check`) is not part of any hook.
 # Run `nix flake check --no-warn-dirty` manually before push when desired.
 #
-# Hooks are installed automatically when entering the devshell
-# (devshell.nix wires in config.pre-commit.installationScript).
+# There is no devshell any more, so nothing installs this into .git/hooks.
+# The check still has teeth: the git-hooks flake module adds
+# `checks.pre-commit = config.pre-commit.settings.run` (check.enable defaults
+# to true), so `nix flake check` — and therefore `just check` — runs treefmt
+# over the tree in a sandbox. For the same validation on demand:
+# `just fmt` to write, `just lint` to report.
 {inputs, ...}: {
   imports = [
     inputs.git-hooks.flakeModule
@@ -28,7 +32,7 @@
           # hook runs with pass_filenames=true, so pre-commit hands treefmt an
           # explicit file list. treefmt only applies its own `excludes` when it
           # walks directories itself — with explicit paths it formats
-          # everything it is given. The generated .pre-commit-config.yaml
+          # everything it is given. The generated pre-commit config
           # `exclude` regex is what actually filters that list.
           # Keep this in sync with treefmt excludes in formatter.nix.
           excludes = [

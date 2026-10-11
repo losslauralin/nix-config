@@ -26,5 +26,5 @@ nix flake update --output-lock-file "$tmp" >/dev/null 2>&1 || exit 0
 outdated=$(diff <(revs flake.lock) <(revs "$tmp") | awk '/^> /{print "  " $2}' || true)
 [[ -n $outdated ]] || exit 0
 
-echo "以下 flake input 有新版 (just update 可升):" >&2
+echo "以下 flake input 有新版 (just up <名字> 可升, 或 just up all):" >&2
 printf '%s\n' "$outdated" >&2

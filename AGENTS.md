@@ -147,7 +147,7 @@ Credentials go through **sops-nix** (`lossilk.security._.sops`, age-encrypted
 against the SSH host key): encrypted files are fine in the repo, plaintext is
 not. A value that cannot be encrypted lives outside the repo and arrives as a
 `path:` input, which `flake.lock` pins — so a content change needs a lock update
-(`just upp <name>`), and consumers name the input explicitly
+(`just up <name>`), and consumers name the input explicitly
 (`{ nixosSecrets, ... }`: the `...` binds nothing).
 
 ## Pitfalls

@@ -10,7 +10,8 @@ just os-switch .#<host> [--ask --update] # deploy via NH
 just os-build  .#<host> [--ask]          # build OS via NH without deploying
 just build <installable>                 # generic nix build
 just build-vm <host>                    # build VM image to /tmp/result-<host>/
-just update                             # nix flake update
+just up all                             # all flake inputs + updatable local packages
+just up <name>...                       # one or more of either kind, by name
 just fmt / just lint                    # format only / lint only
 just fmt-check                          # treefmt --fail-on-change (format + lint)
 just check-all                          # fmt-check + check

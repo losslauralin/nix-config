@@ -127,39 +127,98 @@ run-vm host *args:
     [[ -x $runner ]] || { echo "missing $runner — run: just build-vm {{ host }}" >&2; exit 1; }
     exec "$runner" {{ args }}
 
-# 更新 flake inputs, 再更新本地包 (pkgs/by-name 里带 passthru.updateScript 的) [args]
+# 更新指定的 flake input 和/或本地包, 名字自动分辨 (input -> nix flake update, 本地包 -> nix-update)
 [group('nix')]
-update *args:
+up *names:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    nix flake update {{ args }}
+    # 空参数故意什么都不做: 那等于全部 input 一起动 + flake.lock 直接提交, 手滑的代价太大,
+    # 所以全量必须写成 `just up all`。
+    #
+    # 参数只从插值来: shebang recipe 拿不到 $@ (just 不传位置参数), 所以先把它还原成位置
+    # 参数, 后面按名字分发才写得了。`just up` 无参时这行就是 `set --`, $# 还是 0。
+    set -- {{ names }}
 
-    # 本地包不是 flake input: 能被 nix-update 推进的只有声明了 updateScript 的包。
-    # 问 nix 而不是 grep 包文件 —— pkgs/by-name/rime-wanxiang/package.nix 的注释里
-    # 就写着 "passthru.updateScript" (那条说的正是故意不写), 而 aghub 把赋值放在
-    # passthru 块里, grep 两种写法都会认错。
+    if [[ $# == 0 ]]; then
+      {
+        echo "用法: just up all|<名字>..."
+        echo "  all      全部 flake input + 全部能推的本地包"
+        echo "  <名字>   flake.lock 里的 input 名, 或 pkgs/by-name 里带 updateScript 的包"
+      } >&2
+      exit 1
+    fi
+
+    # 两类名单都问机器, 不靠前缀约定 —— input 取自 flake.lock 里 root inputs 的键 (跳过
+    # follows 那种数组值); 本地包问 nix 有没有 updateScript, 别 grep 包文件:
+    # pkgs/by-name/rime-wanxiang/package.nix 的注释里就写着 "passthru.updateScript" (那条
+    # 说的正是故意不写), 而 aghub 把赋值放在 passthru 块里, grep 两种写法都会认错。
+    mapfile -t input_names < <(
+      jq -r '. as $l | $l.nodes.root.inputs | to_entries[]
+             | select(.value | type == "string") | .key' flake.lock
+    )
     mapfile -t local_pkgs < <(
       nix eval --json --impure .#packages \
         --apply 'p: builtins.filter (n: p.${builtins.currentSystem}.${n} ? updateScript) (builtins.attrNames p.${builtins.currentSystem})' \
       | jq -r '.[]'
     )
 
-    for pkg in "${local_pkgs[@]}"; do
-      nix-update --flake "$pkg"
+    if [[ $# == 1 && $1 == all ]]; then
+      names=("${input_names[@]}" "${local_pkgs[@]}")
+    elif [[ " $* " == *" all "* ]]; then
+      echo "all 是通配, 不能跟具体名字一起给" >&2
+      exit 1
+    else
+      names=("$@")
+    fi
+
+    contains() {
+      local needle=$1 x
+      shift
+      for x in "$@"; do
+        [[ $x == "$needle" ]] && return 0
+      done
+      return 1
+    }
+
+    inputs=()
+    locals=()
+    unknown=()
+    for n in "${names[@]}"; do
+      if contains "$n" "${input_names[@]}"; then
+        if contains "$n" "${local_pkgs[@]}"; then
+          echo "$n 既是 flake input 又是本地包, 拒绝猜" >&2
+          exit 1
+        fi
+        inputs+=("$n")
+      elif contains "$n" "${local_pkgs[@]}"; then
+        locals+=("$n")
+      else
+        unknown+=("$n")
+      fi
     done
 
-    git diff --stat -- pkgs/by-name
+    # 不认识的直接停, 后面一步都不做 —— 打错字不能变成"什么都没发生"。
+    if ((${#unknown[@]})); then
+      {
+        echo "不认识: ${unknown[*]}"
+        echo "flake input: ${input_names[*]}"
+        echo "能推的本地包: ${local_pkgs[*]}"
+        echo "gf / piliplus 的 src 不是版本可插值的, 推不动; rime-wanxiang 走 just wanxiang-update"
+      } >&2
+      exit 1
+    fi
 
-# Update all flake inputs and commit the lockfile
-[group('nix')]
-up *args:
-    nix flake update --commit-lock-file {{ args }}
-
-# Update one flake input and commit the lockfile
-[group('nix')]
-upp input:
-    nix flake update {{ input }} --commit-lock-file
+    # 先 input 后本地包: flake.lock 由 nix 直接提交, 本地包的改动留在工作区, 末尾打印 diff。
+    if ((${#inputs[@]})); then
+      nix flake update "${inputs[@]}" --commit-lock-file
+    fi
+    for p in "${locals[@]}"; do
+      nix-update --flake "$p"
+    done
+    if ((${#locals[@]})); then
+      git diff --stat -- pkgs/by-name
+    fi
 
 # Update common Nixpkgs inputs when this flake defines them
 [group('nix')]

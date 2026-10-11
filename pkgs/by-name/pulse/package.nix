@@ -22,10 +22,33 @@
 #
 # 依赖: 二进制 NEEDED 只有 libc/libdl/libpthread, 整个 GTK/WebKitGTK 栈是运行时
 # 用裸 soname dlopen 的 (mygo/internal/linux/ffi.go 等:
-# purego.Dlopen("libgtk-3.so.0", ...))。autoPatchelfHook 只把解析到的 NEEDED
-# 依赖目录写进 RPATH (见 nixpkgs autoPatchelfHook/auto-patchelf.sh), dlopen 的库
-# 它看不见, 所以必须显式列 runtimeDependencies —— 钩子把每一项拼成 `$pkg/lib`
-# 放进可执行文件的 RPATH。漏一个, 应用启动时就是 "cannot load libX"。
+# purego.Dlopen("libgtk-3.so.0", ...)), 所以下面这 12 个包必须显式列全 —— 漏一个,
+# 应用启动时就是 "cannot load libX"。libc 那几个不用管: nixpkgs 的 ld.so 自带一条
+# system search path, 头一项就是它自己所在的 lib 目录 (LD_DEBUG=libs 实测), 补不补
+# 都一样。
+#
+# 它们进的是 LD_LIBRARY_PATH (postFixup 的 wrapper), 不是 RPATH —— RPATH 在这个
+# 二进制上写不进去。只要给它设 rpath (实测 20 个字符都算), patchelf 就会把 DYNAMIC
+# 连同 .dynstr 整体搬到首页的空白处 (phdr 表之后), 而那一页属于第一个 PT_LOAD,
+# 映射属性是 R E: patchelf 只把 DYNAMIC 这一个 phdr 标成 RW, 权限却由外层 PT_LOAD
+# 决定, 那页仍然是只读的。而 ld.so 启动时 dl_main 一定要往主可执行文件的动态段写
+# DT_DEBUG (调试器 rendezvous) —— 崩溃地址 0x4002e0 正好是那个条目的 d_ptr 字段 ——
+# 写只读页, SIGSEGV (SEGV_ACCERR), 连 main 都到不了, 一个字节输出都没有。
+#
+# 为什么偏偏是它: 上游 Go 工具链出的非 PIE ET_EXEC, .dynstr 只有 316 字节且没有
+# 余量 —— 添一个 rpath 既要新动态条目又要新字符串, 而三个 LOAD 首尾相接铺满, 段外
+# 没有可写空闲, patchelf 只剩首页这一个去处。所以这不是 patchelf 版本问题: 0.15.2
+# 与 0.18 (patchelfUnstable) 的落点分别是 0x400238 / 0x400770, 都在这页里,
+# --no-sort 与 --page-size 也改不了落点, 四条全复现同一个段错误。
+# 两条反证, 都拿同一份被写坏的二进制做: 把 DT_DEBUG 那个条目的 tag 改成 glibc 不认
+# 的值 —— 能跑; 只把第一个 PT_LOAD 的 p_flags 从 R E 改成 RWE —— 也能跑。
+#
+# 只改解释器则安全 (patchelf 把 INTERP 放进首页已有的空隙, 不动动态段), 而且这正是
+# nixpkgs 自己那版 auto-patchelf 的第一步 (构建日志: "setting interpreter of ..."),
+# 坏在它随后的第二步 "setting RPATH to: ..."。nixpkgs 里同形的做法叫
+# dontAutoPatchelf (十几个包在用, 例如 pkgs/by-name/pa/parsec-bin: 关掉自动 pass,
+# 库走 wrapper 的 LD_LIBRARY_PATH)。这里连那个开关也不必 —— 它只是关掉整个 pass,
+# 而我们要的那一步自己调一次 patchelf 更直接。
 # 下面按 soname 逐个对到 nixpkgs 包:
 #   libgtk-3.so.0 / libgdk-3.so.0          -> gtk3
 #   libglib / libgobject / libgio-2.0.so.0 -> glib (同一个 lib 目录)
@@ -44,8 +67,8 @@
   lib,
   stdenv,
   fetchurl,
-  autoPatchelfHook,
   makeWrapper,
+  patchelf,
   nix-update-script,
   at-spi2-core,
   cairo,
@@ -60,15 +83,14 @@
   pango,
   webkitgtk_4_1,
 }: let
-  # 上游用裸 soname dlopen 的库, 见文件头。两个位置各一个作用:
-  # buildInputs 声明它们是运行时依赖 (也进入 RPATH 的搜索结果), runtimeDependencies
-  # 才真正把它们的 lib 目录放进 RPATH —— 缺了后者 dlopen 找不到。
+  # 上游用裸 soname dlopen 的库, 见文件头: 这份列表就是 LD_LIBRARY_PATH 的全部内容
+  # (buildInputs 还兼一个作用 —— 构建沙箱里得有这些库, installCheck 才跑得起来)。
   #
-  # 过一遍 getLib 不是多余的: runtimeDependencies 的钩子是把每一项拼成 `$pkg/lib`
-  # (nixpkgs autoPatchelfHook/auto-patchelf.sh), 而 `$pkg` 取的是 *默认输出*。
-  # glib 与 pango 的 outputs 首项是 "bin", 默认输出就是 glib-bin / pango-bin,
-  # 那里不装 .so —— 实测构建日志里出现的就是 `...-glib-2.88.3-bin/lib` 这种死路径。
-  # getLib = getOutput "lib" = pkg.lib or pkg.out or pkg, 拿到的才是装 .so 的那份。
+  # 过一遍 getLib 不是多余的: makeLibraryPath 把每一项拼成 `$pkg/lib`, 而 `$pkg`
+  # 取的是 *默认输出*。glib 与 pango 的 outputs 首项是 "bin", 默认输出就是
+  # glib-bin / pango-bin, 那里不装 .so —— 实测构建日志里出现过
+  # `...-glib-2.88.3-bin/lib` 这种死路径。getLib = getOutput "lib" =
+  # pkg.lib or pkg.out or pkg, 拿到的才是装 .so 的那份。
   runtimeLibs = map lib.getLib [
     at-spi2-core
     cairo
@@ -97,12 +119,11 @@ in
     };
 
     nativeBuildInputs = [
-      autoPatchelfHook
       makeWrapper
+      patchelf
     ];
 
     buildInputs = runtimeLibs;
-    runtimeDependencies = runtimeLibs;
 
     # 归档把文件平铺在顶层 (pulse / pulse.desktop / pulse.png / icon.png /
     # entitlements.plist), 没有单一顶层目录; 不指定的话 stdenv 的 sourceRoot
@@ -139,7 +160,8 @@ in
     # 同一套 GTK3 对话框代码 (二进制里有 gtk_file_chooser_* / gtk_about_dialog_*
     # 符号), 只要真打开任何一个对话框就会踩同一个坑。
     # --prefix 而非 --set: 会话自己的 XDG_DATA_DIRS (system profile、用户 profile、
-    # flatpak exports) 得留着; schema 查找合并所有目录, 顺序不决定谁胜出。
+    # flatpak exports) 和 LD_LIBRARY_PATH 都得留着; 查找合并所有目录, 顺序不决定
+    # 谁胜出。
     postFixup = ''
       # schema 目录按 <pkg>/share/gsettings-schemas/<name> 摆 (glib setup hook 的
       # 布局)。在这里断言而不是相信这个路径: 布局一变包装就指向空目录, 这条修复
@@ -147,7 +169,37 @@ in
       test -d ${gtk3}/share/gsettings-schemas/${gtk3.name}/glib-2.0/schemas
 
       wrapProgram $out/bin/pulse \
-        --prefix XDG_DATA_DIRS : ${gtk3}/share/gsettings-schemas/${gtk3.name}
+        --prefix XDG_DATA_DIRS : ${gtk3}/share/gsettings-schemas/${gtk3.name} \
+        --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs}
+
+      # 只补解释器, 理由见文件头。必须排在 wrapProgram 之后: 它把真二进制挪到
+      # .pulse-wrapped, 这时 $out/bin/pulse 已经是个脚本, patchelf 碰不了。
+      patchelf --set-interpreter ${stdenv.cc.bintools.dynamicLinker} $out/bin/.pulse-wrapped
+    '';
+
+    # 这个包翻过车: patchelf 写坏的二进制在构建期一路绿到底, 只有运行时才在 ld.so
+    # 里 SIGSEGV —— 构建成功不等于产物起得来。无显示时应用自己打印
+    # "mygo: cannot open display" 后退出, 被 loader 杀掉则是 128+11, 挂住则是 124。
+    # 所以只断言 "它自己退出了", 不锚定上游的文案 (那会随版本漂)。
+    doInstallCheck = true;
+    installCheckPhase = ''
+      # 解释器路径是上面手写进去的, 先确认它真落在磁盘上: 没有动态链接器的平台
+      # (静态 stdenv) 上 dynamicLinker 是一个不存在的占位路径, 那次 patchelf 就
+      # 成了空转, 而构建照样成功。
+      test -x "$(patchelf --print-interpreter $out/bin/.pulse-wrapped)"
+
+      rc=0
+      out=$(timeout 60 $out/bin/pulse 2>&1) || rc=$?
+      # 吐进构建日志: 失败时能直接看到应用自己说了什么, 而不是只有一个码。
+      echo "installCheck: pulse rc=$rc" >&2
+      # 写成 || 而不是 &&: phase 跑在 set -e 下, 应用哪天不说话时
+      # `[ -n "$out" ] && echo` 会返回 1, 把构建误判成失败。
+      [ -n "$out" ] || out="(无输出)"
+      echo "$out" >&2
+      if [ "$rc" -ge 124 ]; then
+        echo "installCheck: pulse 没能自己退出 (rc=$rc) —— ELF/loader 那一层坏了" >&2
+        exit 1
+      fi
     '';
 
     passthru.updateScript = nix-update-script {};

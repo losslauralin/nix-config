@@ -127,7 +127,7 @@ just test-vm nixos-noctalia-vm      # build + boot
 
 Edit host config -> `just build-vm` -> `just run-vm` -> iterate, then deploy to bare metal when stable.
 
-> When creating a new VM host, remember `git add` for new files (import-tree only scans git-tracked files — footgun #1 in AGENTS.md).
+> When creating a new VM host, remember `git add` for new files (import-tree only scans git-tracked files — see "Silent failures" in AGENTS.md).
 
 ## Directory Structure
 

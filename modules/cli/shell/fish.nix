@@ -44,14 +44,8 @@
           '';
         };
 
-        # 交互 init: fnm (Node 版本管理) 守卫式 bootstrap. PATH 通过 home.sessionPath
-        # 走 shell-agnostic 路径, 不在这里重复 export.
         interactiveShellInit = ''
           set fish_greeting
-
-          if type -q fnm
-            fnm env --shell fish | source
-          end
         '';
       };
     };

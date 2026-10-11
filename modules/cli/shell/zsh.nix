@@ -53,28 +53,20 @@
           grep = "grep --color=auto";
         };
 
-        initContent = let
-          toolsInit = lib.mkOrder 1000 ''
-            if command -v fnm &> /dev/null; then
-              eval "$(fnm env)"
-            fi
-          '';
-          functionsInit = lib.mkOrder 1000 ''
-            up() {
-              local count=''${1:-1}
-              local dir=""
-              for ((i=0; i<count; i++)); do
-                dir="../$dir"
-              done
-              cd "$dir"
-            }
+        initContent = lib.mkOrder 1000 ''
+          up() {
+            local count=''${1:-1}
+            local dir=""
+            for ((i=0; i<count; i++)); do
+              dir="../$dir"
+            done
+            cd "$dir"
+          }
 
-            mkcd() {
-              mkdir -p "$@" && cd "$_";
-            }
-          '';
-        in
-          lib.mkMerge [toolsInit functionsInit];
+          mkcd() {
+            mkdir -p "$@" && cd "$_";
+          }
+        '';
       };
     };
   };

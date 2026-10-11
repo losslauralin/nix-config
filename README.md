@@ -22,7 +22,7 @@ just help                               # just -l — full recipe list
 
 `flake.nix` is hand-written. To add an input, add it to the `inputs` attrset, import it from the module that needs it, then run `nix flake lock`. `vic/flake-file` is gone; its input/module sync fought with strict Nix module evaluation.
 
-There is no devshell: nothing auto-installs git hooks any more. Run `just check` (or `just fmt`) when you need validation.
+There is no devshell: nothing auto-installs git hooks any more. Validation runs on request — `just fmt` to write formatting fixes, `just check` for the full gate.
 
 ## Hosts
 
@@ -55,13 +55,13 @@ modules/
 
 ## Workflow
 
-Validation is local: `just` recipes, plus the `checks.pre-commit` step that `nix flake check` runs. Nothing runs it for you on commit or push — `just check` before pushing when it matters.
+Validation is local: `just` recipes, plus the `checks.pre-commit` step that `nix flake check` runs. Nothing runs it for you on commit or push, and nothing expects it after every change — run the gate when you want it.
 
 | Stage | How |
 |---|---|
 | Format + static lint (alejandra, deadnix, statix, shfmt, shellcheck, ruff, ...) | `treefmt --fail-on-change`, run as `checks.pre-commit` inside `just check`; `just fmt` to write, `just lint` for linters only |
 | Module / package / overlay evaluation | `just check` (`nix flake check`) |
-| Authoritative gate | `just check-all` — formatting plus `nix flake check` |
+| Full gate (on request) | `just check-all` — formatting plus `nix flake check` |
 
 `nix flake check` cannot use `--no-build`: the catppuccin Home Manager bottom module goes through IFD, and `--no-build` would reject the derivation it needs.
 

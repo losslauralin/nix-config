@@ -29,10 +29,10 @@ user. A store query that already happened makes the session invalid — interrup
 ## Commands
 
 Prefer **`just`** over raw `nix` / `nh` / `nixos-rebuild` when a recipe exists
-(`just help`). After Nix / Den wiring changes: **`just check`**.
+(`just help`).
 
 Nothing gates a commit — there is no devshell, so no git hook installs itself.
-`just check` is the gate, and `just fmt` writes the formatting fixes it reports.
+`just fmt` writes the formatting fixes `just fmt-check` reports.
 
 ### The agent builds; the user activates
 
@@ -40,7 +40,7 @@ Agent sessions have no tty. A command that prompts — for a password, a
 confirmation, a pager, a selection — hangs or fails, and a failed *activation*
 leaves the machine mid-switch.
 
-- The agent's: `just check`, `just os-build`, `nix build`, and `just build-vm <host>` when a host change carries risk. They catch the same errors without touching the live system.
+- The agent's: `just os-build`, `nix build`, and `just build-vm <host>` when a host change carries risk. They catch the same errors without touching the live system.
 - The user's: `just os-switch` (`nh os switch`, `nixos-rebuild switch`). It calls `sudo` and cannot authenticate here — hand it over and let them watch it and report back.
 - The user's too: any other command that may prompt. Verification stays read-only, and a password prompt gets no workaround — `sudo -S` with a piped password, `--ask`, an askpass helper, `script`/`expect` all reach *activation* the back way.
 
@@ -100,10 +100,10 @@ pipes, or fleet patterns.
 
 ### Silent failures
 
-`just check` proves evaluation succeeds; it never proves the change took effect.
+A clean evaluation never proves the change took effect.
 Four ways a correct-looking edit contributes nothing while everything stays green:
 
-- **An untracked `modules/**/*.nix` file.** `import-tree ./modules` walks git-tracked files only, so the file is absent rather than an error. `git add` it before any evaluation, flake-backed formatting, or `just check`.
+- **An untracked `modules/**/*.nix` file.** `import-tree ./modules` walks git-tracked files only, so the file is absent rather than an error. `git add` it before any evaluation or flake-backed formatting.
 - **An aspect with no include site.** Nothing `includes` it, so it is inert. Adding or renaming an aspect means moving the include site in the same commit.
 - **A `den.schema.host.<fact>` written on the generated aspect.** It belongs on the entity, `den.hosts.<system>.<host>.<fact>`; on the aspect it is ignored and the consumer reads the default — an empty display set, for instance.
 - **A battery assumed rather than enabled.** `den.batteries.host-aspects` is user opt-in only, not in `den.default` (`modules/users/loss.nix`); it projects `user.classes` from the current host's aspect tree. `({ user }: …)` on the host tree reaching users without it is an accident of the implementation, not an API.

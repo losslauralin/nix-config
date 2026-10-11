@@ -54,7 +54,7 @@ Choose the route from what upstream ships:
 
    Completion: the consumer diff is wiring and configuration only — no packaging, no source-layout fix.
 
-7. **Format and validate.** `just fmt <changed files>`; `NO_NOM=1 just build .#<name>`; `NO_NOM=1 just check` once it is wired into a configuration.
+7. **Format and validate.** `just fmt <changed files>`; `NO_NOM=1 just build .#<name>`. `NO_NOM=1 just check` only when the user asks for it.
 
    Completion: validation passed, or the exact failing command and its output are reported — with an external failure (mirror, certificate, network) reported as itself, never worked around by changing package code.
 

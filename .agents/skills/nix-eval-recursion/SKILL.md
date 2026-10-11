@@ -119,8 +119,8 @@ nix eval --impure --expr '
 ```
 
 Also check `base.extend f.overlays.default`, since an overlay reaches a
-package set through both `.extend` and `nixpkgs.overlays`. Then run
-`just check`, which evaluates the overlay as a flake output.
+package set through both `.extend` and `nixpkgs.overlays`. A full evaluation
+reaches it a third way: the overlay is also evaluated as a flake output.
 
 ## Stop Rules
 

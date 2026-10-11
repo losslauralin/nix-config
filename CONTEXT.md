@@ -26,7 +26,7 @@ This is not a product codebase with front-end/back-end layers, product requireme
 
 - Prefer `just` recipes over raw `nix`, `nh`, or `nixos-rebuild` commands when a recipe exists.
 - Use `just fmt-check` for formatting and static lint checks.
-- Use `just check` or `just check-all` when changes affect Nix evaluation, Den wiring, flake outputs, or shared configuration behavior.
+- `just check` / `just check-all` are the full gate: run them when the user asks for one, not after every change.
 - Use targeted builds such as `just build-vm <host>`, `just os-build .#<host>`, or `just diff <host>` when a change has host-specific risk.
 
 ## Language

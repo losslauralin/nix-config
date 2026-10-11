@@ -41,13 +41,13 @@ Add or wire one Den aspect by copying the nearest local pattern. Keep the edit n
 
 5. Track new aspect files before evaluation.
 
-   If a new `modules/**/*.nix` file was created, run `git add <file>` before any Nix evaluation, flake-backed formatting, `just check`, or other import-tree-dependent command.
+   If a new `modules/**/*.nix` file was created, run `git add <file>` before any Nix evaluation, flake-backed formatting, or other import-tree-dependent command.
 
    Completion: `git status --short` shows each new `modules/**/*.nix` file as tracked (`A`), not untracked (`??`).
 
 6. Format and validate.
 
-   Use repo recipes. Prefer `just fmt <changed-files>` for formatting. Run `just check` when the change affects Nix evaluation or Den wiring, and use targeted host builds when the change is host-specific.
+   Use repo recipes. Prefer `just fmt <changed-files>` for formatting, and targeted host builds when the change is host-specific. `just check` runs when the user asks for it.
 
    Completion: validation passed, or the exact failing command and failure are reported without using `/nix/store/**` as evidence.
 

@@ -66,10 +66,25 @@ buildGoModule (finalAttrs: {
 
   # 上游 install.sh 手写的那份 desktop entry 和图标, 并进包本身而不是靠
   # activation script 往外拷。Exec 用裸命令名, 不落 store 路径。
+  #
+  # 图标按 hicolor 的 index.theme 声明分档装, 不能只装一档。图标查找是按主题的
+  # index.theme `Directories=` 那张表逐目录找 <名字>.png 的, 表里没有的档名等于
+  # 不存在 —— hicolor 0.18 的表到 512x512@2/apps 为止, 没有 1024x1024/apps。
+  # 所以只装 1024x1024 那一档时, `Icon=magpie` 名字对得上、文件却找不到: launcher
+  # (Noctalia v5.2.1 的 icon_resolver 就是这样) 里那条只剩空白图标。
+  #
+  # build/windows 那套是上游 build/icon/gen.go 从 magpie.svg 导出的同一图标的真
+  # 尺寸位图 (不是缩出来的假档), 直接对号入座; 1024 那张落在 512x512@2/apps ——
+  # 表里 Size=512 / Scale=2, 正是 1024 像素资产的位置。
   postInstall = ''
     install -Dm444 ${./magpie.desktop} $out/share/applications/magpie.desktop
+
+    for size in 16 32 48 64 128 256; do
+      install -Dm444 build/windows/icon-$size.png \
+        $out/share/icons/hicolor/''${size}x''${size}/apps/magpie.png
+    done
     install -Dm444 internal/gui/icon-1024.png \
-      $out/share/icons/hicolor/1024x1024/apps/magpie.png
+      $out/share/icons/hicolor/512x512@2/apps/magpie.png
   '';
 
   # GTK 3 与 WebKitGTK 的设置走 GSettings, schema 在 gtk3 里

@@ -135,10 +135,20 @@ in
 
       install -Dm755 pulse $out/bin/pulse
       # entitlements.plist 是 macOS 的 code-sign 清单, Linux 用不上, 不装。
-      # 图标只有一个 1024x1024 的 pulse.png (magpie 也这么摆), 桌面文件里
-      # `Icon=pulse` 靠 hicolor 主题按名找到它。
+      #
+      # 图标只有一张 1024x1024 的 pulse.png (tar 里那个 icon.png 是同一张的另一个
+      # 名字, 没有别的档), 桌面文件里 `Icon=pulse` 靠 hicolor 主题按名找到它。
+      # 但不能装到 1024x1024/apps: 查找是按主题 index.theme 的 `Directories=` 表
+      # 逐目录找 <名字>.png 的, 表里没声明的档名等于不存在 —— hicolor 0.18 那张表
+      # 到 512x512@2/apps 为止, 只装 1024 那一档时, launcher (Noctalia v5.2.1 的
+      # icon_resolver 就是这样) 里名字对得上、文件找不到, 图标一片空白。
+      #
+      # 两处都放: 512x512@2/apps 是表里 Size=512 / Scale=2 的规范位置, 1024 像素的
+      # 资产正落这儿; 512x512/apps 那份留给只认普通档的消费者。档名是标称尺寸,
+      # 渲染时按请求尺寸缩放, 所以这张 1024 的文件放在普通档只是名不符实, 视觉无差。
       install -Dm444 pulse.desktop $out/share/applications/pulse.desktop
-      install -Dm444 pulse.png $out/share/icons/hicolor/1024x1024/apps/pulse.png
+      install -Dm444 pulse.png $out/share/icons/hicolor/512x512@2/apps/pulse.png
+      install -Dm444 pulse.png $out/share/icons/hicolor/512x512/apps/pulse.png
 
       # 上游桌面文件就是 `Exec=pulse` / `Icon=pulse`, 正好对上 $out/bin/pulse 和
       # 上面的图标名, 整份照搬。断言这两行是为了上游哪天改成绝对路径时在构建期

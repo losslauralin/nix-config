@@ -21,6 +21,7 @@
   nix-update-script,
   pkg-config,
   fontconfig,
+  makeWrapper,
   gtk3,
   webkitgtk_4_1,
 }:
@@ -45,7 +46,10 @@ buildGoModule (finalAttrs: {
 
   # cgo 面很小: `#cgo pkg-config: fontconfig`、`gtk+-3.0`, 加 wails v3 的
   # webkit2gtk-4.1。前端是提交进仓库再 go:embed 的, 不需要 node/npm。
-  nativeBuildInputs = [pkg-config];
+  nativeBuildInputs = [
+    pkg-config
+    makeWrapper
+  ];
   buildInputs = [
     fontconfig
     gtk3
@@ -66,6 +70,30 @@ buildGoModule (finalAttrs: {
     install -Dm444 ${./magpie.desktop} $out/share/applications/magpie.desktop
     install -Dm444 internal/gui/icon-1024.png \
       $out/share/icons/hicolor/1024x1024/apps/magpie.png
+  '';
+
+  # GTK 3 与 WebKitGTK 的设置走 GSettings, schema 在 gtk3 里
+  # (org.gtk.Settings.*; GTK 文件选择框要的 org.gtk.Settings.FileChooser 就在
+  # 其中)。NixOS 只把系统 profile 包的 schema 放进 XDG_DATA_DIRS, store 包不
+  # 自带就一个也查不到, 而本机 /run/current-system/sw/share/gsettings-schemas 是
+  # 空的。查不到时 GLib 不回退默认值, 而是 g_error 直接中止进程。
+  #
+  # 实测 (0.1.1184): 点"选择图片"→ GTK 建文件选择框 → 查 schema 失败 →
+  # GLib-GIO-ERROR "No GSettings schemas are installed on the system" → SIGABRT,
+  # 进程当场死, 从外面看就是闪退。magpie 在零 schema 下能正常启动 (字体 DPI 它
+  # 自己顶了, 上游 #1371), 证明 GTK 对其余 schema 的查找是带判断的, 缺的只这一
+  # 个。真再缺哪个, 日志会报出 schema 名, 到时再把对应目录加上。
+  #
+  # --prefix 而非 --set: 会话自己的 XDG_DATA_DIRS (system profile、用户 profile、
+  # flatpak exports) 得留着; schema 查找合并所有目录, 顺序不决定谁胜出。
+  postFixup = ''
+    # schema 目录按 <pkg>/share/gsettings-schemas/<name> 摆 (glib setup hook 的
+    # 布局)。在这里断言而不是相信这个路径: 布局一变, 包装就指向空目录, 下面的
+    # 修复会静默失效。
+    test -d ${gtk3}/share/gsettings-schemas/${gtk3.name}/glib-2.0/schemas
+
+    wrapProgram $out/bin/magpie \
+      --prefix XDG_DATA_DIRS : ${gtk3}/share/gsettings-schemas/${gtk3.name}
   '';
 
   passthru.updateScript = nix-update-script {};

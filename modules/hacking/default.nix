@@ -78,7 +78,6 @@
 
         whatweb
         zap
-        firefox-bin
         ffuf
         xh
         wpscan

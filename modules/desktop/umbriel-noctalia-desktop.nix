@@ -19,6 +19,7 @@
       desktop._.appearance._.fonts
       (desktop._.appearance._.catppuccin "latte" "mauve")
       desktop._.browsers._.chrome
+      desktop._.browsers._.firefox
       desktop._.terminals._.foot
       desktop._.platform._.flatpak
       desktop._.input._.fcitx5-rime-wanxiang
@@ -35,7 +36,7 @@
       catppuccin.foot.enable = false;
 
       home.sessionVariables = {
-        BROWSER = lib.mkDefault "google-chrome-stable";
+        BROWSER = lib.mkDefault "firefox";
         TERMINAL = lib.mkDefault "foot";
       };
     };

@@ -54,6 +54,7 @@
       <lossilk/ai/pi>
       <lossilk/ai/codex> # Codex CLI (OpenAI 官方编码 agent)
       <lossilk/ai/claude-code> # Claude Code CLI (Anthropic 官方编码 agent)
+      <lossilk/ai/antigravity> # Antigravity CLI (Google 官方编码 agent, 主程序 agy)
 
       # security / networking
       <lossilk/hacking>

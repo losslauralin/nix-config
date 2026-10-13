@@ -44,6 +44,12 @@ leaves the machine mid-switch.
 - The user's: `just os-switch` (`nh os switch`, `nixos-rebuild switch`). It calls `sudo` and cannot authenticate here — hand it over and let them watch it and report back.
 - The user's too: any other command that may prompt. Verification stays read-only, and a password prompt gets no workaround — `sudo -S` with a piped password, `--ask`, an askpass helper, `script`/`expect` all reach *activation* the back way.
 
+A build is not routine verification. Run one only when the change is large (a
+new aspect, a flake or package change, a host spec edit) or when the user asks
+for it by name. A one-value edit — a keybind, a default, a string — is answered
+by reading it and, at most, a `nix eval` of the option; a full `os-build` on it
+spends minutes to restate what the edit already says.
+
 Build-green is not activation-clean: Home Manager refuses to clobber a real file
 an imperative tool already wrote, and that surfaces only during *activation* — the
 step the agent cannot run. When a change takes effect only there, say so and
@@ -62,7 +68,10 @@ and leave them out of the report: a file outside the requested scope gets no
 review, no comment, and no to-do treatment.
 
 Scope every commit with explicit paths, never `git add -A` / `git add .`, so a
-neighbouring uncommitted change cannot be swept in.
+neighbouring uncommitted change cannot be swept in — but name the whole set when
+the user asks for the working tree to be committed. Do not split a batch into
+per-scope commits on your own: one commit for every changed file, with an
+appropriate title and a body that records the detail.
 
 Isolation is the user's call — the agent neither requires a worktree nor sends
 the user off to create one. `flake.lock` updates happen in the main checkout, or

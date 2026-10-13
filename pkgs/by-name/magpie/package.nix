@@ -13,8 +13,9 @@
 #
 # stripped 的 Go 二进制 patch 不进去, 源码可以。nix-store-guard.patch 三处:
 #
-# - update_cli.go: 把上游已有的"由 Homebrew 安装"拒绝分支扩到 store 路径,
-#   `magpie update` 报"已由 Nix 安装", 不下载不提权。
+# - internal/cli/update_cli.go: 把上游已有的"由 Homebrew 安装"拒绝分支扩到 store
+#   路径, `magpie update` 报"已由 Nix 安装", 不下载不提权。(0.1.1194 → 0.1.1221
+#   之间上游把根目录的 *_cli.go 全搬进了 internal/cli/, 这个 hunk 跟着换的路径。)
 # - internal/gui/scheme_linux.go 的 registerScheme(): 它原本在 GUI 启动时往
 #   $XDG_DATA_HOME/applications 写一份 desktop entry, Exec 是本进程解析出的 store
 #   路径 —— 那是 imperative 工具写进 dotfile 的 store 路径, gc 一收 launcher 里那条
@@ -38,13 +39,13 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "magpie";
-  version = "0.1.1194";
+  version = "0.1.1221";
 
   src = fetchFromGitHub {
     owner = "yetone";
     repo = "magpie";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-aNO95ZXFX6Dnp8JHjTQOdzUec+dHsDfKAxgtfoZgVuI=";
+    hash = "sha256-MWfux8ZNMObsyGfYKkcJ8ilDFLGMOmDl6h07Pt0QJvU=";
   };
 
   vendorHash = "sha256-RevP93sHMwgwQxSh4WzKkNIupNQhU/sP3b/g/lpMS+E=";

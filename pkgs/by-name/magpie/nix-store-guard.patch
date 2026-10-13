@@ -29,10 +29,10 @@ index 983a9ee..04a187f 100644
  // Executable is the running binary, symlinks resolved.
  func Executable() (string, error) {
  	exe, err := os.Executable()
-diff --git a/update_cli.go b/update_cli.go
+diff --git a/internal/cli/update_cli.go b/internal/cli/update_cli.go
 index a21ee2d..366e091 100644
---- a/update_cli.go
-+++ b/update_cli.go
+--- a/internal/cli/update_cli.go
++++ b/internal/cli/update_cli.go
 @@ -194,6 +194,9 @@ func updateCmd(args []string) error {
  	if exe, err := updateExecutable(); err == nil && !update.Writable(filepath.Dir(exe)) && !updateCanElevate() && updateInContainer() {
  		return fmt.Errorf("this magpie runs in a container and can't replace itself; pull the new image (docker pull ghcr.io/yetone/magpie:latest) and recreate the container")

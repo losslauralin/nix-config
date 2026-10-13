@@ -1,30 +1,22 @@
 # lossilk.desktop._.browsers._.firefox —— 日常浏览器 (Firefox)。
 #
-# 与同目录 chrome.nix 的差别: chrome 只往 home.packages 里塞一个改过启动参数的包,
-# 这里走 HM 的 programs.firefox —— 只有它管 profile (profiles.ini / user.js /
-# 书签), 声明式书签是它的子选项 profiles.<name>.bookmarks.settings。默认浏览器
-# 身份本身由 glue 的 BROWSER seam 决定 (见 desktop/umbriel-noctalia-desktop.nix),
-# 本切面只负责装包 + 管配置, 不自己导 sessionVariables。
+# 刻意只装包, 不用 HM 的 programs.firefox。它一旦声明了 profiles.<name> 就要接管
+# profile 根目录下的 profiles.ini, 而本机的 profile 是 Firefox 自己建的 (目录名由
+# 它随机生成), HM 接管等于把用户换到一个空的 `default/` profile 上, 现有书签/
+# cookie/登录数据全部失效; 接管那一步还会因为 profiles.ini 是真实文件而直接
+# "would be clobbered" 失败。
 #
-# 不显式写 configPath: home.stateVersion 26.05 下 HM 的默认值已经是
-# `${xdg.configHome}/mozilla/firefox`, 与 Firefox 157 自己用的 profile 根目录
-# 一致 (~/.mozilla/firefox 在火狐改用 XDG 目录后已不再使用)。
+# HM 这条路换来的只有 catppuccin 的 Firefox Color 扩展主题 (往 profile 里写
+# browser-extension-data/FirefoxColor@mozilla.com/storage.js), 而该扩展没装,
+# user.js 和声明式书签也都没声明, 不值这个价。哪天真要声明式 user.js/书签, 再把
+# 现有 profile 目录对齐到 HM 的布局, 切回 programs.firefox。
+#
+# 默认浏览器身份由 glue 的 BROWSER seam 决定 (见 desktop/umbriel-noctalia-desktop.nix),
+# 本切面只负责装包。
 #
 # package = firefox-bin: 上游预编译包, 不自己编。
 {
   lossilk.desktop._.browsers._.firefox.homeManager = {pkgs, ...}: {
-    programs.firefox = {
-      enable = true;
-      package = pkgs.firefox-bin;
-
-      # 空 profile 也够: 声明出 profiles.<name> 才会生成 profiles.ini 并接管
-      # profile 目录, 之后的设置/书签都加在这个属性下面。
-      profiles.default = {
-        # catppuccin 的 firefox 主题是扩展形式的, autoEnable 会给每个已声明的
-        # profile 写 extensions.settings, 于是必须显式承认接手这些设置
-        # (HM 的 assertion 要求), 否则求值直接失败。
-        extensions.force = true;
-      };
-    };
+    home.packages = [pkgs.firefox-bin];
   };
 }

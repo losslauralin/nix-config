@@ -11,7 +11,11 @@ help:
 # 切之前把 rime-wanxiang 那个滚动 asset 的 hash 就地重打, 不再预检: 上游重传 gram 只
 # 意味着仓库里的 hash 过期, 不是错误, 拦下来只会挡住一次本来能成功的切换。重打走 gh
 # API 的 asset digest 字段, 不下载 —— 不重打的话要等构建时才发现 hash 不对, 那时 398 MB
-# 已经下完。切前顺带提醒 flake inputs 有没有新版 (UPDATE_CHECK=0 跳过)。
+# 已经下完。
+#
+# flake inputs 的更新提醒特意不在这里, 那是 `just outdated` 的事: flake-outdated.sh 要对每个
+# input 各跑一次 `nix flake update`, github: 那批全落到 GitHub API 上, 并发一多就吃限流,
+# 卡在切换前既慢又不可靠。
 # NH NixOS switch workflow [args]  (e.g. just os-switch .#mechrevo-nixos-noctalia --ask)
 [group('nix')]
 os-switch *args:
@@ -20,11 +24,6 @@ os-switch *args:
 
     ./scripts/rime-wanxiang-pins.sh --write \
       || echo "warning: rime-wanxiang hash 未重打 (见上), 继续切换" >&2
-
-    if [[ ${UPDATE_CHECK:-1} == 1 ]]; then
-      ./scripts/flake-outdated.sh \
-        || echo "warning: 可用更新检查出错, 继续切换" >&2
-    fi
 
     exec nh os switch {{ args }}
 

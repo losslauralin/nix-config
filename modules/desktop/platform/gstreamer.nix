@@ -22,7 +22,7 @@
 #
 # 为什么放在 platform 而不是 aghub 的切面:
 #   缺插件不是 aghub 的问题, 是这台机器的会话事实。任何走 WebKitGTK 的应用
-#   (obsidian、bottles 等) 都会踩同一个坑, 所以和 portal.nix 同级共享。
+#   (obsidian、pulse 等) 都会踩同一个坑, 所以和 portal.nix 同级共享。
 #
 # 为什么用 `environment.variables` 的列表形式:
 #   列表类型在模块系统里按拼接合并, 所以这里追加的路径不会覆盖别处写入的值

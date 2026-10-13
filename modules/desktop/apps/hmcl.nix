@@ -5,7 +5,7 @@
 # 没有需要 root 的系统服务或 udev 规则。LWJGL 需要的 glfw3-minecraft、openal、
 # libGL、vulkan-loader 都在 nixpkgs 包的 `runtimeDeps` 里 (走 LD_LIBRARY_PATH),
 # xrandr(1) 在 PATH 里, 所以不需要在 host 上另开 gaming 切面
-# (与 apps._.bottles 同一个判断)。
+# (与 apps._.pulse 同一个判断)。
 #
 # 为什么是 HMCL 而不是 PrismLauncher:
 # 目标服务器 (Enigmatica 10, MC 1.21.1 + NeoForge) 用 LittleSkin 做外置登录

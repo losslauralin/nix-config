@@ -43,7 +43,7 @@
       ai._.magpie # magpie: agent 的模型选择 (GUI + 网关), 同样只上有桌面的机器
       desktop._.gui
       desktop._.platform._.gstreamer # WebKitGTK 媒体 element: 缺了会让 Tauri 应用白屏/卡加载
-      desktop._.apps._.bottles # Wine prefix 管理器: 用户会话 GUI 应用
+      desktop._.apps._.shorin-proton-wrapper # Proton prefix 管理器 (本地包): 双击 exe 即跑
       desktop._.apps._.aghub # AI coding agent 统一配置中心 (Tauri GUI)
       desktop._.apps._.pulse # 系统活动监视器 (MyGo GUI; 本地 by-name 包重打包上游 .tar.gz)
       desktop._.apps._.file-manager # GUI 文件管理器 (Nautilus): 真机有 GUI + udisks2

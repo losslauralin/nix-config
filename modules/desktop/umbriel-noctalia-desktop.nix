@@ -36,7 +36,7 @@
       catppuccin.foot.enable = false;
 
       home.sessionVariables = {
-        BROWSER = lib.mkDefault "google-chrome-stable";
+        BROWSER = lib.mkDefault "firefox";
         TERMINAL = lib.mkDefault "foot";
       };
     };

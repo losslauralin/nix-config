@@ -21,7 +21,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       # 重钉不用再下那近 400 MB: GitHub 的 asset API 直接给 sha256 digest, 转成 SRI
       # 后与构建报出的 got 对一下就行; 文件本身进不了 git。
       url = "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram";
-      hash = "sha256-0m2j1v5We89KrYeQR1NWmX2LwIhrCHspLFBjwK3BK9A=";
+      hash = "sha256-IKynZ/BqsqvczOXqnEWvU2QRSjfiW7fG3kDk8yi+Ap4=";
     })
   ];
 

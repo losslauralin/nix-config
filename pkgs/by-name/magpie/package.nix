@@ -39,16 +39,16 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "magpie";
-  version = "0.1.1221";
+  version = "0.1.1258";
 
   src = fetchFromGitHub {
     owner = "yetone";
     repo = "magpie";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-MWfux8ZNMObsyGfYKkcJ8ilDFLGMOmDl6h07Pt0QJvU=";
+    hash = "sha256-q2i6StoufJzV5yzk1Qp/v7S06rNrSrKERTUcTp6Q4kE=";
   };
 
-  vendorHash = "sha256-RevP93sHMwgwQxSh4WzKkNIupNQhU/sP3b/g/lpMS+E=";
+  vendorHash = "sha256-pBk3sQZ9/1sVdz2ZteBGgQrI49fDfgsQ8ur7pzM477A=";
 
   # 照上游自己的 recipe (Makefile 的 release-linux): TAGS 在 Linux 上加 gtk3
   # —— wails v3 默认走 GTK4 + WebKitGTK6, 这个 tag 才是 GTK3 + WebKitGTK 4.1;

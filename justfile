@@ -149,6 +149,14 @@ up *names:
       exit 1
     fi
 
+    # GitHub API 未认证只有 60 次/小时, 而 `up all` 要对每个 github: input 各问一次
+    # api.github.com (解析那个 input 的 HEAD), 这台机器 27 个 input 就逼近上限 —— 跑第二遍
+    # 全 403。凭据从 gh 的登录态现取 (不落盘、不进仓库, 只在这个进程里), 两条通道都补上:
+    # github/gitlab fetcher 认 access-tokens, 而 flake input 里 type="file" 那种只认 netrc。
+    # 详见那个 helper 的注释; 它导出 $gh_netrc, 用完在这里删。
+    trap 'rm -f "${gh_netrc:-}"' EXIT
+    . ./scripts/gh-auth-env.sh
+
     # 三类名单都问机器, 不靠前缀约定:
     #   - input 取自 flake.lock 里 root inputs 的键 (跳过 follows 那种数组值);
     #   - 本地包问 nix 有没有 updateScript, 别 grep 包文件:
@@ -220,7 +228,7 @@ up *names:
         echo "不认识: ${unknown[*]}"
         echo "flake input: ${input_names[*]}"
         echo "能被 up 推的包: ${local_pkgs[*]} ${special_pkgs[*]}"
-        echo "gf / piliplus 的 src 不是版本可插值的, 推不动"
+        echo "gf / piliplus / shorin-proton-wrapper 故意不接 nix-update (src 不可插值 / 绑死具体 commit), 只能手改 rev"
       } >&2
       exit 1
     fi

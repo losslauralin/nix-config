@@ -4,6 +4,7 @@
 # `-configure` 是 Python 3 + PyGObject + GTK 4。没有构建系统、没有 release、没有 tag
 # —— main 是滚动的。所以走源码安装 (fetchFromGitHub 钉 rev), 版本号按 nixpkgs 对无 tag
 # 上游的约定写 `0-unstable-YYYY-MM-DD` (同 nixpkgs 的 thcrap-steam-proton-wrapper)。
+# 升级靠手改 rev + hash (故意不接 nix-update), 理由见 `meta` 上面那段。
 # 安装布局照上游作者自己在 AUR 维护的 shorin-proton-wrapper-git: 三个 .desktop 进
 # share/applications, 图标进 hicolor/512x512/apps。脚本本体比 AUR 多走一层 —— 进
 # libexec、bin 放启动器, 原因见下面「NixOS 不是 FHS 宿主」。
@@ -117,7 +118,6 @@
   # 要的是它的 setup hook, 不是它的可执行文件 —— 见文件头。
   gobject-introspection,
   wrapGAppsHook4,
-  nix-update-script,
   python3,
   # GUI 的 import 面: 每个 namespace 都要有自己那份 typelib。
   gtk4,
@@ -275,11 +275,14 @@ in
       gappsWrapperArgs+=(--prefix PATH : ${runtimePath})
     '';
 
-    # 上游无 tag, `--version=branch` 是让 nix-update 认下这种仓库的开关; `just up` 靠
-    # passthru.updateScript 认出这个包, 缺了它就得手改 rev。
-    passthru.updateScript = nix-update-script {
-      extraArgs = ["--version=branch"];
-    };
+    # 故意不写 passthru.updateScript —— 升级路径是手改这里的 rev + hash, 同 gf / piliplus。
+    # 理由不是"上游没有版本"这一条 (真要给, `--version=branch` 能按 commit 日期造出
+    # `0-unstable-<date>`), 而是这个包是照着**某一个 commit** 的手术写的: 三份脚本名与三个
+    # .desktop 名写死在 installPhase, postPatch 的 --replace-fail 咬住 export_app 那一行,
+    # preFixup 的 PATH 表逐项对应那版脚本里的调用点。让 nix-update 把 HEAD 搬进来 = 这些
+    # 假设一起被搬走, 运气好是 --replace-fail 炸掉, 运气差是 NixOS 那层手术静默失配。
+    # 升级时照旧复核文件头点名的那些地方 (pressure-vessel 的 SYSTEM_PATH 那段、steam-run
+    # 启动器、PATH 表), 再改 rev。这也意味着 `just up shorin-proton-wrapper` 会说不认识。
 
     meta = {
       description = "Wrapper that makes running Windows executables with Proton feel like a double-click";

@@ -23,7 +23,7 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "aghub";
-  version = "1.9.1";
+  version = "1.9.2";
 
   # Upstream publishes no Nix support at all: the Linux desktop app is only
   # shipped as a .deb / .rpm / AppImage. The .deb is the clean input -- it
@@ -33,7 +33,7 @@ stdenv.mkDerivation (finalAttrs: {
   # host to provide libwebkit2gtk-4.1.so.0 at standard FHS paths.
   src = fetchurl {
     url = "https://github.com/AkaraChen/aghub/releases/download/v${finalAttrs.version}/aghub_${finalAttrs.version}_amd64.deb";
-    hash = "sha256-OHvWXUWVYXed5jUSMdOmis43fNF/DhsHjmolb3dWIXE=";
+    hash = "sha256-aEQA+fhpSvTD9O4vZw1SbP4waKkw0If8Rwb68c244lE=";
   };
 
   nativeBuildInputs = [

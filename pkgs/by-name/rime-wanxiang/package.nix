@@ -6,13 +6,13 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "rime-wanxiang";
-  version = "18.1.2";
+  version = "18.1.7";
 
   srcs = [
     (fetchurl {
       # 墨奇辅助码增强版 (Pro) 完整配置包: 含词库/schema/lua, 支持任意双拼挂载.
       url = "https://github.com/amzxyz/rime-wanxiang/releases/download/v${finalAttrs.version}/rime-wanxiang-moqi-fuzhu.zip";
-      hash = "sha256-7CF+6eSryr51La5xZPeZYM8xA4X/FWlYXJG3O/o4I78=";
+      hash = "sha256-hdGiNLCs3auhqqLGskDZnSgF5KpXLH4VuK9aPPdFe0c=";
     })
     (fetchurl {
       # 大模型语法包 (必装组件): 所有版本用户均必须下载, 与方案文件放一起.
@@ -21,7 +21,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       # 重钉不用再下那近 400 MB: GitHub 的 asset API 直接给 sha256 digest, 转成 SRI
       # 后与构建报出的 got 对一下就行; 文件本身进不了 git。
       url = "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram";
-      hash = "sha256-IKynZ/BqsqvczOXqnEWvU2QRSjfiW7fG3kDk8yi+Ap4=";
+      hash = "sha256-nu2sHYNvP9r7YbFiA1yJNyU67cEGvkCyuVfZq2Tp7Yk=";
     })
   ];
 

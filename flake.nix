@@ -148,28 +148,5 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    # NixKits: 只为了其中的 obs-bilibili-stream —— B 站直播时在 OBS 菜单里扫码
-    # 登录 → 取 RTMP 地址与推流码。网页端的第三方开播入口对低粉账号不展示推流码,
-    # 这个插件用登录态直接调 API 拿, 省掉每次开播先去网页点一遍。
-    # 只取 overlays.default (纯新增属性, 不覆盖 nixpkgs 里的包, 那些改上游包的
-    # patch 在它另一个 overlay 里, 没引), 以及 flake-parts/nixpkgs.nix 里那一句。
-    # follows: 同其余输入 —— 不 follow 会引入第二份 nixpkgs。
-    # 它自身还带两个非 nixpkgs 输入: flake-utils 与一个指向 GitHub API
-    # (llama.cpp releases/latest) 的非 flake input, 后者会被钉进 flake.lock。
-    nixkits = {
-      url = "github:Kihara777/NixKits";
-      inputs.nixpkgs.follows = "nixpkgs";
-      # 上游把 llama-cpp-ver 钉在 releases/latest —— 一个会动的地址, 上游一发版
-      # 就让我们整个 flake 求值失败 (narHash mismatch), 而那份 35 KB 的 JSON 我们
-      # 一个字节都不用。
-      #
-      # 它只喂 nixkits 的 llama-cpp-rocm, 那里的读法是
-      #   tryEval (fromJSON (readFile f)).tag_name  →  失败就回退 nixpkgs 的版本
-      # 所以换成一个不可变的 JSON 就行, 不需要它还带 tag_name。
-      # 不用 releases/tags/<tag>: 那份 JSON 里的 download_count 会变, 等于换个
-      # 姿势复发。git/refs 的响应没有这类字段。
-      inputs.llama-cpp-ver.url = "file+https://api.github.com/repos/ggml-org/llama.cpp/git/refs/tags/v0.6.0";
-    };
   };
 }

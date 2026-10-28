@@ -96,7 +96,7 @@
     # 没有工具盯着: tag 引用 nix flake update 不会动, nixpkgs 那侧随 nixpkgs
     # 自己走, 所以改版本时两处一起看。
     paseo = {
-      url = "github:getpaseo/paseo/v0.12.0";
+      url = "github:getpaseo/paseo/v0.13.2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

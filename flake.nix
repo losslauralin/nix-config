@@ -48,11 +48,18 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixos-facter-modules.url = "github:numtide/nixos-facter-modules";
-    nixos-hardware.url = "github:NixOS/nixos-hardware/master";
+    nixos-hardware = {
+      url = "github:NixOS/nixos-hardware/master";
+      # 它自己的 flake 钉的是 channels.nixos.org 的 nixexprs.tar.xz, 不 follow
+      # 就会在 lock 里多出一整份独立 nixpkgs。它的 modules 不依赖 nixpkgs,
+      # 只有自己的 tests/formatter 用, 所以跟着根走。
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     arion = {
       url = "github:hercules-ci/arion";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
     };
     pkgs-by-name-for-flake-parts.url = "github:drupol/pkgs-by-name-for-flake-parts";
     treefmt-nix = {
@@ -81,22 +88,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.blueprint.inputs.nixpkgs.follows = "nixpkgs";
       inputs.treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
+      # 这两份与本 flake 的同一 rev, 不 follow 只是让 lock 里多两个节点。
+      inputs.flake-parts.follows = "flake-parts";
+      inputs.treefmt-nix.follows = "treefmt-nix";
     };
-    # Paseo 这个 input 只提供 NixOS module (services.paseo) —— daemon 的包取
-    # nixpkgs 的 pkgs.paseo (有 Hydra 缓存), Electron 客户端是本地预编译包
-    # pkgs/by-name/paseo-desktop, 两样都不经过它。见 modules/ai/paseo.nix。
-    #
-    # 钉 release tag, 不跟默认分支: 裸 url 会让 lock 漂到未发布的 master
-    # commit 上 (曾经漂到 v0.11.2 之后 21 个 commit)。升级 = 改这个 tag。
-    #
-    # tag 应与 pkgs.paseo 的版本一致: module 的选项语义跟着 tag 走, 而它生成的
-    # 配置喂给的是 pkgs.paseo 的 daemon。三处 (tag / pkgs.paseo / 本地 desktop)
-    # 的同版关系由 `just paseo-check` 看着, 它只读, 错位时给出各自该怎么推。
-    paseo = {
-      url = "github:getpaseo/paseo/v0.13.2";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -114,6 +109,7 @@
       url = "github:fufexan/nix-gaming";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
+      inputs.git-hooks.follows = "git-hooks";
     };
 
     # Umbriel compositor。nixpkgs 里的版本钉在旧 commit 上 (且 nixpkgs 的

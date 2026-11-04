@@ -291,10 +291,10 @@ override-pkgs hash:
 outdated:
     ./scripts/flake-outdated.sh
 
-# 检查 paseo 三处版本是否一致: desktop (本地预编译包)、daemon (nixpkgs 的
-# pkgs.paseo)、input 钉的 tag (提供 NixOS module, 选项语义跟着它)。三者驱动不同 ——
-# desktop 靠 `just up paseo-desktop`, daemon 靠 nixpkgs 自己走, tag 只能手改 ——
-# 所以错位是常态, 而错位只会表现为协议/选项对不上 (只读, 不同版非 0 退出)
+# 检查 paseo 两处版本是否一致 (只读, 不同版非 0 退出): desktop (本地预编译包) 与
+# daemon (nixpkgs 的 pkgs.paseo)。两者各有各的驱动 —— desktop 靠
+# `just up paseo-desktop`, daemon 靠 nixpkgs 自己走 —— 所以错位是常态, 而错位只会
+# 表现为客户端/服务端协议对不上。
 [group('nix')]
 paseo-check:
     #!/usr/bin/env bash
@@ -303,21 +303,20 @@ paseo-check:
       let
         f = builtins.getFlake (toString ./.);
         sys = builtins.currentSystem;
-      in "${f.packages.${sys}.paseo-desktop.version} ${f.inputs.nixpkgs.legacyPackages.${sys}.paseo.version} ${f.inputs.paseo.packages.${sys}.paseo.version}"
+      in "${f.packages.${sys}.paseo-desktop.version} ${f.inputs.nixpkgs.legacyPackages.${sys}.paseo.version}"
     ') || {
-      echo "问不到三处版本: eval 失败" >&2
+      echo "问不到两处版本: eval 失败" >&2
       exit 2
     }
-    read -r desktop daemon tag <<<"$pair"
-    if [[ $desktop == "$daemon" && $daemon == "$tag" ]]; then
-      echo "ok    paseo 三处同版: desktop / daemon / input tag 都是 $desktop"
+    read -r desktop daemon <<<"$pair"
+    if [[ $desktop == "$daemon" ]]; then
+      echo "ok    paseo 同版: desktop / daemon 都是 $desktop"
       exit 0
     fi
     {
-      echo "错位  desktop $desktop | daemon $daemon | input tag $tag"
+      echo "错位  desktop $desktop | daemon $daemon"
       echo "      修法: desktop 落后 → just up paseo-desktop"
       echo "            daemon 落后 → just up nixpkgs"
-      echo "            input tag 落后 → 改 flake.nix 里 paseo 的 tag 再 nix flake update paseo"
     } >&2
     exit 1
 

@@ -56,6 +56,26 @@ step the agent cannot run. When a change takes effect only there, say so and
 stop. An interrupt ends the turn where it ended: report that state, not a reason
 for it.
 
+### A long build leaves the foreground
+
+A build outlasts a turn: `just os-build`, `nix build`, `nix flake check`, and a
+from-source package build run for minutes or hours, and the conversation should
+not sit waiting on one. This decides *where* a build runs, never *whether* one
+should — "a build is not routine verification" still comes first.
+
+Inside Paseo — `PASEO_AGENT_ID` is set in the shell — hand it to a subagent:
+`create_agent` in this workspace with `notifyOnFinish`, told to run the build,
+read any failure to its first cause, and report back. The subagent's tab holds
+the log; this conversation stays free to read, edit or answer, and the outcome
+arrives as a notification. Wait for that notification rather than polling.
+
+Outside Paseo, the same command goes to the shell tool's background mode and
+re-enters the turn when it exits.
+
+One build at a time either way. They contend for the same nix daemon and eval
+cache, so a second queues instead of overlapping — and none of this reaches the
+live system: activation stays the user's step.
+
 ## Editing Boundaries
 
 Confirm before modifying: `flake.nix`, `flake.lock`, `pkgs/*`.

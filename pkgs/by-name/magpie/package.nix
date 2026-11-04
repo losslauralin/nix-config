@@ -3,7 +3,7 @@
 # 上游把构建产物放在单独的 yetone/magpie-releases 仓库 (dmg/zip/exe/裸 ELF),
 # 源码在 yetone/magpie (MIT)。这里走源码构建, 理由不是偏好:
 #
-# 上游那个二进制会自更新。它判断"能不能更新"看的是 Writable(dir) ||
+# 上游那个二进制会自更新。0.1.2946 之前它判断"能不能更新"看的是 Writable(dir) ||
 # CanElevate() —— Linux 上 CanElevate() 只是看 PATH 里有没有 pkexec, NixOS 有,
 # 于是 store 路径里它也认为可以更新: 默认 6 小时查一次 feed, 拿到新版本后在
 # 退出时经 pkexec 覆盖解析出来的那个文件 (wrapProgram 之后是 bin/.magpie-wrapped),
@@ -11,11 +11,15 @@
 # hash 都没变, Nix 认为它已经在了。输入侧没有开关能关掉它, 只有 MAGPIE_UPDATE_FEED
 # 能改 feed 地址。
 #
-# stripped 的 Go 二进制 patch 不进去, 源码可以。nix-store-guard.patch 三处:
+# 0.1.2946 起上游自己认 Nix 了: internal/update/packaged.go 的 packagedIn() 把
+# /nix/store/ 判成 Packaged{Manager: "nix"}, CLI 的 updateCmd 据此拒绝 (报
+# "installed with Nix, which updates it"), GUI 的 placeExe 也先问 PackagedBy 并把
+# stuck 标成 "package"。所以自更新那半边不再需要补丁: 原来 update_cli.go 的拒绝
+# 分支和 update.go 的 NixStore 辅助两个 hunk 已删。升级时先确认 packaged.go 里那段
+# 还在, 没了再把补丁补回来。
 #
-# - internal/cli/update_cli.go: 把上游已有的"由 Homebrew 安装"拒绝分支扩到 store
-#   路径, `magpie update` 报"已由 Nix 安装", 不下载不提权。(0.1.1194 → 0.1.1221
-#   之间上游把根目录的 *_cli.go 全搬进了 internal/cli/, 这个 hunk 跟着换的路径。)
+# stripped 的 Go 二进制 patch 不进去, 源码可以。nix-store-guard.patch 现在只剩一处:
+#
 # - internal/gui/scheme_linux.go 的 registerScheme(): 它原本在 GUI 启动时往
 #   $XDG_DATA_HOME/applications 写一份 desktop entry, Exec 是本进程解析出的 store
 #   路径 —— 那是 imperative 工具写进 dotfile 的 store 路径, gc 一收 launcher 里那条
@@ -24,10 +28,6 @@
 #   命令名), 随 profile 走, GC 安全。0.1.1312 起上游在这里又加了 installIcon(),
 #   往 $XDG_DATA_HOME/icons 写图标, 一并挡掉了 —— 图标包里已经按 hicolor 分档装好
 #   (见 postInstall), 用户目录那份既多余又会盖住包里的。
-# - internal/gui/update.go 的 exeStuck(): 意图是让 GUI 那条自更新路也把 store 判为
-#   不可更新, 但这行现在是空转的 —— 它把 NixStore 加进了"返回空串 = 可以就地替换"
-#   的那条分支, 方向反了, 于是 GUI 仍会下载、stage、给出"重启以更新"。要真堵上得让
-#   它在 store 时返回一个非空的 stuck 理由。
 {
   lib,
   buildGoModule,
@@ -50,7 +50,7 @@ buildGoModule (finalAttrs: {
     hash = "sha256-nez+NuhyDBU5lSRr7nn1QSr2r9mC2m91gjp2HcKiydw=";
   };
 
-  vendorHash = "sha256-CSFUYQB28DBs0oQSObJEqu07+b7T7DKxINQVu+lHNUw=";
+  vendorHash = "sha256-tYSKQMQa3cdhED4Yss/Frxd5midK6o2WND7/fRUtSuc=";
 
   # 照上游自己的 recipe (Makefile 的 release-linux): TAGS 在 Linux 上加 gtk3
   # —— wails v3 默认走 GTK4 + WebKitGTK6, 这个 tag 才是 GTK3 + WebKitGTK 4.1;

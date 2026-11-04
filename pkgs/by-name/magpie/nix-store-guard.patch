@@ -1,48 +1,3 @@
-diff --git a/internal/gui/update.go b/internal/gui/update.go
-index e12ca43..a88ca31 100644
---- a/internal/gui/update.go
-+++ b/internal/gui/update.go
-@@ -164,7 +164,7 @@ func (u *updater) placeExe(exe string) {
- // run as nonroot): there the new image is pulled, and "move it to a folder
- // you can write to" was the wrong advice.
- func exeStuck(dir string) string {
--	if update.Writable(dir) || canElevate() {
-+	if update.NixStore(dir) || update.Writable(dir) || canElevate() {
- 		return ""
- 	}
- 	if inContainer() {
-diff --git a/internal/update/update.go b/internal/update/update.go
-index 983a9ee..04a187f 100644
---- a/internal/update/update.go
-+++ b/internal/update/update.go
-@@ -233,6 +233,13 @@ func Homebrew(exe string) bool {
- 	return strings.Contains(filepath.ToSlash(exe), "/Cellar/magpie/")
- }
- 
-+// NixStore is whether exe lives in the Nix store, where it must not be
-+// replaced: swapping a binary in there leaves the path's contents disagreeing
-+// with the hash Nix recorded for it.
-+func NixStore(exe string) bool {
-+	return strings.Contains(filepath.ToSlash(exe), "/nix/store/")
-+}
-+
- // Executable is the running binary, symlinks resolved.
- func Executable() (string, error) {
- 	exe, err := os.Executable()
-diff --git a/internal/cli/update_cli.go b/internal/cli/update_cli.go
-index a21ee2d..366e091 100644
---- a/internal/cli/update_cli.go
-+++ b/internal/cli/update_cli.go
-@@ -194,6 +194,9 @@ func updateCmd(args []string) error {
- 	if exe, err := updateExecutable(); err == nil && !update.Writable(filepath.Dir(exe)) && !updateCanElevate() && updateInContainer() {
- 		return fmt.Errorf("this magpie runs in a container and can't replace itself; pull the new image (docker pull ghcr.io/yetone/magpie:latest) and recreate the container")
- 	}
-+	if exe, err := update.Executable(); err == nil && update.NixStore(exe) {
-+		return fmt.Errorf("this magpie was installed with Nix; update the package instead (nix flake update, then rebuild)")
-+	}
- 	if exe, err := update.Executable(); err == nil && update.Homebrew(exe) {
- 		return fmt.Errorf("this magpie was installed with Homebrew; update it with: brew upgrade magpie")
- 	}
 diff --git a/internal/gui/scheme_linux.go b/internal/gui/scheme_linux.go
 --- a/internal/gui/scheme_linux.go
 +++ b/internal/gui/scheme_linux.go
@@ -51,13 +6,13 @@ diff --git a/internal/gui/scheme_linux.go b/internal/gui/scheme_linux.go
  	"os"
  	"path/filepath"
 -	"strings"
- 
+
  	"github.com/yetone/magpie/internal/appdir"
  	"github.com/yetone/magpie/internal/proc"
 @@ -30,47 +29,17 @@
  	return filepath.Join(home, ".local", "share")
  }
- 
+
 -// registerScheme makes magpie:// links open this executable: a desktop
 -// entry that claims the scheme, then the desktop's default for it. The
 -// entry also binds magpie's windows to it (StartupWMClass) and has its icon
@@ -106,5 +61,5 @@ diff --git a/internal/gui/scheme_linux.go b/internal/gui/scheme_linux.go
 -	return errors.Join(iconErr, proc.Command("xdg-mime", "default", "magpie.desktop", "x-scheme-handler/magpie").Run())
 +	return proc.Command("xdg-mime", "default", "magpie.desktop", "x-scheme-handler/magpie").Run()
  }
- 
+
  // installIcon puts magpie's icon where the entry's Icon=magpie is looked

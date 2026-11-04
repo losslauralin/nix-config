@@ -28,7 +28,18 @@
           content = {
             type = "luks";
             name = "root";
-            settings.allowDiscards = true;
+            settings = {
+              allowDiscards = true;
+              # 开机免输磁盘密码: 让 initrd 里的 systemd-cryptsetup 去试 LUKS2 header 里
+              # 的 TPM2 token。这个开关是**必需**的 —— 光有 token 不会自动生效, systemd
+              # 只有在 crypttab 写了 tpm2-device= 时才去解它; 解不开才退回到密码提示。
+              #
+              # 写在这个文件而不是 default.nix 的 boot.initrd.luks.devices."root": 键名得
+              # 跟着下面这个 name 走, 而名字只在这里; disko 把 settings 原样并进
+              # boot.initrd.luks.devices.<name>, 两者是同一份配置, 分开放才会漂。
+              # 封印 token 是每台机器一次的手工步骤, 见 default.nix 的 boot.initrd.systemd。
+              crypttabExtraOpts = ["tpm2-device=auto"];
+            };
             content = {
               type = "btrfs";
               subvolumes = {

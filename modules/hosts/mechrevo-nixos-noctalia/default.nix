@@ -91,6 +91,26 @@
       # 也不需要 nvidia_uvm (CUDA 用, 保持 nixpkgs 的 stage-2 softdep 加载)。GSP 固件随 hardware.firmware 进 initrd。
       boot.initrd.kernelModules = ["nvidia" "nvidia_modeset" "nvidia_drm"];
 
+      # TPM2 免密解锁的另一半 (crypttab 那半在 ./_disko.nix)。
+      # nixpkgs 只在 boot.initrd.systemd.tpm2.enable 为 true 时把 token 插件
+      # libcryptsetup-token-systemd-tpm2.so 放进 initrd (luksroot.nix 的 storePaths);
+      # 少了它, crypttab 里的 tpm2-device=auto 无从执行, 开机照样弹密码。
+      # systemd 版 stage 1 在这个 nixpkgs 里已是默认 (boot.initrd.systemd.enable = true),
+      # 所以这里只差插件和 tpm 驱动 (tpm-tis / tpm-crb 由该选项自己加进 initrd)。
+      #
+      # 封印 (每台机器一次, 要密码, 不由 rebuild 完成):
+      #   sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/nvme0n1p2
+      # 换过封印策略要重做时加 --wipe-slot=tpm2。密码槽不动, 它还是 TPM 失配时的退路:
+      # PCR7 随 Secure Boot 开关、固件/dbx 更新 (本机开了 fwupd) 变化, 变了 token 就失效,
+      # 开机退回输密码, 重跑上面那条命令即可。
+      #
+      # 前提把话说清楚: 本机 Secure Boot 现在是关的 (bootctl: "Secure Boot: disabled"),
+      # 这时 PCR7 只是「SB 关着」这一个常数, token 对**任何**引导都成立 —— 拿到机器的人
+      # 用 U 盘启自己的系统就能让 TPM 交钥匙。即: TPM2 只挡住「把盘拆走换机器读」,
+      # 挡不住「就地启别的系统」。要恢复这个防护得补 Secure Boot (lanzaboote + sbctl),
+      # 再重封一次 token, PCR7 才会真正随引导链走。
+      boot.initrd.systemd.tpm2.enable = true;
+
       boot.loader.systemd-boot.enable = true;
       boot.loader.efi.canTouchEfiVariables = true;
       zramSwap.enable = true;

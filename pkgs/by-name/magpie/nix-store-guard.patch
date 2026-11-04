@@ -44,27 +44,30 @@ index a21ee2d..366e091 100644
  		return fmt.Errorf("this magpie was installed with Homebrew; update it with: brew upgrade magpie")
  	}
 diff --git a/internal/gui/scheme_linux.go b/internal/gui/scheme_linux.go
-index 4d79e8f..0aa52c4 100644
 --- a/internal/gui/scheme_linux.go
 +++ b/internal/gui/scheme_linux.go
-@@ -2,51 +2,18 @@
- 
- import (
+@@ -7,7 +7,6 @@
+ 	"log"
  	"os"
--	"path/filepath"
+ 	"path/filepath"
 -	"strings"
  
--	"github.com/yetone/magpie/internal/appdir"
+ 	"github.com/yetone/magpie/internal/appdir"
  	"github.com/yetone/magpie/internal/proc"
- )
+@@ -30,47 +29,17 @@
+ 	return filepath.Join(home, ".local", "share")
+ }
  
 -// registerScheme makes magpie:// links open this executable: a desktop
--// entry that claims the scheme, then the desktop's default for it. An
--// entry that already runs this executable and claims it is left alone.
-+// registerScheme makes magpie:// links open magpie, by making the entry the
-+// package installed the desktop's default for the scheme. magpie writes no
-+// entry of its own: one written here names this build's path in the store,
-+// and a collect takes that build away under the file.
+-// entry that claims the scheme, then the desktop's default for it. The
+-// entry also binds magpie's windows to it (StartupWMClass) and has its icon
+-// installed beside it. An entry that already runs this executable, claims
+-// it and names the window class is left alone.
++// registerScheme makes magpie:// links open the magpie the package installed,
++// by making that entry the desktop's default for the scheme. magpie writes no
++// entry of its own: one written here names this build's path in the store, and
++// a collect takes that build away under the file. The icon comes from the
++// package too, so installIcon is left uncalled.
  func registerScheme() error {
  	// The package supplies the host entry; this executable is inside the sandbox.
  	if os.Getenv("FLATPAK_ID") != "" {
@@ -74,11 +77,8 @@ index 4d79e8f..0aa52c4 100644
 -	if err != nil {
 -		return err
 -	}
--	data := appdir.Getenv("XDG_DATA_HOME")
--	if data == "" {
--		home, _ := os.UserHomeDir()
--		data = filepath.Join(home, ".local", "share")
--	}
+-	data := dataHome()
+-	iconErr := installIcon(data)
 -	dir := filepath.Join(data, "applications")
 -	path := filepath.Join(dir, "magpie.desktop")
 -	entry := `[Desktop Entry]
@@ -87,12 +87,14 @@ index 4d79e8f..0aa52c4 100644
 -Comment=Every agent's model. One place.
 -Exec=` + exe + ` %u
 -Icon=magpie
+-StartupWMClass=` + programName + `
 -Categories=Development;Utility;
 -MimeType=x-scheme-handler/magpie;
 -Terminal=false
 -`
--	if old, err := os.ReadFile(path); err == nil && strings.Contains(string(old), "Exec="+exe+" %u") && strings.Contains(string(old), "x-scheme-handler/magpie") {
--		return nil
+-	if old, err := os.ReadFile(path); err == nil && strings.Contains(string(old), "Exec="+exe+" %u") && strings.Contains(string(old), "x-scheme-handler/magpie") &&
+-		strings.Contains(string(old), "\nStartupWMClass="+programName+"\n") {
+-		return iconErr
 -	}
 -	if err := os.MkdirAll(dir, 0o755); err != nil {
 -		return err
@@ -101,5 +103,8 @@ index 4d79e8f..0aa52c4 100644
 -		return err
 -	}
 -	_ = proc.Command("update-desktop-database", dir).Run()
- 	return proc.Command("xdg-mime", "default", "magpie.desktop", "x-scheme-handler/magpie").Run()
+-	return errors.Join(iconErr, proc.Command("xdg-mime", "default", "magpie.desktop", "x-scheme-handler/magpie").Run())
++	return proc.Command("xdg-mime", "default", "magpie.desktop", "x-scheme-handler/magpie").Run()
  }
+ 
+ // installIcon puts magpie's icon where the entry's Icon=magpie is looked

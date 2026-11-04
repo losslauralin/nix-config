@@ -82,19 +82,16 @@
       inputs.blueprint.inputs.nixpkgs.follows = "nixpkgs";
       inputs.treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Paseo 需要这个 input 提供两样 nixpkgs 没有的东西: NixOS module
-    # (services.paseo) 和 Electron 桌面包 (packages.desktop)。daemon 的包另
-    # 取 pkgs.paseo —— 两份都用得上, 见 modules/ai/paseo.nix。
+    # Paseo 这个 input 只提供 NixOS module (services.paseo) —— daemon 的包取
+    # nixpkgs 的 pkgs.paseo (有 Hydra 缓存), Electron 客户端是本地预编译包
+    # pkgs/by-name/paseo-desktop, 两样都不经过它。见 modules/ai/paseo.nix。
     #
     # 钉 release tag, 不跟默认分支: 裸 url 会让 lock 漂到未发布的 master
     # commit 上 (曾经漂到 v0.11.2 之后 21 个 commit)。升级 = 改这个 tag。
     #
-    # tag 必须跟 pin 的 nixpkgs 里 pkgs.paseo 的版本一致 (现在两边都是 0.11.2):
-    # desktop 用 .override { paseo = pkgs.paseo; } 借 nixpkgs 那份 npmDeps, 而
-    # 那是某个 package-lock.json 的 npm 缓存 —— 版本错开就对不上, 上游
-    # desktop-package.nix 也把 "Same lockfile, same content" 写成前提。两侧都
-    # 没有工具盯着: tag 引用 nix flake update 不会动, nixpkgs 那侧随 nixpkgs
-    # 自己走, 所以改版本时两处一起看。
+    # tag 应与 pkgs.paseo 的版本一致: module 的选项语义跟着 tag 走, 而它生成的
+    # 配置喂给的是 pkgs.paseo 的 daemon。三处 (tag / pkgs.paseo / 本地 desktop)
+    # 的同版关系由 `just paseo-check` 看着, 它只读, 错位时给出各自该怎么推。
     paseo = {
       url = "github:getpaseo/paseo/v0.13.2";
       inputs.nixpkgs.follows = "nixpkgs";

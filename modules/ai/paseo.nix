@@ -13,7 +13,9 @@
 #      显式 include。
 #
 # 包来源是分开的: daemon 取 nixpkgs 的 pkgs.paseo (daemon + CLI + web UI, 有
-# Hydra 缓存); module 和 desktop 取上游 input (nixpkgs 两样都没有)。
+# Hydra 缓存); NixOS module 取上游 input (nixpkgs 没有); desktop 取本地的预编译
+# 包 pkgs/by-name/paseo-desktop。三者各有各的驱动, 同版关系由 `just paseo-check`
+# 看着 (客户端与 daemon 的协议, 以及 module 的选项语义)。
 {
   inputs,
   # den angle-bracket syntax needs __findFile in lexical scope.
@@ -55,44 +57,14 @@
     };
   };
 
-  # desktop 借 pkgs.paseo 的 npmDeps, 所以 input 那棵树必须与 pkgs.paseo 同版 ——
-  # 下面把它做成评估期断言 (错位就别想构建, 否则要先下完 2.5 GiB 的 npm FOD 再到
-  # npm ci 那步才发现对不上)。两侧的驱动不对称: input 钉 tag, 只能手改; pkgs.paseo
-  # 跟着 nixpkgs 走, `just up all` 一动就变 —— 对齐走 `just paseo-align` / `just up`,
-  # 见 scripts/paseo-pins.sh。
+  # desktop 取本地的预编译包 (pkgs/by-name/paseo-desktop): 上游的源码构建要一个
+  # 2.9 GiB 的整包 npm 缓存 FOD, 而它的键是整棵 node_modules 树的 hash —— 上游
+  # 动一个 npm 包就得全量重下。那个包文件头写了完整理由。
   lossilk.ai._.paseo.homeManager = {pkgs, ...}: {
     home.packages = [
-      # 断言只能待在这个元素里, 不能提到模块顶层: pkgs 来自 _module.args, 而它要问
-      # config —— 模块形状还没定下来时取 pkgs 就直接无限递归。列表元素是惰性的, 到
-      # 构建 profile 时才强制, 那时 config 早算完了。
-      (let
-        # input 那棵树的版本 = flake.nix 里钉的那个 tag (desktop 的 version 取自它
-        # 自己的 package.json)。
-        desktop = inputs.paseo.packages.${pkgs.stdenv.hostPlatform.system}.desktop;
-      in
-        if desktop.version != pkgs.paseo.version
-        then
-          throw ''
-            paseo input 与 nixpkgs 的 pkgs.paseo 版本错位: input 是 v${desktop.version}, pkgs.paseo 是 ${pkgs.paseo.version}。
-            desktop 从 pkgs.paseo 借 npmDeps (上游 desktop-package.nix 的 `inherit (paseo) npmDeps`), 上游把
-            "Same lockfile, same content" 写成前提 —— 错版时 npm ci 对不上, 而构建要先下完 2.5 GiB 的
-            npm FOD 才走到那一步。修法: just paseo-align (改 flake.nix 里 paseo input 的 tag 并重锁),
-            或者让 just up 自动对齐。
-          ''
-        else
-          # override 的是 `paseo` 这个**参数**, 不是启动参数。上游 desktop-package.nix
-          # 只从它取 `inherit (paseo) npmDeps`, 换成 nixpkgs 那份就等于复用
-          # `paseo-<版本>-npm-deps` 这个已缓存的 FOD, 不必在本地把整套 npm 依赖重建
-          # 一遍。前提是版本一致 —— 就是上面断言在守的东西。
-          #
-          # 别顺手往 launcher 上加 flag: 上游 wrapper 是
-          #   exec electron <app-path> --no-sandbox --class=paseo-desktop "$@"
-          # 而 --add-flags 只会拼到整条命令行的末尾 (= app 路径之后)。Electron 只
-          # 解析 app 路径**之前**的 Chromium switch, 之后的全部透传给 app —— 加
-          # --ozone-platform=wayland 就是这样让 GUI 完全起不来的。
-          desktop.override {
-            inherit (pkgs) paseo;
-          })
+      # 走 inputs.self.packages: class module 拿不到 inputs, 这里的 inputs 是外层
+      # 切面函数绑的 (同 modules/desktop/input/fcitx5-rime-wanxiang.nix)。
+      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.paseo-desktop
     ];
   };
 }

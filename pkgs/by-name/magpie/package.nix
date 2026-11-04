@@ -21,7 +21,9 @@
 #   路径 —— 那是 imperative 工具写进 dotfile 的 store 路径, gc 一收 launcher 里那条
 #   就悬空, 而且起不来也就再没法自愈。写文件那段去掉了, 保留后面 xdg-mime default
 #   那次调用: 于是 launcher 命中的是包里 share/applications 那份 (Exec=magpie, 裸
-#   命令名), 随 profile 走, GC 安全。
+#   命令名), 随 profile 走, GC 安全。0.1.1312 起上游在这里又加了 installIcon(),
+#   往 $XDG_DATA_HOME/icons 写图标, 一并挡掉了 —— 图标包里已经按 hicolor 分档装好
+#   (见 postInstall), 用户目录那份既多余又会盖住包里的。
 # - internal/gui/update.go 的 exeStuck(): 意图是让 GUI 那条自更新路也把 store 判为
 #   不可更新, 但这行现在是空转的 —— 它把 NixStore 加进了"返回空串 = 可以就地替换"
 #   的那条分支, 方向反了, 于是 GUI 仍会下载、stage、给出"重启以更新"。要真堵上得让
@@ -39,16 +41,16 @@
 }:
 buildGoModule (finalAttrs: {
   pname = "magpie";
-  version = "0.1.1259";
+  version = "0.1.2946";
 
   src = fetchFromGitHub {
     owner = "yetone";
     repo = "magpie";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-LI0rl8UeTaYEg2GCCeW536Fful3z4TS3j/OJjEm+Drg=";
+    hash = "sha256-nez+NuhyDBU5lSRr7nn1QSr2r9mC2m91gjp2HcKiydw=";
   };
 
-  vendorHash = "sha256-pBk3sQZ9/1sVdz2ZteBGgQrI49fDfgsQ8ur7pzM477A=";
+  vendorHash = "sha256-CSFUYQB28DBs0oQSObJEqu07+b7T7DKxINQVu+lHNUw=";
 
   # 照上游自己的 recipe (Makefile 的 release-linux): TAGS 在 Linux 上加 gtk3
   # —— wails v3 默认走 GTK4 + WebKitGTK6, 这个 tag 才是 GTK3 + WebKitGTK 4.1;

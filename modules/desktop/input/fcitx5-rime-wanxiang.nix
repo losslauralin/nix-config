@@ -146,6 +146,7 @@
 
           [InputPanel/Background]
           Image=background.svg
+          Color=#ffffffb0
 
           [InputPanel/Background/Margin]
           Left=16
@@ -155,6 +156,9 @@
 
           [InputPanel/Highlight]
           Image=highlight.svg
+          # 图片画不出来时才会用到这个颜色。有些窗口 (微信) 里 SVG 不生效, 只剩
+          # HighlightCandidateColor 的白色文字, 整个高亮块就成了看不见的白底。
+          Color=#007aff
 
           [InputPanel/Highlight/Margin]
           Left=9
@@ -257,6 +261,7 @@
 
           [InputPanel/Background]
           Image=background.svg
+          Color=#00000066
 
           [InputPanel/Background/Margin]
           Left=16
@@ -266,6 +271,9 @@
 
           [InputPanel/Highlight]
           Image=highlight.svg
+          # 图片画不出来时才会用到这个颜色。有些窗口 (微信) 里 SVG 不生效, 只剩
+          # HighlightCandidateColor 的白色文字, 整个高亮块就成了看不见的白底。
+          Color=#007aff
 
           [InputPanel/Highlight/Margin]
           Left=9

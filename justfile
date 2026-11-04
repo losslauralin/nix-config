@@ -233,17 +233,12 @@ up *names:
       exit 1
     fi
 
-    # up 跑完不该留脏东西: flake.lock (+ paseo 对齐时一起动的 flake.nix) 一个提交, 每个被
-    # 推的包各一个提交 —— 分类提交, 不是全塞进一个。
-    #
-    # 不能用 nix 的 --commit-lock-file: nixpkgs 一动, pkgs.paseo 的版本就可能越过 paseo
-    # input 钉的 tag, 而那个状态会被 modules/ai/paseo.nix 的断言拒绝评估 —— 不能提交
-    # 进去。顺序改成: 写 lock -> 对齐 paseo -> 一起提交。脚本(见 scripts/paseo-pins.sh)
-    # 只在真改了 flake.nix 时把文件名打到 stdout; 没改就只交 flake.lock。
+    # up 跑完不该留脏东西: flake.lock 一个提交, 每个被推的包各一个提交 —— 分类提交,
+    # 不是全塞进一个。
     #
     # 例外是**开跑前就脏**的包文件: git 是按文件提交的, 提交一个本来就带在途改动的
     # package.nix 会把那些改动一起卷进去, 所以只留在工作区并打印 (末尾那条 status 就是
-    # 给它们留的)。flake.nix 那边由 paseo-pins.sh 自己挡 (脏着就拒绝 --align)。
+    # 给它们留的)。
     mapfile -t dirty_before < <(git status --porcelain -- pkgs/by-name | cut -c4-)
 
     commit_pkg() {  # <包名>, 路径按 by-name 约定推出来
@@ -258,21 +253,8 @@ up *names:
     if ((${#inputs[@]})); then
       nix flake update "${inputs[@]}"
 
-      aligned=""
-      if contains nixpkgs "${inputs[@]}"; then
-        aligned=$(./scripts/paseo-pins.sh --align) || exit 1
-      fi
-
-      paths=(flake.lock)
-      commit_it=0
-      git diff --quiet -- flake.lock || commit_it=1
-      if [[ -n $aligned ]]; then
-        paths+=("$aligned")
-        commit_it=1
-      fi
-
-      if ((commit_it)); then
-        git commit -m 'chore(packages): update flake inputs' -- "${paths[@]}"
+      if ! git diff --quiet -- flake.lock; then
+        git commit -m 'chore(packages): update flake inputs' -- flake.lock
       fi
     fi
 
@@ -309,18 +291,35 @@ override-pkgs hash:
 outdated:
     ./scripts/flake-outdated.sh
 
-# 检查 paseo input 的 tag 是否与 nixpkgs 里的 pkgs.paseo 同版 —— desktop 借它的
-# npmDeps, 错版时 npm ci 对不上, 而构建要先下完 2.5 GiB 的 npm FOD 才走到那一步
-# (只读, 不改任何文件; 不一致非 0 退出)
+# 检查 paseo 三处版本是否一致: desktop (本地预编译包)、daemon (nixpkgs 的
+# pkgs.paseo)、input 钉的 tag (提供 NixOS module, 选项语义跟着它)。三者驱动不同 ——
+# desktop 靠 `just up paseo-desktop`, daemon 靠 nixpkgs 自己走, tag 只能手改 ——
+# 所以错位是常态, 而错位只会表现为协议/选项对不上 (只读, 不同版非 0 退出)
 [group('nix')]
 paseo-check:
-    ./scripts/paseo-pins.sh
-
-# 同上, 但直接把 flake.nix 里 paseo input 的 tag 改成 nixpkgs 那一版并重锁
-# (stdout 那一行是给 `just up` 的信号, 手跑时丢掉)
-[group('nix')]
-paseo-align:
-    ./scripts/paseo-pins.sh --align >/dev/null
+    #!/usr/bin/env bash
+    set -euo pipefail
+    pair=$(nix eval --raw --impure --expr '
+      let
+        f = builtins.getFlake (toString ./.);
+        sys = builtins.currentSystem;
+      in "${f.packages.${sys}.paseo-desktop.version} ${f.inputs.nixpkgs.legacyPackages.${sys}.paseo.version} ${f.inputs.paseo.packages.${sys}.paseo.version}"
+    ') || {
+      echo "问不到三处版本: eval 失败" >&2
+      exit 2
+    }
+    read -r desktop daemon tag <<<"$pair"
+    if [[ $desktop == "$daemon" && $daemon == "$tag" ]]; then
+      echo "ok    paseo 三处同版: desktop / daemon / input tag 都是 $desktop"
+      exit 0
+    fi
+    {
+      echo "错位  desktop $desktop | daemon $daemon | input tag $tag"
+      echo "      修法: desktop 落后 → just up paseo-desktop"
+      echo "            daemon 落后 → just up nixpkgs"
+      echo "            input tag 落后 → 改 flake.nix 里 paseo 的 tag 再 nix flake update paseo"
+    } >&2
+    exit 1
 
 # 检查 rime-wanxiang 两个上游 asset 的 hash 是否还对得上（不下载任何东西）
 # 第二个源是原地重传的滚动 asset, 上游一改仓库里的 hash 就烂, 而 nix 只会在构建时发现

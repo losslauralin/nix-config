@@ -143,7 +143,9 @@ chosen, waits for that step or that choice.
 1. **Docs and option metadata**: den docs, `nh search options` / `nh search packages`, upstream README and man pages. If these answer, stop here.
 2. **The user**, for intent, preference, or a local fact they already hold. When the next step depends on a choice they own, get that choice before building a plan on top of it.
 3. **An isolated probe**: `nix eval`, or a copy/scratch directory. A probe answers an unanswered factual question; it is not a debugging loop, and never the first resort for something documentation already states.
-4. **Upstream source** (`*.go`, `*.vala`, Nix modules) only when nothing above answers — reading source is expensive and easy to misread.
+4. **Upstream source** (`*.go`, `*.vala`, Nix modules, a program's own implementation) only when nothing above answers.
+
+Reading source is expensive and easy to misread: a mechanism found in code is a guess about the machine until the machine confirms it. Before opening a file, name the doc or probe that failed to answer and the question the source is meant to settle. If settling it still needs a live test, run the test instead — a dig that ends in "most likely" has answered nothing.
 
 Never run a build-time-interpolated script inside the real home directory:
 `HOME=…` does not isolate a path Nix expanded at build time, and running it *is* a

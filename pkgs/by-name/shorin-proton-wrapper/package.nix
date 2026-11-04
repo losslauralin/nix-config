@@ -99,6 +99,21 @@
 # resolve_sibling 取的是「运行脚本旁边的同名文件」, 靠的正是这一点。管理器自己已经跑在
 # FHS 环境里, 它拉起的兄弟进程会继承那个环境, 不必再套一层。
 #
+# ── pasta 要新到知道 --no-pidns ──────────────────────────────────────────────
+# `--netns on` 起独立网络会话时, 上游跑的是
+#     pasta --config-net --ns-mac-addr "$mac" -T auto -f --no-pidns -- ...
+# 而 `--no-pidns` 是 pasta 上游 2026-09-25 才加的 (随 release 2026_09_25.df90211),
+# 本仓库 flake.lock 里两份 nixpkgs 的 passt 都停在 2026_07_16.090d739 —— 于是会话起不来:
+#     pasta: unrecognized option '--no-pidns'
+#     shorin-proton-wrapper: 独立网络会话没能启动，见日志：…/session-<id>.log
+# 缺的只有这一个选项: 它前面的 `--config-net` / `--ns-mac-addr` / `-T auto` / `-f` 都被
+# 那份老 pasta 接受, getopt 就卡在这一处。所以下面把 passt 钉到已知含该选项的 release,
+# 只改 version 与 src —— nixpkgs 的 passt 没有 patches, 版本之外没有别的假设; 上游脚本
+# 假定宿主是滚动的发行版, 这个 pin 就是本包在 NixOS 这层补的时间差。
+#
+# 删掉它的条件: nixpkgs 的 passt >= 2026_09_25 (当时 bot PR #547950 已全绿待合)。
+# 那时本地那份就是多余的, 而且会挡住后续升级。
+#
 # ── 唯一改上游行为的地方 ────────────────────────────────────────────────────
 # 管理器的「导出程序到 Linux 应用菜单」把 Exec= 写成 resolve_sibling 解析出的绝对路径
 # (`export_app(..., self.wrapper, ...)`)。从 profile 启动时那就是 /nix/store/... ——
@@ -114,6 +129,8 @@
   # FHS 宿主」。Nix 的标识符允许连字符, 所以这个属性名能直接当参数名。
   steam-run,
   fetchFromGitHub,
+  # 见文件头「pasta 要新到知道 --no-pidns」——只用它取那份更新的 passt 快照。
+  fetchurl,
   makeWrapper,
   # 要的是它的 setup hook, 不是它的可执行文件 —— 见文件头。
   gobject-introspection,
@@ -139,7 +156,7 @@
   util-linux, # flock / nsenter / unshare
   iproute2, # ip (独立网络的网关地址)
   procps, # pgrep
-  passt, # pasta (--netns)
+  passt, # pasta (--netns); 实际进 PATH 的是下面那份 override
   libnotify, # notify-send
   icoextract, # 管理器缩略图
   icoutils, # wrestool, icoextract 的兜底
@@ -151,6 +168,17 @@
     ps.pygobject3
     ps.pillow
   ]);
+
+  # 见文件头「pasta 要新到知道 --no-pidns」。命名带撇是因为 Nix 的 let 是递归的:
+  # 写成 `passt = passt.overrideAttrs …` 会让 RHS 里的 `passt` 指向自己 —— 无限递归。
+  passtVersion = "2026_10_02.cba3570";
+  passt' = passt.overrideAttrs (_: {
+    version = passtVersion;
+    src = fetchurl {
+      url = "https://passt.top/passt/snapshot/passt-${passtVersion}.tar.gz";
+      hash = "sha256-e4GJKxBwUh7SF95nLNzkPXo3Q25vhQzQTytjkZrEhLY=";
+    };
+  });
 
   # 见文件头: 每一项对应脚本里一个具体调用点, 抽出来是为了 preFixup 那行插值读得清。
   runtimePath = lib.makeBinPath [
@@ -166,7 +194,7 @@
     util-linux
     iproute2
     procps
-    passt
+    passt'
     libnotify
     icoextract
     icoutils

@@ -15,10 +15,6 @@
   # (compositor outputs / gaming Display）会拿到空值。
   den.hosts.x86_64-linux.mechrevo-nixos-noctalia = {
     users.loss = {};
-    # 本机外置音乐库的挂载点 (fact): 音乐只增不减, 不跟 LUKS 里的系统盘抢快照。
-    # 只有真机有这块盘, 所以只写在这台的 spec; 别的 host 不写, 消费者 (lossilk.music)
-    # 读到缺失就退回本地 ~/Music。
-    storage.music = "/mnt/win_d/Music";
     # 本机唯一 GPU 是 NVIDIA (RTX 4060, 无 iGPU), 所以 VA-API 只有
     # nvidia-vaapi-driver 一条路可走。消费方见 lossilk.desktop._.browsers._.chrome:
     # Chromium 对 nvidia-drm 设备默认跳过 VA-API, 得靠这个事实给 chrome 补开关。
@@ -43,12 +39,11 @@
       ai._.magpie # magpie: agent 的模型选择 (GUI + 网关), 同样只上有桌面的机器
       desktop._.gui
       desktop._.platform._.gstreamer # WebKitGTK 媒体 element: 缺了会让 Tauri 应用白屏/卡加载
-      desktop._.apps._.shorin-proton-wrapper # Proton prefix 管理器 (本地包): 双击 exe 即跑
       desktop._.apps._.aghub # AI coding agent 统一配置中心 (Tauri GUI)
       desktop._.apps._.pulse # 系统活动监视器 (MyGo GUI; 本地 by-name 包重打包上游 .tar.gz)
       desktop._.apps._.file-manager # GUI 文件管理器 (Nautilus): 真机有 GUI + udisks2
       desktop._.apps._.obsidian
-      desktop._.apps._.hmcl # Minecraft Java 版启动器 (LittleSkin 外置登录)
+      desktop._.apps._.prismlauncher # Minecraft Java 版启动器
       desktop._.apps._.obs-studio # OBS Studio: 游戏录像/回放 + 直播推流
       desktop._.social._.piliplus # B 站第三方客户端 (Flutter; 上游最新版源码构建需更新的 Flutter)
       desktop._.social._.qq
@@ -56,7 +51,6 @@
       desktop._.social._.wechat
       desktop._.localsend
       gaming._.max
-      music # 本地音乐库: yt-dlp 下载 + beets 整理 + Gapless 播放
       security._.sops
       system._.boot._.plymouth # 图形启动画面 / quiet boot
       system._.filesystems._.ntfs # Windows 数据盘按需挂载支持
@@ -140,7 +134,7 @@
         # nvidia-vaapi-driver 只提供 nvidia_drv_video.so, 其自述(README)写明 libva
         # 2.20+ 必须点名才会加载它 —— libva 不会按 GPU 厂商自动挑。写在这里而不是
         # chrome 切面: "这台机器是 NVIDIA" 是机器事实, 且 libva 的消费者不止 chrome
-        # (firefox / mpv 同样读这个变量), 而 GUI 程序的 env 来自 greetd 会话 (pam_env),
+        # (mpv 等同样读这个变量), 而 GUI 程序的 env 来自 greetd 会话 (pam_env),
         # 不吃 HM 的 home.sessionVariables。
         LIBVA_DRIVER_NAME = "nvidia";
       };

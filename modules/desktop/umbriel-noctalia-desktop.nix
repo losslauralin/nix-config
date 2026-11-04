@@ -19,7 +19,6 @@
       desktop._.appearance._.fonts
       (desktop._.appearance._.catppuccin "latte" "mauve")
       desktop._.browsers._.chrome
-      desktop._.browsers._.firefox
       desktop._.terminals._.foot
       desktop._.platform._.flatpak
       desktop._.input._.fcitx5-rime-wanxiang
@@ -36,7 +35,10 @@
       catppuccin.foot.enable = false;
 
       home.sessionVariables = {
-        BROWSER = lib.mkDefault "firefox";
+        # 这是命令名, 由 Umbriel 的 spawn 直接执行 (见 compositor/umbriel.nix) ——
+        # chrome 的二进制叫 google-chrome-stable, 而它的 .desktop 叫
+        # google-chrome.desktop, 两者别混。
+        BROWSER = lib.mkDefault "google-chrome-stable";
         TERMINAL = lib.mkDefault "foot";
       };
     };

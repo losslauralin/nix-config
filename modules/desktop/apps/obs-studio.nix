@@ -1,6 +1,6 @@
 # lossilk.desktop._.apps._.obs-studio —— OBS Studio (游戏录像 + 直播推流)。
 #
-# 走 NixOS 的 `programs.obs-studio`, 而不是像 apps._.pulse / _.hmcl 那样只写
+# 走 NixOS 的 `programs.obs-studio`, 而不是像 apps._.pulse / _.prismlauncher 那样只写
 # homeManager: 该模块做的不是"装一个包", 而是把 `plugins` 过一遍 `pkgs.wrapOBS`
 # —— obs-studio 与插件的 symlinkJoin, 并写死 OBS_PLUGINS_PATH / OBS_PLUGINS_DATA_PATH。
 # 裸装 pkgs.obs-studio 时插件对 OBS 不可见; join 后的 $out/bin 同时带出插件的可执行

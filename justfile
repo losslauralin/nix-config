@@ -444,7 +444,7 @@ diff-revs host ref:
     fi
 
 # Why does <host>'s system depend on <attr>? <attr> is any installable or store path.
-# Example: just why mechrevo-nixos-noctalia /nix/store/...-firefox-...
+# Example: just why mechrevo-nixos-noctalia /nix/store/...-google-chrome-...
 [group('nix')]
 why host attr:
     nix why-depends .#nixosConfigurations.{{ host }}.config.system.build.toplevel {{ attr }}

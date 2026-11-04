@@ -141,12 +141,25 @@
           {
             # 模板里绑的是 kitty, 本机终端是 foot (见 glue 的 TERMINAL)。
             "Mod+Return" = {
-              action = "spawn:${config.home.sessionVariables.TERMINAL}";
+              action = "spawn ${config.home.sessionVariables.TERMINAL}";
               repeat = false;
             };
 
             # --- 仓库惯例 (沿用 niri 时代的键位; 只补内建/examples 都没有的) ------
             "Mod+C" = "column-center";
+
+            # 概览留在 Mod+W、tab 组留在 Mod+O。上游在模板 11c3a82 这一版把这两条
+            # 对调了 (示例现在 Mod+W=column-toggle-tabbed, Mod+O=overview-toggle),
+            # 而本仓库的 Mod+W=概览是从 niri 时代沿用下来的手位, 不跟着换。
+            # 两条都显式写: 只写一条的话另一条就跟着模板漂了。
+            "Mod+W" = {
+              action = "overview-toggle";
+              repeat = false;
+            };
+            "Mod+O" = {
+              action = "column-toggle-tabbed";
+              repeat = false;
+            };
 
             # 全屏 / 全宽 互换。内建表与 examples 都是:
             #   Mod+F       = window-toggle-fullscreen (真·全屏)
@@ -185,35 +198,35 @@
             # clipboard, control-center, launcher, polkit, session, setup-wizard,
             # test, tray-drawer, wallpaper.
             "Mod+S" = {
-              action = "spawn:noctalia msg panel-toggle control-center";
+              action = "spawn noctalia msg panel-toggle control-center";
               repeat = false;
             };
             "Mod+V" = {
-              action = "spawn:noctalia msg panel-toggle clipboard";
+              action = "spawn noctalia msg panel-toggle clipboard";
               repeat = false;
             };
             "Mod+X" = {
-              action = "spawn:noctalia msg panel-toggle session";
+              action = "spawn noctalia msg panel-toggle session";
               repeat = false;
             };
             # Mod+O 保持模板的 column-toggle-tabbed (建/拆 tab 组); 概览改到 Mod+W,
             # niri 时代专门给 shell 留的键 (见 35f94b2 里的避让注释)。
             "Mod+Shift+S" = {
-              action = "spawn:noctalia msg settings-toggle";
+              action = "spawn noctalia msg settings-toggle";
               repeat = false;
             };
             "Mod+Alt+L" = {
-              action = "spawn:noctalia msg session lock";
+              action = "spawn noctalia msg session lock";
               repeat = false;
             };
 
             # 截图走 Noctalia (自带选区/标注), 不装 grim/slurp。
             "Print" = {
-              action = "spawn:noctalia msg screenshot-region";
+              action = "spawn noctalia msg screenshot-region";
               repeat = false;
             };
             "Shift+Print" = {
-              action = "spawn:noctalia msg screenshot-fullscreen";
+              action = "spawn noctalia msg screenshot-fullscreen";
               repeat = false;
             };
 
@@ -222,39 +235,39 @@
             # 本机只装了 wpctl, 而且 Noctalia 会顺带画 OSD。
             # allow_when_locked: 锁屏下仍要能调音量/亮度 (上游 keybinds 文档推荐)。
             "XF86AudioRaiseVolume" = {
-              action = "spawn:noctalia msg volume-up";
+              action = "spawn noctalia msg volume-up";
               allow_when_locked = true;
             };
             "XF86AudioLowerVolume" = {
-              action = "spawn:noctalia msg volume-down";
+              action = "spawn noctalia msg volume-down";
               allow_when_locked = true;
             };
             "XF86AudioMute" = {
-              action = "spawn:noctalia msg volume-mute";
+              action = "spawn noctalia msg volume-mute";
               allow_when_locked = true;
             };
             "XF86AudioMicMute" = {
-              action = "spawn:noctalia msg mic-mute";
+              action = "spawn noctalia msg mic-mute";
               allow_when_locked = true;
             };
             "XF86MonBrightnessUp" = {
-              action = "spawn:noctalia msg brightness-up";
+              action = "spawn noctalia msg brightness-up";
               allow_when_locked = true;
             };
             "XF86MonBrightnessDown" = {
-              action = "spawn:noctalia msg brightness-down";
+              action = "spawn noctalia msg brightness-down";
               allow_when_locked = true;
             };
             "XF86AudioPlay" = {
-              action = "spawn:noctalia msg media toggle";
+              action = "spawn noctalia msg media toggle";
               repeat = false;
             };
             "XF86AudioNext" = {
-              action = "spawn:noctalia msg media next";
+              action = "spawn noctalia msg media next";
               repeat = false;
             };
             "XF86AudioPrev" = {
-              action = "spawn:noctalia msg media previous";
+              action = "spawn noctalia msg media previous";
               repeat = false;
             };
           }
@@ -263,14 +276,14 @@
           # 而不是让 compositor 切面的求值失败。
           // lib.optionalAttrs (config.home.sessionVariables ? BROWSER) {
             "Mod+B" = {
-              action = "spawn:${config.home.sessionVariables.BROWSER}";
+              action = "spawn ${config.home.sessionVariables.BROWSER}";
               repeat = false;
             };
           }
           // lib.optionalAttrs (config.home.sessionVariables ? FILE_MANAGER) {
             # 上游 Mod+P 是 window-toggle-pinned, 所以文件管理器换到 Mod+E。
             "Mod+E" = {
-              action = "spawn:${config.home.sessionVariables.FILE_MANAGER}";
+              action = "spawn ${config.home.sessionVariables.FILE_MANAGER}";
               repeat = false;
             };
           };

@@ -74,7 +74,9 @@ re-enters the turn when it exits.
 
 One build at a time either way. They contend for the same nix daemon and eval
 cache, so a second queues instead of overlapping — and none of this reaches the
-live system: activation stays the user's step.
+live system: activation stays the user's step. The queue covers builds only; two
+agents writing one checkout is a different failure, see **One writer per
+checkout**.
 
 ## Editing Boundaries
 
@@ -83,9 +85,9 @@ Direct OK: `modules/*`, `scripts/*`, `*.md`.
 
 ### Keep unrelated work out of the diff
 
-The working tree usually holds the user's own in-flight edits. Leave them alone,
-and leave them out of the report: a file outside the requested scope gets no
-review, no comment, and no to-do treatment.
+The working tree usually holds the user's own in-flight edits, and sometimes
+another agent's. Leave them alone, and leave them out of the report: a file
+outside the requested scope gets no review, no comment, and no to-do treatment.
 
 Scope every commit with explicit paths, never `git add -A` / `git add .`, so a
 neighbouring uncommitted change cannot be swept in — but name the whole set when
@@ -94,8 +96,29 @@ per-scope commits on your own: one commit for every changed file, with an
 appropriate title and a body that records the detail.
 
 Isolation is the user's call — the agent neither requires a worktree nor sends
-the user off to create one. `flake.lock` updates happen in the main checkout, or
-branches conflict.
+the user off to create one. What it does not do is stay quiet while the tree
+moves under it: a live second writer is a fact to report, never a process to
+impose. `flake.lock` updates happen in the main checkout, or branches conflict.
+
+### One writer per checkout
+
+A checkout has one index and one `HEAD`. Two agents writing it interleave their
+edits and their `git add` calls, and nothing in the tree records which edit is
+whose. Herdr and Paseo cannot see each other's agents either, so the split is
+declared rather than detected:
+
+- **The user declares each surface.** A second Herdr workspace or pane, or a Paseo tab or workspace, on the same checkout is another writer until its first message says otherwise; read-only work is declared read-only.
+- **A surface nobody declared is unknown, not empty.** Before writing, an agent reads what it can — `git status --porcelain`, `git worktree list`, and its own tool's peer list (`herdr agent list` in Herdr, `paseo list_agents --cwd` in Paseo). Each list covers its own tool and no other.
+- **Unexplained changes belong to no one.** A file already modified at session start, or changed without this session writing it, is another writer's in-flight work: name the paths and stop. Do not revert it, do not carry it into a commit, and do not tidy it with `just fmt`.
+- **`just fmt` writes the whole tree.** It counts as a write under these rules, and its output never joins a scoped commit.
+
+A forgotten declaration is caught by the third rule, not by hope. Writes that
+cannot be separated go one after the other; a separate checkout stays the user's
+call.
+
+Parallel work also decides what verification means: an eval is one fixed point
+over the whole module tree, so branches that each evaluate clean prove nothing
+about the merge. The merged tree is evaluated once, not once per branch.
 
 ## Placement (this repo)
 

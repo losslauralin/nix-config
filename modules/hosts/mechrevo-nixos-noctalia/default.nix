@@ -31,6 +31,9 @@
   den.aspects.mechrevo-nixos-noctalia = {
     users.loss = {};
     includes = with lossilk; [
+      system
+      nix
+      networking
       desktop._.umbriel-noctalia-desktop
       nix._.nh # 周期性回收: systemd 跑 `nh clean all` (系统 + 所有用户 profile + gcroots)
       ai._.axonhub._.local

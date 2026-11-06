@@ -12,9 +12,6 @@
 {lossilk, ...}: {
   lossilk.desktop._.umbriel-noctalia-desktop = {
     includes = with lossilk; [
-      system
-      nix
-      networking
       audio
       desktop._.appearance._.fonts
       (desktop._.appearance._.catppuccin "latte" "mauve")

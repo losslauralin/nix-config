@@ -47,6 +47,7 @@
       desktop._.apps._.file-manager # GUI 文件管理器 (Nautilus): 真机有 GUI + udisks2
       desktop._.apps._.obsidian
       desktop._.apps._.prismlauncher # Minecraft Java 版启动器
+      desktop._.apps._.hmcl # Minecraft Java 版启动器: LittleSkin 外置登录走这条
       desktop._.apps._.obs-studio # OBS Studio: 游戏录像/回放 + 直播推流
       desktop._.social._.piliplus # B 站第三方客户端 (Flutter; 上游最新版源码构建需更新的 Flutter)
       desktop._.social._.qq

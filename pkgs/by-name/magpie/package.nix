@@ -58,6 +58,18 @@ buildGoModule (finalAttrs: {
   tags = ["production" "gtk3"];
   ldflags = ["-s" "-w" "-X main.version=${finalAttrs.version}"];
 
+  # 只构建模块根这一个命令。不给 subPackages 时 buildGoModule 用
+  # `find . -name '*.go'` 枚举每个含 Go 文件的目录逐个 go install, 而 0.1.3873 起
+  # third_party/jsonschema 是本地 replace 的 fork (go.mod 里
+  # `replace ... => ./third_party/jsonschema`), 自带 go.mod —— 它被枚举进去, 却
+  # 属于另一个 module, go install 报 "main module (github.com/yetone/magpie)
+  # does not contain package .../third_party/jsonschema"。
+  #
+  # 用 excludedPackages 排掉那一个也能过, 但那是往枚举的排除名单上追加: 上游下次
+  # 再放一个自带 go.mod 的目录就再炸一次。本包要说的本来就只是"只产出一个二进制",
+  # 上游 Makefile 的 build 目标也正是 `go build ... -o magpie .`。
+  subPackages = ["."];
+
   # cgo 面很小: `#cgo pkg-config: fontconfig`、`gtk+-3.0`, 加 wails v3 的
   # webkit2gtk-4.1。前端是提交进仓库再 go:embed 的, 不需要 node/npm。
   nativeBuildInputs = [

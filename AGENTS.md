@@ -122,19 +122,10 @@ about the merge. The merged tree is evaluated once, not once per branch.
 
 ## Placement (this repo)
 
-| What | Where |
-|------|--------|
-| Hardware, disk, VM, WSL, one-off host facts | **Host spec** (`modules/hosts/<name>/`) |
-| Reusable capability | **Capability aspect** under `modules/` shelves |
-| Multi-capability supported route | **Glue aspect** (e.g. `umbriel-noctalia-desktop`) |
-| Cross-host personal env | **User** aspect (`modules/users/loss.nix`) |
-
-`modules/` directory names are **mutable shelves**, not ownership or namespace
-contracts; upstream demo layouts like `modules/aspects/...` are not a target.
-
-The supported desktop route is **`lossilk.desktop._.umbriel-noctalia-desktop`**
-alone — Umbriel + Noctalia shell + Noctalia Greeter. Compositor, shell, launcher,
-portal, greeter and IPC bindings are not a free swap matrix.
+Where a file goes is decided in exactly one place: **`CONTEXT.md` §Placement
+Rules** — the shelf table, the mutable-shelf rule, and the single supported
+desktop route. This section repeats none of it on purpose. Two copies of a
+placement rule drift, and the stale one sends a file to a shelf nobody reads.
 
 ## Den Wiring
 

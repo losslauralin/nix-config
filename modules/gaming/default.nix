@@ -1,3 +1,6 @@
+# lossilk.gaming —— 游戏这族的切面: _.{min,max} 两档。
+# min/max 的差别见文件内各段注释; host 通过 includes 选一档
+# (mechrevo-nixos-noctalia 走 `gaming._.max`)。
 {
   inputs,
   lossilk,

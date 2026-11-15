@@ -22,6 +22,30 @@ This is not a product codebase with front-end/back-end layers, product requireme
 - Most `modules/` directory names are mutable category shelves for discoverability, not stable ownership boundaries or namespace contracts.
 - The supported desktop route is explicit. Do not infer that compositor, shell, launcher, portal, greeter, search, and IPC bindings are freely swappable unless a verified glue aspect proves that route.
 
+### Where A File Goes
+
+| What | Where |
+|------|--------|
+| Hardware, disk, VM, WSL, one-off host facts | **Host spec** (`modules/hosts/<name>/`) |
+| Reusable capability | **Capability aspect** under a `modules/` shelf |
+| Multi-capability supported route | **Glue aspect** (e.g. `modules/desktop/umbriel-noctalia-desktop.nix`) |
+| Cross-host personal env | **User** aspect (`modules/users/loss.nix`) |
+
+A `modules/` directory name is a **mutable shelf**: it exists so a file can be
+found, not to claim ownership or a namespace. Upstream demo layouts such as
+`modules/aspects/...` are not a target.
+
+A shelf path **suggests** the aspect path — `modules/desktop/apps/file-manager.nix`
+declares `lossilk.desktop._.apps._.file-manager` — but nothing enforces the
+correspondence. The aspect name is written inside the file, and several files sit
+at a shelf root while declaring a deeper name (`desktop/apps/gui.nix` →
+`lossilk.desktop._.gui`). Two consequences, both real: moving a file inside
+`modules/` cannot break an include, and a stale aspect name is invisible to a
+directory listing.
+
+The supported desktop route is **`lossilk.desktop._.umbriel-noctalia-desktop`**
+alone — Umbriel + Noctalia shell + Noctalia Greeter.
+
 ## Validation
 
 - Prefer `just` recipes over raw `nix`, `nh`, or `nixos-rebuild` commands when a recipe exists.

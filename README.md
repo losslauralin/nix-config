@@ -142,10 +142,10 @@ nix-config/
 │   ├── den/               ← den wiring plus den.schema.* metadata interfaces
 │   │   ├── default.nix    ← flakeModule, namespace "lossilk", defaults
 │   │   └── schema/host/   ← den.schema.host metadata interfaces
-│   ├── audio.nix          ← lossilk.audio (pipewire)
 │   ├── hosts/             ← per-host main aspects + host specs
 │   ├── users/             ← per-user main aspects
-│   ├── system/            ← OS substrate and lifecycle
+│   ├── system/            ← OS substrate and lifecycle (pipewire, the HM daemon)
+│   ├── gaming/            ← lossilk.gaming._.{min,max}
 │   ├── networking/        ← network concern, including SSH
 │   ├── cli/               ← lossilk.cli._.*
 │   ├── desktop/           ← desktop module category shelf

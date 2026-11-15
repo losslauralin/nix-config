@@ -1,6 +1,13 @@
 # User "loss" 主切面 —— 仅引跨平台/跨架构通用切面。
 # 平台/host 锁定的切面在对应 host 主切面 includes 里。
 # User entity 由各 host 文件在 den.hosts.<system>.<host>.users.loss 声明。
+#
+# 这里的切面只能写 homeManager / user 类。写 nixos.* 的切面必须 include 在宿主上:
+# 用户作用域写的 host 类内容现在靠 den 的 transition default 才回流到宿主, 那条默认
+# 2027-01-01 到期 (den #694), 到期后它停在 user 作用域里 —— 而 user 作用域没有 nixos
+# 类, 等于静默失效。system/xdg、dev/lang/rust、hacking 三个混合切面已按这条搬到
+# modules/hosts/mechrevo-nixos-noctalia 的 includes; 它们的 homeManager/user 半边由
+# 下面的 den.batteries.host-aspects 投回给 loss。
 {
   den,
   # den angle-bracket syntax needs __findFile in lexical scope.
@@ -19,7 +26,6 @@
 
       # HM 平台策略 (autoExpire weekly + wget)
       <lossilk/home-manager>
-      <lossilk/system/xdg> # XDG Base Directory 与 user dirs
       # cli (XDG: Terminal=true, nixpkgs: shells/ + tools/)
       <lossilk/cli/starship> # 命令行提示符
       <lossilk/cli/atuin> # shell history
@@ -39,7 +45,6 @@
       <lossilk/dev/workflow/ni> # 自动检测包管理器
       <lossilk/dev/workflow/ansible> # 自动化运维
       <lossilk/dev/lang/go>
-      <lossilk/dev/lang/rust>
       <lossilk/dev/lang/python>
       <lossilk/dev/lang/nix>
       <lossilk/dev/lang/javascript>
@@ -57,7 +62,6 @@
       <lossilk/ai/antigravity> # Antigravity CLI (Google 官方编码 agent, 主程序 agy)
 
       # security / networking
-      <lossilk/hacking>
       # 只取 agent 半边 (ssh-agent + GitHub over 443 经 clash 代理)。
       # server 半边是 host 级服务, 当前没有 host 引它 (原 headless VM 已移除)。
       <lossilk/networking/ssh/agent>

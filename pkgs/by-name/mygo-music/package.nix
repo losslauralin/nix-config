@@ -58,6 +58,13 @@
 # 的元数据全都正常, 只有按下播放没有声音, 日志里一句 audio 相关的话都没有 (这两个
 # Dlopen 在第一次播放时才发生)。
 #
+# 还有一条不在 LD_LIBRARY_PATH 上: GIO 的 TLS 后端 (glib-networking 的
+# libgiognutls.so) 是 GIO 模块, 靠 GIO_EXTRA_MODULES 找, 不是靠 soname。缺了它,
+# WebKitGTK 里任何 https 页面都报 "TLS support is not available" —— 插件的网页登录
+# (host.webSignIn) 就死在这里, 而且看起来像"网站挂了", 容易查错方向。
+# 同 nixpkgs 里带 WebView 的应用的修法 (例如 qbz): wrapProgram 里 --prefix
+# GIO_EXTRA_MODULES。GDK 自己也用 libsoup 发请求, 一起受益。
+#
 # libdbusmenu-gtk3.so.4 (托盘菜单图标) 在产物里搜不到, 不列。
 #
 # patchelf 只补解释器、绝不写 rpath: 这族非 PIE ET_EXEC 的 .dynstr 没有余量, 一写 rpath
@@ -76,6 +83,7 @@
   cairo,
   gdk-pixbuf,
   glib,
+  glib-networking,
   gtk3,
   libayatana-appindicator,
   libepoxy,
@@ -177,8 +185,13 @@ in
       test -e ${lib.getLib libpulseaudio}/lib/libpulse-simple.so.0
       test -e ${lib.getLib alsa-lib}/lib/libasound.so.2
 
+      # GIO 的 TLS 后端。断言 giognutls 还在那个目录里: 名字或布局一变, 这一项就
+      # 静默失效, 表现又是"网页登录报 TLS support is not available"。
+      ls ${glib-networking}/lib/gio/modules | grep -q gnutls
+
       wrapProgram $out/bin/mygo-music \
         --prefix XDG_DATA_DIRS : ${gtk3}/share/gsettings-schemas/${gtk3.name} \
+        --prefix GIO_EXTRA_MODULES : ${glib-networking}/lib/gio/modules \
         --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs} \
         --prefix LD_LIBRARY_PATH : ${addDriverRunpath.driverLink}/lib
 

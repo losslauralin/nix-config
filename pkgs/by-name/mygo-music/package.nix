@@ -172,7 +172,7 @@ in
     # GTK3 的对话框要读 org.gtk.Settings.*, schema 在 gtk3 包里, 而 NixOS 只把系统
     # profile 的 schema 放进 XDG_DATA_DIRS —— store 包不自带就一个也查不到。查不到时
     # GLib 不是回退默认值, 而是 g_error 直接终止进程: 打开一个 GTK 对话框 (设置里选
-    # 目录 / 文件) 应用当场 SIGABRT。pulse 与 magpie 两份本地包都记着同一条。
+    # 目录 / 文件) 应用当场 SIGABRT。(同 pkgs/by-name/pulse 记的那一条。)
     # --prefix 而非 --set: 会话自己的 XDG_DATA_DIRS 与 LD_LIBRARY_PATH 得留着。
     postFixup = ''
       # schema 目录按 <pkg>/share/gsettings-schemas/<name> 摆 (glib setup hook 的

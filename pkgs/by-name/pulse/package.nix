@@ -3,20 +3,20 @@
 #
 # 上游源码私有, 只在 egoist/pulse-feedback 的 release 里发二进制
 # (.dmg / .exe / .deb / .tar.gz), 没有可重建的源码入口 —— 所以是重打包
-# (同 pkgs/by-name/piliplus), 不是 magpie 那样的源码构建。
+# (同 pkgs/by-name/piliplus), 不是源码构建。
 # 取 .tar.gz 而不是 .deb: 前者就是 "安装后的应用" 形态 (pulse + pulse.desktop
 # + pulse.png), 单个 fetchurl, 不需要 dpkg, 桌面文件里也是裸 `Exec=pulse`,
 # 而不是 deb 那份需要改写的绝对路径 `Exec=/opt/pulse/pulse`。
 #
-# 自更新: 不需要 magpie 那样的 store 护栏补丁。MyGo 的更新器判断 "能不能自更新"
+# 自更新: 不需要 store 护栏补丁。MyGo 的更新器判断 "能不能自更新"
 # 靠的是 "能不能在可执行文件所在目录建临时文件" (mygo/updater.go:
 # os.MkdirTemp(filepath.Dir(target), ".mygo-update-")), 且整个框架没有任何提权
 # 回退 —— 二进制里搜不到 pkexec / sudo。store 路径对用户只读, 这个探针必然失败,
 # Enabled() 于是返回 false: 自动检查根本不启动, "Check for Updates" 只显示一句
 # 不可用 (plugins/updater 的两处 !enabled() 分支)。这正是 MyGo 文档说的
 # "package manager 装的由包管理器更新"。护栏是 "由包管理器安装" 这个事实本身给的,
-# 不需要也无法再加: 源码私有 + 二进制 stripped, patch 不进去; 也没有
-# MAGPIE_UPDATE_FEED 那样的 feed 环境变量可覆盖。
+# 不需要也无法再加: 源码私有 + 二进制 stripped, patch 不进去; 也没有一个能改
+# 更新源地址的环境变量可绕。
 # 残留的一条: 以 root 跑时 store 路径可写, 探针会通过。桌面应用不该以 root 跑,
 # 不作为打包问题处理。
 #
@@ -181,12 +181,12 @@ in
     # GTK3 的对话框要读 org.gtk.Settings.*, 这些 schema 在 gtk3 包里, 而 NixOS 只把
     # 系统 profile 的 schema 放进 XDG_DATA_DIRS —— store 包不自带就一个也查不到。
     # 查不到时 GLib 不是回退默认值, 而是 g_error 直接终止进程: 打开一个 GTK 对话框
-    # 应用当场闪退 (magpie 那份本地包实测过同一条:
-    # "No GSettings schemas are installed on the system" -> SIGABRT)。
+    # 应用当场闪退: GLib 报 "No GSettings schemas are installed on the system",
+    # 随后 SIGABRT。
     #
-    # 这条的依据是框架级而非观测到的 Pulse 故障: Pulse 与 magpie 同一个 MyGo 框架、
-    # 同一套 GTK3 对话框代码 (二进制里有 gtk_file_chooser_* / gtk_about_dialog_*
-    # 符号), 只要真打开任何一个对话框就会踩同一个坑。
+    # 这条的依据是框架级而非观测到的 Pulse 故障: MyGo 框架的 GTK3 对话框代码
+    # (二进制里有 gtk_file_chooser_* / gtk_about_dialog_* 符号) 就是这样调 GLib 的,
+    # 只要真打开任何一个对话框就会踩到。
     # --prefix 而非 --set: 会话自己的 XDG_DATA_DIRS (system profile、用户 profile、
     # flatpak exports) 和 LD_LIBRARY_PATH 都得留着; 查找合并所有目录, 顺序不决定
     # 谁胜出。

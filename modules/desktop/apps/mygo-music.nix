@@ -17,7 +17,7 @@
 # 已声明 `MimeType=x-scheme-handler/mygo-music;`, 但那只说“这个应用能处理”, 不等于“默认
 # 归它”。默认处理程序在用户级 mimeapps.list 里, 而那个文件是运行时状态 (GTK 应用会自己
 # 重写; HM 接管后激活会以 "Existing file would be clobbered" 失败 —— 理由同
-# file-manager.nix 与 ai/magpie.nix), 所以用一条激活脚本写它, 不用 xdg.mimeApps。
+# file-manager.nix), 所以用一条激活脚本写它, 不用 xdg.mimeApps。
 #
 # 应用自己不会补这一条: 它只在 `mygo dev` 里调 RegisterURLScheme
 # (internal/app/app.go:440 那个 mygo.IsDev() 分支), 装好的版本假定安装脚本注册过 ——

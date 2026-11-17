@@ -258,8 +258,34 @@ up *names:
       fi
     fi
 
+    # nix-update 在 dirty 树上跑不动, 而 `up all` 恰恰总是先改 flake.lock、再看包:
+    #
+    #   `nix flake metadata` 对一个 dirty 的 git 树只报出 `…-source` 的哈希, **不把树
+    #   拷进 store** (Nix 2.35.6 实测: 之后 `nix flake metadata <那个路径>` 就是
+    #   "No such file or directory")。nix-update 拿这个 `flakeImportPath` 去
+    #   `builtins.getFlake`, 于是断在 "opening file … No such file or directory"。
+    #
+    # 更麻烦的是它每写一个 hash 就改脏一次树 = 换一个新路径, 而它算下一个 hash 前会
+    # 重新拿 metadata。所以一次 `nix-update` 最多走完一个 hash (src 或 vendorHash 二选一),
+    # 后面的都断在同一个地方。
+    #
+    # 对策: 每轮先 `nix flake archive` 把当前树拷进 store (几 MB), 再让 nix-update 只
+    # 重算 hash (--version=skip); 收敛即它报 "No changes detected" 并回 0。版本轮放在
+    # 前面, 失败无妨 —— 它已经把版本号写进去了。
+    update_pkg() { # <包名>
+      local name=$1 round
+      nix flake archive . >/dev/null 2>&1 || true
+      nix-update --flake "$name" || true
+      for round in 1 2 3 4 5; do
+        nix flake archive . >/dev/null 2>&1 || true
+        nix-update --flake "$name" --version=skip && return 0
+      done
+      echo "$name: 5 轮后仍未收敛 (最后一个错在上面)" >&2
+      return 1
+    }
+
     for p in "${locals[@]}"; do
-      nix-update --flake "$p"
+      update_pkg "$p"
       commit_pkg "$p"
     done
 

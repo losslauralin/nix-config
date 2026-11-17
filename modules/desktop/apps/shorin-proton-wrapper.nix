@@ -15,7 +15,7 @@
 #
 # 不走 HM 的 `xdg.mimeApps`: 它写 ~/.config/mimeapps.list, 而那个文件是运行时状态,
 # GTK 应用会自己重写, HM 接管后激活会以 "Existing file would be clobbered" 失败 ——
-# 理由同 file-manager.nix 与 ai/magpie.nix 里记的那两条。系统级
+# 理由见 file-manager.nix 里记的那一条。系统级
 # /etc/xdg/mimeapps.list 没有这个问题, 而且用户在 GUI 里改过之后,
 # ~/.config/mimeapps.list 仍然优先。
 #

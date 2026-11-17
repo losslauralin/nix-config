@@ -118,8 +118,8 @@
 # 管理器的「导出程序到 Linux 应用菜单」把 Exec= 写成 resolve_sibling 解析出的绝对路径
 # (`export_app(..., self.wrapper, ...)`)。从 profile 启动时那就是 /nix/store/... ——
 # 正是 AGENTS.md「Pitfalls」记的那类问题: imperative 工具写进 dotfile 的 store 路径,
-# 包一升级旧路径被 gc, 之前导出的菜单项就变成悬空快捷方式 (magpie 当初为同一件事打过
-# 补丁)。这里只改流向 export 的那一个值, `resolve_sibling` 本身不动 —— 执行路径用绝对
+# 包一升级旧路径被 gc, 之前导出的菜单项就变成悬空快捷方式。这里只改流向 export 的那
+# 一个值, `resolve_sibling` 本身不动 —— 执行路径用绝对
 # 路径没问题, 上游自己也有裸命令名的 fallback, 而 `shorin-proton-wrapper` 本来就在会话
 # PATH 上。
 {

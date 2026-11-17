@@ -52,7 +52,7 @@
       ai._.axonhub._.local
       ai._.paseo-daemon # Paseo daemon: host 级常驻服务, 跑在 loss 用户下
       ai._.paseo # Paseo 桌面客户端: GUI 应用, 只上有桌面的机器
-      ai._.magpie # magpie: agent 的模型选择 (GUI + 网关), 同样只上有桌面的机器
+      ai._.eta # eta host: 常驻 user service + 本机 PWA 窗口 (本地 by-name 包)
       desktop._.gui
       desktop._.platform._.gstreamer # WebKitGTK 媒体 element: 缺了会让 Tauri 应用白屏/卡加载
       desktop._.apps._.aghub # AI coding agent 统一配置中心 (Tauri GUI)

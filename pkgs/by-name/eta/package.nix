@@ -49,6 +49,13 @@ stdenv.mkDerivation (finalAttrs: {
   # 不引 autoPatchelfHook (理由见文件头)。顺手关掉, 免得将来有人加上 hook 再踩一遍。
   dontAutoPatchelf = true;
 
+  # 同理别让 fixup 阶段 strip: Bun 的单文件可执行靠文件内的偏移自定位 payload,
+  # strip 改写那些偏移, 它当场退化成裸 bun —— 把 `--host 127.0.0.1` 的地址当成要
+  # 运行的脚本路径, 报 `File not found "127.0.0.1"` 然后退出 (0.3.0 实测: 上游
+  # 397518816 字节, strip 后 397517360)。上面那句 "整个文件原样 install" 靠这行
+  # 成立, 不是靠 install 本身。
+  dontStrip = true;
+
   installPhase = ''
     install -Dm755 $src $out/libexec/eta/eta-host
     install -Dm644 $logo $out/share/icons/hicolor/1024x1024/apps/eta.png

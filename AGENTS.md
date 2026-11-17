@@ -174,10 +174,18 @@ Research answers the question the current step asks — just in time, not just i
 case. A question belonging to a later step, or to a branch the user has not
 chosen, waits for that step or that choice.
 
-1. **Docs and option metadata**: den docs, `nh search options` / `nh search packages`, upstream README and man pages. If these answer, stop here.
-2. **The user**, for intent, preference, or a local fact they already hold. When the next step depends on a choice they own, get that choice before building a plan on top of it.
-3. **An isolated probe**: `nix eval`, or a copy/scratch directory. A probe answers an unanswered factual question; it is not a debugging loop, and never the first resort for something documentation already states.
-4. **Upstream source** (`*.go`, `*.vala`, Nix modules, a program's own implementation) only when nothing above answers.
+1. **The module this repo owns.** Your own work is the first suspect, not the last
+   resort: a module, derivation or host spec that just landed and now misbehaves is
+   that change until the artifact proves it innocent — and the proof is cheap. For
+   a packaged binary the first question is whether the installed file still hashes
+   to what the derivation fetched; for anything else, whether the include site and
+   the option node are the ones you think. The eta 0.3.0 outage was a missing
+   `dontStrip` in `pkgs/by-name/eta`, and the search for it went through the
+   runtime's byte layout instead.
+2. **Docs and option metadata**: den docs, `nh search options` / `nh search packages`, upstream README and man pages. If these answer, stop here.
+3. **The user**, for intent, preference, or a local fact they already hold. When the next step depends on a choice they own, get that choice before building a plan on top of it.
+4. **An isolated probe**: `nix eval`, or a copy/scratch directory. A probe answers an unanswered factual question; it is not a debugging loop, and never the first resort for something documentation already states.
+5. **Upstream source** (`*.go`, `*.vala`, Nix modules, a program's own implementation) only when nothing above answers.
 
 Reading source is expensive and easy to misread: a mechanism found in code is a guess about the machine until the machine confirms it. Before opening a file, name the doc or probe that failed to answer and the question the source is meant to settle. If settling it still needs a live test, run the test instead — a dig that ends in "most likely" has answered nothing.
 

@@ -55,7 +55,16 @@ alone — Umbriel + Noctalia shell + Noctalia Greeter.
 
 ## Language
 
-### Daily Den Model
+Code comments and script messages are Chinese; replies to the user are Chinese
+too. `AGENTS.md`, this file, the skills and their headings are English. Commit
+subjects are English, commit bodies Chinese.
+
+Identifiers, option names and upstream quotations keep the language the source
+uses — a translated `den.hosts` is a defect, not a courtesy.
+
+`write-usable-copy` owns how any of that prose is written.
+
+## Daily Den Model
 
 **Attrset**: A Nix attribute set, written `{ ... }`, containing named values. Most Den configuration values are attrsets with Den-recognized fields.
 _Avoid_: object, dictionary unless speaking informally
@@ -96,7 +105,7 @@ _Avoid_: class
 **Den Context**: The pipeline argument shape, such as `{ host }` or `{ host, user }`, used by Den to decide where an aspect function applies.
 _Avoid_: NixOS module args, specialArgs
 
-### Advanced Den Mechanisms
+## Advanced Den Mechanisms
 
 **Battery**: A reusable Den-provided pattern such as `primary-user`, `user-shell`, `host-aspects`, or `hostname`.
 _Avoid_: profile, feature aspect
@@ -116,7 +125,7 @@ _Avoid_: Nix pipe operator, module import
 **Fleet**: The set of hosts resolved together in one Den run. Use fleet patterns only when hosts need to share or collect structured data across sibling host scopes.
 _Avoid_: host list, inventory by default
 
-### Repo Placement Terms
+## Repo Placement Terms
 
 **Project Context**: This file: the single project context, terminology, and placement guide.
 _Avoid_: context map, bounded context map, product context
@@ -139,7 +148,7 @@ _Avoid_: theoretical combination, available module
 **Selection Variant**: A constrained alternative on one explicit choice axis, only valid where the surrounding stack supports that substitution.
 _Avoid_: arbitrary combo, plugin, desktop shell swap
 
-### Desktop Route Terms
+## Desktop Route Terms
 
 **umbriel-noctalia-desktop**: A Glue Aspect for the only supported desktop route: the Noctalia family running together — Umbriel compositor, Noctalia shell, and Noctalia Greeter. Each family member stays a separate capability aspect (`compositor._.umbriel`, `shell._.noctalia`, `greeter._.noctalia-greeter`); autostart, IPC keybinds, and window/layer rules that pair them live in this glue aspect.
 _Avoid_: variant combination, desktop generator

@@ -8,23 +8,72 @@ Local namespace: **`lossilk`** (`modules/den/default.nix`).
 - **`docs/`** holds research. A claim from it is authoritative only once verified against live `modules/` and evaluation.
 - Upstream docs, READMEs and man pages describe upstream HEAD. The machine runs the revision in `flake.lock`; where the two disagree the pinned revision wins, and its own `--version` and schema output is the lookup.
 
-## Hard Stop: Nix Store
+## Hard Stop: The Store Is Not A Source
 
-`/nix/store/**` is off-limits: never read, list, grep, open, search, evaluate or
-inspect it, including flake input materializations like `/nix/store/...-source`.
-A store read by proxy is the same read — an eval or a build whose purpose is to
-reveal what a store path contains is inspecting it.
+Nothing is read out of `/nix/store/**` to answer a question: not listed,
+grepped, opened or searched, and not its materialized flake inputs either
+(`/nix/store/...-source`). A read by proxy is the same read — an eval or a build
+run *in order to see what a store path contains* is inspecting it.
 
-Answer those questions from the two routes that stand in for it:
+What that has never meant is that `nix` may not touch the store. A build writes
+there, `just verify-store` checks it, `just store-clean` collects it, and
+`just closure` / `just path` print paths out of it. Those are sanctioned: they
+treat the store as a system, and none of them hands you its contents as an
+answer. The question is what a command is *for*, not whether it mentions the
+store.
 
-- **Packages, NixOS and Home Manager options**: `nh search packages <q>`, or `nh search options [--scope=nixpkgs|home-manager|all] <q>` (search.nixos.org).
-- **A pinned input's contents**: `https://raw.githubusercontent.com/<owner>/<repo>/<rev>/<path>`, with `<rev>` from `flake.lock`. The URL names the revision it answers for; a store path carries only a content hash.
+Three questions the ban is aimed at, and where each is answered instead:
 
-`rg` therefore always carries `--glob '!/nix/store/**'` and never roots at
-`/nix/store`.
+| Question | Answer it from |
+|---|---|
+| Is this package or option there, and what is its default? | `nh search packages <q>`, `nh search options [--scope=nixpkgs\|home-manager\|all] <q>` |
+| What does a pinned input actually contain? | `https://raw.githubusercontent.com/<owner>/<repo>/<rev>/<path>`, `<rev>` from `flake.lock` — the URL names the revision it answers for, a store path carries only a content hash |
+| Did the build deliver what the derivation meant? | The artifact's own output: `nix log`, `nix build --rebuild`, the file's `--version` and `--help`. That is build output, not documentation |
 
-A task that needs the store itself: stop, say the repo forbids it, wait for the
-user. A store query that already happened makes the session invalid — interrupt.
+`rg` still carries `--glob '!/nix/store/**'` and still never roots at
+`/nix/store`: the glob costs nothing, and it catches a path that widens by
+accident.
+
+A task whose answer *is* the contents of a store path: stop, say the repo forbids
+it, wait for the user. Evidence that came out of a store read is unusable — name
+which evidence, re-derive it another way, and do not carry the conclusion
+forward quietly.
+
+## Where Things Live
+
+| Path | Owns |
+|---|---|
+| `AGENTS.md` | the invariants that hold for every task here — this file |
+| `CONTEXT.md` | placement and terminology: the only owner of where a file goes |
+| `.agents/skills/<name>/SKILL.md` | procedures. Load the matching one before improvising |
+| `docs/` | research, kept but not authoritative until it survives an eval |
+| `modules/` | aspects; `modules/flake-parts/` wires the flake, `modules/den/` holds the namespace |
+| `pkgs/by-name/<name>/` | repo-local packages, all of them |
+| `scripts/` | bodies `just` calls; nothing else invokes them |
+
+Three conventions follow from that table:
+
+- **Each fact has one home.** A second copy of a rule is the defect — say so and
+  fix the copy, never reconcile two copies by hand.
+- **A procedure is a file, not a paragraph.** How-to belongs in a skill that can
+  be loaded; this file keeps only what holds regardless of procedure.
+- `.claude/skills/` is an `aghub` mirror of `.agents/skills/` and is gitignored.
+  Edit `.agents/skills/`; the mirror is derived and may be stale.
+
+## Procedures
+
+| Skill | Load it when |
+|---|---|
+| `add-aspect` | creating a `modules/**/*.nix` aspect, wiring one into an include list, or adding a package-backed capability |
+| `local-pkging` | packaging under `pkgs/by-name/`, repackaging an upstream binary, fixing one that fails at runtime, bumping one to a new release |
+| `den-debugging` | a den config misbehaves, something that worked stops working, config goes missing or loses to another definition |
+| `nix-eval-recursion` | `infinite recursion encountered`, or an overlay in the `final`-derived form has to be written or reviewed |
+| `gtk-webview-nixos-fix` | a GTK/WebKitGTK app launches but renders small or blank, aborts on a dialog, or ignores scaling |
+| `write-usable-copy` | writing or reviewing prose a human reads — comments, `*.md`, script messages, replies |
+
+A skill owns the *how*; this file owns what must hold either way. Where a skill
+restates a rule from this file, this file wins — and that restatement is the next
+defect to fix.
 
 ## Commands
 
@@ -33,6 +82,20 @@ Prefer **`just`** over raw `nix` / `nh` / `nixos-rebuild` when a recipe exists
 
 Nothing gates a commit — there is no devshell, so no git hook installs itself.
 `just fmt` writes the formatting fixes `just fmt-check` reports.
+
+The recipes that come up most:
+
+| Recipe | Does |
+|---|---|
+| `just fmt [paths]` | treefmt in write mode. Whole tree when given no path |
+| `just fmt-check` | the same formatters, read-only, non-zero on any difference |
+| `just lint [paths]` | static lint only: deadnix, statix, shellcheck, ruff-check |
+| `just check` / `just check-all` | `nix flake check`; `check-all` adds `fmt-check`. The full gate — on request, not after every edit |
+| `just os-build [args]` | `nh os build`: the whole system, without touching it |
+| `just build-vm <host>` | a bootable VM image under `/tmp/result-<host>/`, for a change with host risk |
+| `just diff <host>` | builds the new toplevel and diffs it against the running one — what activation would change |
+
+`just help` lists the rest, and the justfile owns what each one does.
 
 ### The agent builds; the user activates
 
@@ -58,19 +121,15 @@ for it.
 
 ### A long build leaves the foreground
 
-A build outlasts a turn: `just os-build`, `nix build`, `nix flake check`, and a
-from-source package build run for minutes or hours, and the conversation should
-not sit waiting on one. This decides *where* a build runs, never *whether* one
+A build outlasts a turn, and the conversation should not sit waiting on one:
+`just os-build`, `nix build`, `nix flake check`, and a from-source package build
+run for minutes or hours. This decides *where* a build runs, never *whether* one
 should — "a build is not routine verification" still comes first.
 
-Inside Paseo — `PASEO_AGENT_ID` is set in the shell — hand it to a subagent:
-`create_agent` in this workspace with `notifyOnFinish`, told to run the build,
-read any failure to its first cause, and report back. The subagent's tab holds
-the log; this conversation stays free to read, edit or answer, and the outcome
-arrives as a notification. Wait for that notification rather than polling.
-
-Outside Paseo, the same command goes to the shell tool's background mode and
-re-enters the turn when it exits.
+How a build is handed off depends on the harness, so the mechanisms live in
+`docs/agent-harnesses.md` — Paseo's `create_agent`, eta's unawaited shell call,
+and what each one's peer list covers. A harness not listed there is unknown, not
+exempt; say which one you used.
 
 One build at a time either way. They contend for the same nix daemon and eval
 cache, so a second queues instead of overlapping — and none of this reaches the
@@ -82,6 +141,21 @@ checkout**.
 
 Confirm before modifying: `flake.nix`, `flake.lock`, `pkgs/*`.
 Direct OK: `modules/*`, `scripts/*`, `*.md`.
+
+### Never push
+
+The remote is the user's. `main` sits ahead of `origin/main` on purpose and that
+gap is not a problem to fix. No `git push`, no remote ref change, no rebase,
+amend or force on anything already published, no tag. A commit is where an
+agent's work stops; publishing is the user's step.
+
+### Commit shape
+
+Subject `type(scope): what changed`, with `scope` the module, package or area
+touched — `fix(eta):`, `chore(noctalia):`, `docs(placement):`. The body carries
+the detail: what the change is, why the alternative was rejected, and a
+`Verified:` line naming the command that actually ran and what it showed. A
+`Verified:` line for something that never ran is a lie in the log.
 
 ### Keep unrelated work out of the diff
 
@@ -108,7 +182,7 @@ whose. Herdr and Paseo cannot see each other's agents either, so the split is
 declared rather than detected:
 
 - **The user declares each surface.** A second Herdr workspace or pane, or a Paseo tab or workspace, on the same checkout is another writer until its first message says otherwise; read-only work is declared read-only.
-- **A surface nobody declared is unknown, not empty.** Before writing, an agent reads what it can — `git status --porcelain`, `git worktree list`, and its own tool's peer list (`herdr agent list` in Herdr, `paseo list_agents --cwd` in Paseo). Each list covers its own tool and no other.
+- **A surface nobody declared is unknown, not empty.** Before writing, an agent reads what it can: `git status --porcelain`, `git worktree list`, and its own harness's peer list. Each list covers its own harness and no other — `docs/agent-harnesses.md` has the per-harness commands.
 - **Unexplained changes belong to no one.** A file already modified at session start, or changed without this session writing it, is another writer's in-flight work: name the paths and stop. Do not revert it, do not carry it into a commit, and do not tidy it with `just fmt`.
 - **`just fmt` writes the whole tree.** It counts as a write under these rules, and its output never joins a scoped commit.
 
@@ -132,6 +206,9 @@ placement rule drift, and the stale one sends a file to a shelf nobody reads.
 Entity = what exists (host/user), Aspect = behavior, Policy = topology,
 Quirk/Pipe = structured data. Prefer class modules and `den.schema` over quirks,
 pipes, or fleet patterns.
+
+`add-aspect` owns the procedure for creating and wiring an aspect. What follows
+holds regardless of which procedure reaches it.
 
 - **`includes`** is Den aspect composition, not Nix `imports`.
 - A host aspect and a user aspect are one aspect model opened under different entity roots and contexts — `{ host }` versus `{ host, user }`.
@@ -168,20 +245,22 @@ hard-bind one to the other.
 
 ## Verification Order
 
-Cheapest authoritative source first; source code last.
+Two orders run a diagnosis, and they are not the same list.
 
-Research answers the question the current step asks — just in time, not just in
-case. A question belonging to a later step, or to a branch the user has not
-chosen, waits for that step or that choice.
+**Suspicion** — what to doubt first: your own change, then anything this session
+wrote, then the environment. Something that just landed and now misbehaves is
+that change until the artifact proves it innocent. The eta 0.3.0 outage was a
+missing `dontStrip` in `pkgs/by-name/eta`, and the search for it went through
+the runtime's byte layout instead.
 
-1. **The module this repo owns.** Your own work is the first suspect, not the last
-   resort: a module, derivation or host spec that just landed and now misbehaves is
-   that change until the artifact proves it innocent — and the proof is cheap. For
-   a packaged binary the first question is whether the installed file still hashes
-   to what the derivation fetched; for anything else, whether the include site and
-   the option node are the ones you think. The eta 0.3.0 outage was a missing
-   `dontStrip` in `pkgs/by-name/eta`, and the search for it went through the
-   runtime's byte layout instead.
+**Authority** — which source settles the question, cheapest first, source code
+last. Research is just in time: a question belonging to a later step, or to a
+branch the user has not chosen, waits for that step or that choice.
+
+1. **The module this repo owns**, read before anything upstream is opened: the
+   include site that reaches this host, the option node the change sits on, the
+   derivation phases that touch the file the build delivers. It is in the repo,
+   so the first suspect is also the cheapest source.
 2. **Docs and option metadata**: den docs, `nh search options` / `nh search packages`, upstream README and man pages. If these answer, stop here.
 3. **The user**, for intent, preference, or a local fact they already hold. When the next step depends on a choice they own, get that choice before building a plan on top of it.
 4. **An isolated probe**: `nix eval`, or a copy/scratch directory. A probe answers an unanswered factual question; it is not a debugging loop, and never the first resort for something documentation already states.
@@ -202,6 +281,21 @@ not. A value that cannot be encrypted lives outside the repo and arrives as a
 `path:` input, which `flake.lock` pins — so a content change needs a lock update
 (`just up <name>`), and consumers name the input explicitly
 (`{ nixosSecrets, ... }`: the `...` binds nothing).
+
+## When This File Is Wrong Or Silent
+
+The user outranks this file: an instruction they give in the session is the one
+that applies, and a rule here that contradicts it is stale, not binding. Say
+which rule is being set aside and why — never quietly obey neither.
+
+Below that, each file wins on what it owns: this one on invariants, `CONTEXT.md`
+on placement and terminology, a skill on its procedure, `docs/` on nothing until
+it survives an eval. Two of them disagreeing is a defect in the copy, and naming
+it is part of the task.
+
+A case this file does not cover is not a licence to invent a policy: do the
+smallest reversible thing the nearest written rule implies, and report the gap
+so it can be written down.
 
 ## Pitfalls
 

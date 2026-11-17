@@ -62,8 +62,11 @@ So in a parallel task, hand over the new aspect file only and say so explicitly.
 
 ## Stop Rules
 
-- If you are about to query `/nix/store/**`, stop immediately, report the attempted action, and wait for user direction.
-- If you already queried `/nix/store/**`, interrupt the session as invalid instead of continuing from that evidence.
+- If a task's answer would be the contents of a `/nix/store/**` path, stop and
+  wait for user direction. `AGENTS.md` §Hard Stop owns that rule; nothing here
+  narrows or restates it.
+- If evidence already came out of a store read, name it as unusable and
+  re-derive it another way instead of building on it.
 - If a new `modules/**/*.nix` file is still untracked and you are about to evaluate or run flake-backed tooling, stop and `git add` it first.
 - If package or option lookup cannot be answered by `nh search` or the user, ask rather than guessing.
 - If the work requires `flake.nix`, `flake.lock`, or `pkgs/*`, get explicit confirmation before editing.

@@ -29,11 +29,11 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "eta";
-  version = "0.1.7";
+  version = "0.3.0";
 
   src = fetchurl {
     url = "https://github.com/0xfe-project/eta/releases/download/v${finalAttrs.version}/eta-host-linux-x64";
-    hash = "sha256-PzHt/jEh588sswntXkX2ye7qIvmneUTCC4QK2yxCNpE=";
+    hash = "sha256-Fw5FHhJO39zue1H1SHCXI+2DjTCrH1yr4nfsoARxdYI=";
   };
 
   # 图标按固定 tag 取, 不跟 version 走: 它是装饰, 而 `nix-update` 只重算 src 的

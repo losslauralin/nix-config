@@ -1,8 +1,10 @@
 # AxonHub 网关: 客户端配置指南
 
-AxonHub 是服务端网关 (`modules/ai/axonhub.nix`, 容器监听 `:8090`)。客户端只需要
-**base URL + 凭证**, 这些都是运行时配置, 不进 Nix —— 写进 Nix 会落进全局可读的
-store, 密钥会泄漏。
+AxonHub 是一个**本地 GUI 应用** (`pkgs/by-name/axonhub-desktop`, 切面
+`ai._.axonhub._.local`): 网关 server 内嵌在应用里, 面板就是这个 server 的客户端。
+所以它**手动启动、关掉即断**, 且只绑 loopback —— 端口在应用设置里改, 默认 8090。
+客户端只需要 **base URL + 凭证**, 这些都是运行时配置, 不进 Nix —— 写进 Nix 会落进
+全局可读的 store, 密钥会泄漏。
 
 本页是手动配置指南。Nix 只负责把程序装好; 配置由你在运行时写入。
 
@@ -12,8 +14,8 @@ store, 密钥会泄漏。
 curl -sS http://localhost:8090/health
 ```
 
-网关由三个 host 引入 (`ai._.axonhub._.local`): 真机、GUI VM、headless VM。
-在 AxonHub 的 Web UI 里创建 API key, 下面用它替换 `<AXONHUB_KEY>`。
+没返回就说明应用没开: 这不是服务, 没有开机自启, 也不该给它配 systemd unit (那会和
+应用抢同一个端口)。API key 在应用面板里创建, 下面用它替换 `<AXONHUB_KEY>`。
 
 ---
 
@@ -101,6 +103,6 @@ curl -sS "$ANTHROPIC_BASE_URL/v1/messages" \
 | Codex CLI | `ai._.codex` | user 主切面 |
 | Claude Code CLI | `ai._.claude-code` | user 主切面 |
 | Codex 桌面版 | `ai._.codex-desktop` | GUI 应用, 只上有桌面的 host |
-| AxonHub 网关 | `ai._.axonhub._.local` | 服务端, 各 host 显式 include |
+| AxonHub 网关 | `ai._.axonhub._.local` | GUI 应用 (内嵌 server), 手动启动, 只绑 loopback |
 
 密钥与 base URL 一律运行时配置, 不进以上任何切面。

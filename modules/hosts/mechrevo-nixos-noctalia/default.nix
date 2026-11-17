@@ -35,18 +35,21 @@
       nix
       networking
       # ── 混合切面的机器半边 ──────────────────────────────────────────────
-      # 下面三个同时写 nixos.* 与 homeManager/user 类, 所以按 den #694 的终态 include
+      # 下面四个同时写 nixos.* 与 homeManager/user 类, 所以按 den #694 的终态 include
       # 在宿主上: 用户作用域写的 host 类内容靠 transition default 才回流, 那条默认
       # 2027-01-01 到期, 到期后内容停在 user 作用域 (没有 nixos 类) 等于静默失效。
       #   system/xdg       nixos.xdg.terminal-exec.enable
       #   dev/lang/rust    nixos.nixpkgs.overlays (rust-overlay)
       #   hacking          nixos.programs.wireshark.enable + environment.etc.hosts.mode
-      # 它们的 homeManager 半边 (XDG 目录与 sessionVariables、rust 工具链、hacking 包)
-      # 与 user 半边 (wireshark 组) 由 loss 的 den.batteries.host-aspects 投回给用户 ——
+      #   virt/arion       nixos.virtualisation.podman.{dockerSocket,dns} + podman 组
+      # 它们的 homeManager 半边 (XDG 目录与 sessionVariables、rust 工具链、hacking 包、
+      # arion + docker-client) 与 user 半边 (wireshark 组) 由 loss 的
+      # den.batteries.host-aspects 投回给用户 ——
       # 这也是本仓库既定的形态: 混合切面挂宿主, 不要两边各 include 一份。
       system._.xdg
       dev._.lang._.rust
       hacking
+      virt._.arion # compose 的 Nix 前端, 只作交互式 CLI (原先替 axonhub 起容器)
       desktop._.umbriel-noctalia-desktop
       nix._.nh # 周期性回收: systemd 跑 `nh clean all` (系统 + 所有用户 profile + gcroots)
       ai._.axonhub._.local

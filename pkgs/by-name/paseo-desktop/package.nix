@@ -48,7 +48,6 @@
   nss,
   pango,
   systemd,
-  util-linux,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "paseo-desktop";

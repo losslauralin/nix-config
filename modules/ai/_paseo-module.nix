@@ -105,7 +105,7 @@ in {
   config = lib.mkIf cfg.enable {
     users.users.${cfg.user} = lib.mkIf (cfg.user == "paseo") {
       isSystemUser = true;
-      group = cfg.group;
+      inherit (cfg) group;
       home = cfg.dataDir;
     };
 

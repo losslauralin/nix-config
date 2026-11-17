@@ -100,6 +100,60 @@ _: {
           };
 
           wallpaper.enabled = true;
+
+          # bar 布局: 故意不留 center lane。
+          #
+          # 三个 lane 各自定宽、互不让位 (src/shell/bar/bar.cpp layoutBarSections):
+          # start 左对齐, center 钉在 bar 中线, end 占中线之后剩下的那块, 每个槽
+          # setClipChildren(true), 溢出的一方被裁 —— end 段从**左边**裁, 因为它是
+          # 右对齐到槽尾的。center 一非空, end 能拿到的宽度就是定值:
+          #   W_bar/2 - padding - center/2
+          # 实测 (scale 1.35, margin_ends 100) clock+media 占中线时 end 只剩 695,
+          # 而 end 的自然宽度 ~706: 差 11px, 被切掉的正好是 end 列表第一个 tray 的
+          # 左圆角 + 半个图标, 贴在 media 胶囊右边界上, 看起来像两颗胶囊重叠。
+          # 触发条件是 media 的宽度: clamp(内容, 80, max_length 220) * scale, 顶到上限
+          # 才够宽 (有标题时), 没播放时只有 76, 所以表现成"有时好有时坏"。
+          #
+          # center 留空走另一条分支: end 直接拿自然宽度、start 拿剩下的, 两边都不裁;
+          # 中间空出的 ~420px 变成 dead zone, 吸收标题 / SSID 这类变长标签的增长。
+          # 代价是 clock/media 不再居中, 整簇贴在右端 —— 这也就是 clock、media 排到
+          # end 头部的原因 (顺序即从左到右)。
+          #
+          # 这份是唯一真源: Settings GUI 改 bar 会把 [bar.default] 写回
+          # ~/.local/state/noctalia/settings.toml, 而那个 sidecar 在 config_service
+          # 里是后合并的 (deepMerge), 会盖掉这里的值。
+          bar.default = {
+            start = ["launcher" "wallpaper" "workspaces" "wallhaven"];
+            center = [];
+            end = [
+              "clock"
+              "media"
+              "tray"
+              "notifications"
+              "clipboard"
+              "network"
+              "bluetooth"
+              "volume"
+              "brightness"
+              "battery"
+              "control-center"
+              "session"
+            ];
+
+            margin_ends = 100; # 浮动 bar, 两端各留 100 逻辑像素
+            thickness = 40;
+            widget_spacing = 5;
+            scale = 0.95;
+            font_family = "JetBrainsMono Nerd Font";
+            font_weight = 400;
+
+            # 胶囊: capsule_thickness 是相对 thickness 的比例, 与 per-widget scale 无关。
+            capsule = true;
+            capsule_thickness = 0.6;
+            capsule_opacity = 0.6;
+            capsule_border = "tertiary";
+            capsule_foreground = "tertiary";
+          };
         };
       };
     };

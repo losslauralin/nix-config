@@ -8,10 +8,9 @@ default: check
 help:
     just -l
 
-# 切之前把 rime-wanxiang 那个滚动 asset 的 hash 就地重打, 不再预检: 上游重传 gram 只
-# 意味着仓库里的 hash 过期, 不是错误, 拦下来只会挡住一次本来能成功的切换。重打走 gh
-# API 的 asset digest 字段, 不下载 —— 不重打的话要等构建时才发现 hash 不对, 那时 398 MB
-# 已经下完。
+# 切之前跑一遍 rime-wanxiang 的 pin 维护并不拦人: 上游 zip 换了 tag、有人手改了 hash,
+# 都在这里顺手纠正; 拦下来只会挡住一次本来能成功的切换。全程走 gh API 的 asset digest,
+# 不下载任何文件 —— 否则要等构建时才发现 hash 不对, 那时 400 MB 已经下完。
 #
 # flake inputs 的更新提醒特意不在这里, 那是 `just outdated` 的事: flake-outdated.sh 要对每个
 # input 各跑一次 `nix flake update`, github: 那批全落到 GitHub API 上, 并发一多就吃限流,
@@ -162,9 +161,10 @@ up *names:
     #   - 本地包问 nix 有没有 updateScript, 别 grep 包文件:
     #     pkgs/by-name/rime-wanxiang/package.nix 的注释里就写着 "passthru.updateScript" (那条
     #     说的正是故意不写), 而 aghub 把赋值放在 passthru 块里, grep 两种写法都会认错;
-    #   - rime-wanxiang 是唯一的第三类, 只能写死在这: 它两个源的 src 都不是版本可插值的
-    #     (release tag + 一个原地重传的滚动 asset), nix-update 推不动, 升级路径是
-    #     scripts/rime-wanxiang-pins.sh —— 走 gh 的 asset digest, 不下载那 398 MB。正因为
+    #   - rime-wanxiang 是唯一的第三类, 只能写死在这: gram 源钉的是快照 tag
+    #     (YYYYmmddHHMMSS, 上游每换一次内容就多一个), 不是 nix-update 认的版本号, 而且
+    #     两个源都挂在 srcs 里而 nix-update 只读 src —— 推不动。升级路径是
+    #     scripts/rime-wanxiang-pins.sh, 走 gh 的 asset digest, 不下载那 400 MB。正因为
     #     如此它故意不写 updateScript, 上面那条问不出来。
     mapfile -t input_names < <(
       jq -r '. as $l | $l.nodes.root.inputs | to_entries[]
@@ -348,8 +348,9 @@ paseo-check:
     } >&2
     exit 1
 
-# 检查 rime-wanxiang 两个上游 asset 的 hash 是否还对得上（不下载任何东西）
-# 第二个源是原地重传的滚动 asset, 上游一改仓库里的 hash 就烂, 而 nix 只会在构建时发现
+# 检查 rime-wanxiang 两个源的 hash 是否还对得上（不下载任何东西）
+# 第二个源钉的是 OrdChaos 快照的不可变 tag, 正常不该过期: 报过期基本只有两种可能 ——
+# 那个快照 release 不见了, 或者有人手改了 hash。nix 只会在构建时才发现, 且要先把文件下完。
 [group('nix')]
 wanxiang-check:
     ./scripts/rime-wanxiang-pins.sh
@@ -359,7 +360,7 @@ wanxiang-check:
 wanxiang-repin:
     ./scripts/rime-wanxiang-pins.sh --write
 
-# 升 rime-wanxiang 到上游 latest: version + 两个 hash 一次改完
+# 升 rime-wanxiang 到上游 latest + 最新快照: version / gramSnapshot / 两个 hash 一次改完
 [group('nix')]
 wanxiang-update:
     ./scripts/rime-wanxiang-pins.sh --update

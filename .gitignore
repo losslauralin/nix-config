@@ -22,6 +22,8 @@
 .cunzhi-memory/
 .spec-workflow/
 .trellis/
+# eta 的会话状态与项目记忆 (.eta/MEMORY.md) 是本机运行产物, 不进仓库。
+.eta/
 
 # Reference repositories (auto-managed)
 .ref/

@@ -258,30 +258,32 @@ up *names:
       fi
     fi
 
-    # nix-update 在 dirty 树上跑不动, 而 `up all` 恰恰总是先改 flake.lock、再看包:
+    # nix-update 拿 cwd 当 flake: 它自己跑 `nix flake metadata` 得到 `flakeImportPath`,
+    # 再把这个路径交给 `builtins.getFlake`。卡点在 dirty 的 git 树 —— metadata 只报出
+    # `…-source` 的哈希, **不把树拷进 store**, 于是那次 eval 断在
+    # "opening file /nix/store/…-source: No such file or directory"。而它每写一个 hash
+    # 就把树又改脏一次, 所以一次 `nix-update` 只能走完一个 hash, 得靠 `nix flake archive`
+    # + 多轮 `--version=skip` 兜 —— 每轮都在赌 archive 的树和下次 eval 要的是同一份。
     #
-    #   `nix flake metadata` 对一个 dirty 的 git 树只报出 `…-source` 的哈希, **不把树
-    #   拷进 store** (Nix 2.35.6 实测: 之后 `nix flake metadata <那个路径>` 就是
-    #   "No such file or directory")。nix-update 拿这个 `flakeImportPath` 去
-    #   `builtins.getFlake`, 于是断在 "opening file … No such file or directory"。
+    # 对策: 把 git 跟踪的文件 (工作区内容) 摊进一个**不带 .git** 的临时目录, 在那里跑。
+    # 非 git 的 path flake 每次 `nix flake metadata` 都必定把当前内容拷进 store 并落盘,
+    # 所以每次内部 eval 都有真实路径可打开, 一轮走完版本号和全部 hash; 第二遍
+    # `--version=skip` 只是复算一遍确认收敛, 它还失败才算这个包推不动。
     #
-    # 更麻烦的是它每写一个 hash 就改脏一次树 = 换一个新路径, 而它算下一个 hash 前会
-    # 重新拿 metadata。所以一次 `nix-update` 最多走完一个 hash (src 或 vendorHash 二选一),
-    # 后面的都断在同一个地方。
-    #
-    # 对策: 每轮先 `nix flake archive` 把当前树拷进 store (几 MB), 再让 nix-update 只
-    # 重算 hash (--version=skip); 收敛即它报 "No changes detected" 并回 0。版本轮放在
-    # 前面, 失败无妨 —— 它已经把版本号写进去了。
+    # 要改的文件按 `importPath`(=临时目录) 定位, 所以 nix-update 改的是副本; 只有真正
+    # 变了的才搬回工作区, 没变一个字节都不动 (后面的 commit_pkg 靠 git diff 判断)。
     update_pkg() { # <包名>
-      local name=$1 round
-      nix flake archive . >/dev/null 2>&1 || true
-      nix-update --flake "$name" || true
-      for round in 1 2 3 4 5; do
-        nix flake archive . >/dev/null 2>&1 || true
-        nix-update --flake "$name" --version=skip && return 0
-      done
-      echo "$name: 5 轮后仍未收敛 (最后一个错在上面)" >&2
-      return 1
+      local name=$1 tmp f rc=0
+      tmp=$(mktemp -d)
+      git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$tmp"
+      # 版本轮: 上游没有可取的版本时这里就失败, 不该因此放弃后面的 hash。
+      ( cd "$tmp" && nix-update --flake "$name" ) || true
+      ( cd "$tmp" && nix-update --flake "$name" --version=skip ) || rc=$?
+      while IFS= read -r -d '' f; do
+        cmp -s "$tmp/$f" "$f" || cp --preserve=mode -- "$tmp/$f" "$f"
+      done < <(git ls-files -z)
+      rm -rf "$tmp"
+      return "$rc"
     }
 
     for p in "${locals[@]}"; do

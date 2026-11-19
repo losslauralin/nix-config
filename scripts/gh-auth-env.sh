@@ -17,7 +17,7 @@
 #
 # gh 没装/没登录时什么都不做: 让限流或离线自己说话, 不假装成功。
 if ! command -v gh >/dev/null 2>&1; then
-  return 0
+	return 0
 fi
 
 token=$(gh auth token 2>/dev/null) || return 0
@@ -28,7 +28,7 @@ token=$(gh auth token 2>/dev/null) || return 0
 gh_netrc=$(mktemp)
 chmod 600 "$gh_netrc"
 printf 'machine api.github.com login x-access-token password %s\nmachine github.com login x-access-token password %s\n' \
-  "$token" "$token" >"$gh_netrc"
+	"$token" "$token" >"$gh_netrc"
 
 NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}"
 NIX_CONFIG+="access-tokens = github.com=$token"$'\n'

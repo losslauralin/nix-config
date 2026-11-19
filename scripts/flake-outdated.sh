@@ -18,7 +18,7 @@ trap 'rm -f "$tmp" "$tmp_err" "${gh_netrc:-}"' EXIT
 
 # 每个 input 一行 "<名字> <rev>"; 取自 root 的 inputs 映射, 跳过 follows 那种数组值。
 revs() {
-  jq -r '. as $l | $l.nodes.root.inputs | to_entries[]
+	jq -r '. as $l | $l.nodes.root.inputs | to_entries[]
          | select(.value | type == "string")
          | "\(.key) \($l.nodes[.value].locked.rev // "-")"' "$1" | sort
 }
@@ -36,20 +36,20 @@ gh_netrc=""
 # stderr 不再丢掉: 取不到上游时 nix 只在 stderr 上说一句就回退到缓存 (退出码仍是 0), 而
 # 回退后的候选 lock 与 flake.lock 一样, diff 恒为空 —— 那是"查不了", 不是"全都最新"。
 if ! nix flake update --output-lock-file "$tmp" >/dev/null 2>"$tmp_err"; then
-  echo "warning: nix flake update 没跑成, 这次查不了 —— 不等于全都最新:" >&2
-  tail -5 "$tmp_err" | sed -e '/./,$!d' -e 's/^/  /' >&2
-  exit 0
+	echo "warning: nix flake update 没跑成, 这次查不了 —— 不等于全都最新:" >&2
+	tail -5 "$tmp_err" | sed -e '/./,$!d' -e 's/^/  /' >&2
+	exit 0
 fi
 
 outdated=$(diff <(revs flake.lock) <(revs "$tmp") | awk '/^> /{print "  " $2}' || true)
 failures=$(grep -o "unable to download '[^']*'" "$tmp_err" | sort -u || true)
 
 if [[ -n $outdated ]]; then
-  echo "以下 flake input 有新版 (just up <名字> 可升, 或 just up all):" >&2
-  printf '%s\n' "$outdated" >&2
+	echo "以下 flake input 有新版 (just up <名字> 可升, 或 just up all):" >&2
+	printf '%s\n' "$outdated" >&2
 fi
 
 if [[ -n $failures ]]; then
-  echo "warning: 下列上游取不到 (限流/离线), 上面的结论不完整 —— 不等于全都最新:" >&2
-  printf '%s\n' "$failures" | sed 's/^/  /' >&2
+	echo "warning: 下列上游取不到 (限流/离线), 上面的结论不完整 —— 不等于全都最新:" >&2
+	printf '%s\n' "$failures" | sed 's/^/  /' >&2
 fi

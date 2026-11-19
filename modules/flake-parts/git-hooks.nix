@@ -16,6 +16,14 @@
 # to true), so `nix flake check` — and therefore `just check` — runs treefmt
 # over the tree in a sandbox. For the same validation on demand:
 # `just fmt` to write, `just lint` to report.
+#
+# Regenerating flake.nix (`just write-flake`) deliberately gets no second
+# defence in here. A hook cannot be installed without a devshell, and a
+# `checks.pre-commit` step that rewrote flake.nix would only add a failure
+# mode on top of the read-only sandbox it runs in. `checks.check-flake-file`
+# already fails on a stale flake.nix and prints the exact diff — same
+# signal, better message. The source of truth for that file:
+# modules/flake-parts/flake-file.nix.
 {inputs, ...}: {
   imports = [
     inputs.git-hooks.flakeModule

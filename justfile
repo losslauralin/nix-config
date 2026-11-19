@@ -274,10 +274,17 @@ up *names:
     # 变了的才搬回工作区, 没变一个字节都不动 (后面的 commit_pkg 靠 git diff 判断)。
     update_pkg() { # <包名>
       local name=$1 tmp f rc=0
+      local -a vflag=()
+      # 上游只发预发布 tag 的包: `--version` 默认是 stable, rc/beta 会被整批过滤掉,
+      # 一个候选不剩就抛 VersionError —— 版本因此永远推不动, 红字只是噪音。这里按包给偏好。
+      # 注意它判断的是**上游候选集**, 跟本地当前版本是否已经相同无关。
+      case "$name" in
+        axonhub-desktop) vflag=(--version=unstable) ;;
+      esac
       tmp=$(mktemp -d)
       git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$tmp"
       # 版本轮: 上游没有可取的版本时这里就失败, 不该因此放弃后面的 hash。
-      ( cd "$tmp" && nix-update --flake "$name" ) || true
+      ( cd "$tmp" && nix-update --flake "$name" "${vflag[@]}" ) || true
       ( cd "$tmp" && nix-update --flake "$name" --version=skip ) || rc=$?
       while IFS= read -r -d '' f; do
         cmp -s "$tmp/$f" "$f" || cp --preserve=mode -- "$tmp/$f" "$f"

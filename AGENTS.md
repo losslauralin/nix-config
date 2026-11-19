@@ -57,8 +57,11 @@ Three conventions follow from that table:
   fix the copy, never reconcile two copies by hand.
 - **A procedure is a file, not a paragraph.** How-to belongs in a skill that can
   be loaded; this file keeps only what holds regardless of procedure.
-- `.claude/skills/` is an `aghub` mirror of `.agents/skills/` and is gitignored.
-  Edit `.agents/skills/`; the mirror is derived and may be stale.
+- `.claude/skills/` is a mirror of `.agents/skills/` and is gitignored. Edit
+  `.agents/skills/`; the mirror is derived and may be stale.
+- `.agents/skills/` holds this repo's procedures; `~/.agents/skills/` holds the
+  ones that hold everywhere. Working next to another agent is `agent-collab` —
+  read it before your first edit; it is not repeated here.
 
 ## Procedures
 
@@ -134,8 +137,7 @@ exempt; say which one you used.
 One build at a time either way. They contend for the same nix daemon and eval
 cache, so a second queues instead of overlapping — and none of this reaches the
 live system: activation stays the user's step. The queue covers builds only; two
-agents writing one checkout is a different failure, see **One writer per
-checkout**.
+agents writing one checkout is a different failure, see **Concurrent work**.
 
 ## Editing Boundaries
 
@@ -157,42 +159,28 @@ the detail: what the change is, why the alternative was rejected, and a
 `Verified:` line naming the command that actually ran and what it showed. A
 `Verified:` line for something that never ran is a lie in the log.
 
-### Keep unrelated work out of the diff
+### Concurrent work
 
-The working tree usually holds the user's own in-flight edits, and sometimes
-another agent's. Leave them alone, and leave them out of the report: a file
-outside the requested scope gets no review, no comment, and no to-do treatment.
+A checkout has one index and one `HEAD`, and a merged tree evaluates as one fixed
+point over the whole module tree: branches that each evaluate clean prove nothing
+about the merge. So the split is structural rather than a matter of care —
+**each track gets its own `git worktree`, and the main checkout belongs to the
+merge owner alone.** A track with no worktree works serially; serial is the
+fallback, not the rule. The merged tree is evaluated once, by the merge owner,
+not once per branch. `flake.lock` updates happen in the main checkout, or
+branches conflict.
 
-Scope every commit with explicit paths, never `git add -A` / `git add .`, so a
-neighbouring uncommitted change cannot be swept in — but name the whole set when
-the user asks for the working tree to be committed. Do not split a batch into
-per-scope commits on your own: one commit for every changed file, with an
-appropriate title and a body that records the detail.
+Two harnesses running on one checkout cannot see each other's agents, so a
+surface is declared rather than detected. The rules for that — a file you did not
+change, commit scope, what a check may cost — are `agent-collab`
+(`~/.agents/skills/agent-collab/SKILL.md`). That is agent conduct, not a fact
+about this repo, so it is not repeated here.
 
-Isolation is the user's call — the agent neither requires a worktree nor sends
-the user off to create one. What it does not do is stay quiet while the tree
-moves under it: a live second writer is a fact to report, never a process to
-impose. `flake.lock` updates happen in the main checkout, or branches conflict.
-
-### One writer per checkout
-
-A checkout has one index and one `HEAD`. Two agents writing it interleave their
-edits and their `git add` calls, and nothing in the tree records which edit is
-whose. Herdr and Paseo cannot see each other's agents either, so the split is
-declared rather than detected:
-
-- **The user declares each surface.** A second Herdr workspace or pane, or a Paseo tab or workspace, on the same checkout is another writer until its first message says otherwise; read-only work is declared read-only.
-- **A surface nobody declared is unknown, not empty.** Before writing, an agent reads what it can: `git status --porcelain`, `git worktree list`, and its own harness's peer list. Each list covers its own harness and no other — `docs/agent-harnesses.md` has the per-harness commands.
-- **Unexplained changes belong to no one.** A file already modified at session start, or changed without this session writing it, is another writer's in-flight work: name the paths and stop. Do not revert it, do not carry it into a commit, and do not tidy it with `just fmt`.
-- **`just fmt` writes the whole tree.** It counts as a write under these rules, and its output never joins a scoped commit.
-
-A forgotten declaration is caught by the third rule, not by hope. Writes that
-cannot be separated go one after the other; a separate checkout stays the user's
-call.
-
-Parallel work also decides what verification means: an eval is one fixed point
-over the whole module tree, so branches that each evaluate clean prove nothing
-about the merge. The merged tree is evaluated once, not once per branch.
+What does stay a fact of this repo: `docs/agent-harnesses.md` has the per-harness
+commands for listing peers, and `repo-conduct`
+(`.agents/skills/repo-conduct/SKILL.md`) has the conduct this repo's own layout
+decides — the whole-tree formatter, aspect names living inside files, and who
+owns `flake.lock`.
 
 ## Placement (this repo)
 

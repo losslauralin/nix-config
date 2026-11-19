@@ -6,17 +6,17 @@
 }: let
   # 大模型语法包的快照 tag = 上游 asset 的更新时刻 (GMT+8, YYYYmmddHHMMSS)。
   # 快照 release 不可变, 所以下面 URL 与 hash 一起钉死; 换版本 = 换这个 tag。
-  gramSnapshot = "20261114234332";
+  gramSnapshot = "20261118220543";
 in
   stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "rime-wanxiang";
-    version = "18.1.13";
+    version = "18.1.14";
 
     srcs = [
       (fetchurl {
         # 墨奇辅助码增强版 (Pro) 完整配置包: 含词库/schema/lua, 支持任意双拼挂载.
         url = "https://github.com/amzxyz/rime-wanxiang/releases/download/v${finalAttrs.version}/rime-wanxiang-moqi-fuzhu.zip";
-        hash = "sha256-9xmUZqiK9Ycppu9zSw6M2ODTaefr8R6UXZQHbrJkYOs=";
+        hash = "sha256-qCbPxP9GzFSE6+R5eIRyBWBqOTHe5Bk9GBANDq2z+R0=";
       })
       (fetchurl {
         # 大模型语法包 (必装组件): 所有版本用户均必须下载, 与方案文件放一起.
@@ -28,7 +28,7 @@ in
         # 快照 tag 不可变, asset digest 由 GitHub 直接给出, 所以 check / 重钉都不用下载;
         # 代价是镜像自己也要读上游那个 asset, 上游不恢复就停在这个 tag 上。
         url = "https://github.com/OrdChaos/RIME-LMDG.snapshot/releases/download/${gramSnapshot}/wanxiang-lts-zh-hans.gram";
-        hash = "sha256-1PZDViMXZP8nt5ybDbec2dZlATRkz1VE4vvZpx4PHFo=";
+        hash = "sha256-6d3VAbfVNrxeoTRvj5AK5JpxmgW+NJ4KF8sn5xcUPKU=";
       })
     ];
 

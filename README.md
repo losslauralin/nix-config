@@ -21,7 +21,7 @@ just help                               # just -l — full recipe list
 
 > On a common Linux distro: wrap with `nix shell nixpkgs#just nixpkgs#nh -c 'just ...'` when `just` or `nh` is not already available.
 
-`flake.nix` is hand-written. To add an input, add it to the `inputs` attrset, import it from the module that needs it, then run `nix flake lock`. `vic/flake-file` is gone; its input/module sync fought with strict Nix module evaluation.
+`flake.nix` is generated from `modules/flake-parts/flake-file.nix`: declare an input there, then run `just write-flake`. `docs/flake-file.md` has the rest, including what a missed regeneration looks like. (`vic/flake-file` was dropped earlier because its input/module sync fought with strict Nix module evaluation; `denful/flake-file` is the one in use now.)
 
 There is no devshell: nothing auto-installs git hooks any more. Validation runs on request — `just fmt` to write formatting fixes, `just check` for the full gate.
 
@@ -133,7 +133,7 @@ change can be exercised before it reaches the live system.
 
 ```
 nix-config/
-├── flake.nix              ← hand-written (see ADR 0005)
+├── flake.nix              ← generated from modules/flake-parts/flake-file.nix (do not edit)
 ├── flake.lock
 ├── justfile               ← task runner (just check/build/switch/fmt/update/…)
 ├── AGENTS.md              ← AI assistant context + footguns
@@ -151,7 +151,8 @@ nix-config/
 │   ├── desktop/           ← desktop module category shelf
 │   ├── dev/               ← lossilk.dev._.*
 │   ├── security/  virt/  ai/
-│   └── flake-parts/       ← formatter.nix, git-hooks.nix, deploy
+│   └── flake-parts/       ← flake-file.nix (flake.nix is generated from it), formatter.nix, git-hooks.nix, deploy
+├── docs/                  ← research and reference notes (flake-file.md: when to regen)
 ├── pkgs/by-name/          ← custom packages (pkgs-by-name-for-flake-parts)
 └── scripts/               ← nixdaemon-proxy.sh
 ```

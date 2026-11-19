@@ -34,7 +34,7 @@ Choose the route from what upstream ships:
 
    Completion: every fact in the derivation traces to the user, upstream, `nh search`, or a repo file — and each one you could not settle became a question to the user.
 
-3. **Get approval for `pkgs/*`.** `AGENTS.md` requires explicit confirmation before editing `pkgs/*`, `flake.nix`, or `flake.lock`. Ask, then edit.
+3. **Get approval for `pkgs/*`.** `AGENTS.md` requires explicit confirmation before editing `pkgs/*` or `flake.lock`; `flake.nix` is generated and not an edit target. Ask, then edit.
 
    Completion: the user approved the package directory before the file was created.
 

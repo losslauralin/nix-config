@@ -149,8 +149,13 @@ agents writing one checkout is a different failure, see **Concurrent work**.
 
 ## Editing Boundaries
 
-Confirm before modifying: `flake.nix`, `flake.lock`, `pkgs/*`.
+Confirm before modifying: `flake.lock`, `pkgs/*`.
 Direct OK: `modules/*`, `scripts/*`, `*.md`.
+
+`flake.nix` is neither: it is generated from `flake-file.inputs` in
+`modules/flake-parts/flake-file.nix`, and its first two lines say DO-NOT-EDIT.
+Regenerating it, when that has to happen, and what a missed regeneration looks
+like is `docs/flake-file.md`.
 
 ### Never push
 

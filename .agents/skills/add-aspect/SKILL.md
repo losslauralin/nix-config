@@ -11,7 +11,7 @@ Add or wire one Den aspect by copying the nearest local pattern. Keep the edit n
 
 - **Wire existing aspect**: edit only the minimal include site.
 - **Create aspect**: add or edit one aspect file plus the minimal include site.
-- **Package-backed capability**: wire a package into an aspect; direct `pkgs/*`, `flake.nix`, or `flake.lock` edits still require explicit confirmation as described in `AGENTS.md`.
+- **Package-backed capability**: wire a package into an aspect; direct `pkgs/*` and `flake.lock` edits still require explicit confirmation as described in `AGENTS.md`. `flake.nix` is generated, so it is not an edit target — `docs/flake-file.md`.
 
 ## Steps
 
@@ -76,4 +76,4 @@ tree evaluated once by that owner.
 - If evidence already came out of a store read, name it as unusable and
   re-derive it another way instead of building on it.
 - If package or option lookup cannot be answered by `nh search` or the user, ask rather than guessing.
-- If the work requires `flake.nix`, `flake.lock`, or `pkgs/*`, get explicit confirmation before editing.
+- If the work requires `flake.lock` or `pkgs/*`, get explicit confirmation before editing. A flake input is not one of those: it goes in `flake-file.inputs`, then `just write-flake`.

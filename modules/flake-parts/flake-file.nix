@@ -4,8 +4,8 @@
 #
 # input 按消费者分散: 每个切面文件在自己的模块里写 flake-file.inputs.<名字>,
 # 谁 import 谁声明。这里只留框架 / 自举级 (生成器自己、flake-parts 骨架、den 与
-# 它的 home-manager 集成、给全仓提供包集的 nixpkgs 与 pkgs-by-name), 以及下面两个
-# 暂时没有消费者的 input —— 找某个 input 就从它的消费方那边找。
+# 它的 home-manager 集成、给全仓提供包集的 nixpkgs 与 pkgs-by-name)
+# —— 找某个 input 就从它的消费方那边找。
 {inputs, ...}: {
   imports = [
     inputs.flake-file.flakeModules.default
@@ -50,13 +50,13 @@
 
   # follows 策略: 手工维护, 不开工具托管 (auto-follow / allfollow 都不开)。
   # 判据是 lock 的实际形状, 2026-11-19 实测 (#4):
-  #   * nixpkgs 在 lock 里只有 1 个节点, 20 个非 root 节点用到它: 18 条直接指向它,
+  #   * nixpkgs 在 lock 里只有 1 个节点, 19 个非 root 节点用到它: 17 条直接指向它,
   #     另 2 条经嵌套路径过去 (bun2nix、xdg-desktop-portal-umbriel);
-  #   * 26 个根 input 里没有一个存在「同名两份」—— 按名字能折叠的重复已经折完了;
-  #   * 剩下的重复只有 flake-compat ×5 和 nix-systems/default ×2, 这两个名字我们
+  #   * 24 个根 input 里没有一个存在「同名两份」—— 按名字能折叠的重复已经折完了;
+  #   * 剩下的重复只有 flake-compat ×4 和 nix-systems/default ×2, 这两个名字我们
   #     没声明成根 input, 按名字 follow 折不掉, 换工具也折不掉。
   # 所以 auto-follow 换不来任何折叠, 代价却是: 每次 regen 先跑一遍 `nix flake lock`
-  # (26 个 input 全部重走网络索引, 网络一抖 regen 就失败), 而且 follows 会从
+  # (24 个 input 全部重走网络索引, 网络一抖 regen 就失败), 而且 follows 会从
   # flake.nix 里消失、由 flake-edit 每次重算 —— review 时看不到它改了什么。
   # allfollow 那类直接剪 flake.lock, 但 `just up all` 的 `nix flake update` 会把剪掉
   # 的重新长回来, 不是稳态。
@@ -84,14 +84,5 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     pkgs-by-name-for-flake-parts.url = "github:drupol/pkgs-by-name-for-flake-parts";
-
-    # 这两个目前没有消费者 (arion 用的是 pkgs.arion, make-shell 全仓只有声明这一行),
-    # 也不属于框架。留着不动, 不删不搬。
-    arion = {
-      url = "github:hercules-ci/arion";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.flake-parts.follows = "flake-parts";
-    };
-    make-shell.url = "github:nicknovitski/make-shell";
   };
 }

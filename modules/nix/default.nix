@@ -61,7 +61,13 @@ in {
       nixPath = ["nixpkgs=${pkgs.path}"];
 
       extraOptions = ''
-        connect-timeout = 5
+        # 这个值覆盖的是 libcurl 的 connect 超时, 即 DNS + TCP + TLS 握手全程。原来
+        # 定 5s 时走的是直连; 现在 TUN fake-ip 下每一步都要多绕一跳代理, 2026-11-19
+        # 实测到 nix-community.cachix.org 的 time_appconnect 已到 4.3s, 就贴着 5s 的
+        # 边 —— 高峰一冒头就是 "Connection timed out after 5000 milliseconds", 接着
+        # "disabling binary cache for 60 seconds", 同一条路径还要从头重试, 于是满屏warning。
+        # 国内镜像 0.1s 就握手完, 放宽到 20s 对它们没有任何代价。
+        connect-timeout = 20
         log-lines = 50
         min-free = 128000000
         max-free = 1000000000

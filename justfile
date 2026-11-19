@@ -84,6 +84,13 @@ check *args:
       nix flake check --log-format internal-json -v {{ args }} |& "$nom_out/bin/nom" --json
     fi
 
+# 重新生成 flake.nix。flake.nix 是产物 —— 要加/改 input 请改 modules/flake-parts/flake-file.nix。
+# 内容没变就不落文件也不报错 (write-flake 内部有 cmp -s 守卫), 所以"跑了没输出"= 没变化。
+# 忘了跑它的后果不是静默的: 生成物与模块不一致时, `just check` 的 check-flake-file 会红。
+[group('nix')]
+write-flake:
+    nix run .#write-flake
+
 # Generic nix build with --no-link, wrapped with nom progress (NO_NOM=1 or non-tty disables).
 # Example: just nb .#nixosConfigurations.mechrevo-nixos-noctalia.config.system.build.toplevel
 [group('nix')]

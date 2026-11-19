@@ -45,16 +45,22 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "piliplus";
-  version = "2.1.6.2";
+  version = "2.2.1";
+
+  # asset 文件名是独立字段, 推不出来: 版本段后面跟 `+<构建号>`, 构建号每次 release 递增,
+  # 而版本段本身也不保证等于 tag —— 加这个包时 tag 是 2.1.6.2, 文件名写的是 `2.1.6+5472`。
+  # 所以 version 和 assetName 必须一起改: 只改 version 会 404 (实测 2.2.1 配旧文件名 = 404)。
+  # 也正因如此 `nix-update` 对它无效 —— 它只会把 `${version}` 跟着 tag 改, 改不到这一串。
+  # 升版本时先查 release 列表挑 asset, `digest` 是 `sha256:<hex>`, 转成 `sha256-<base64>`
+  # 就是下面的 hash, 不用把包下下来重算:
+  #   curl -s https://api.github.com/repos/bggRGjQaUbCoE/PiliPlus/releases/latest \
+  #     | jq -r '.assets[] | select(.name|test("linux.*amd64\\.deb$")) | "\(.name) \(.size) \(.digest)"'
+  assetName = "PiliPlus_linux_2.2.1+5655_amd64.deb";
 
   src = fetchurl {
-    # 注意 asset 文件名和 tag 对不上: tag 是 2.1.6.2, 文件名里却是 `2.1.6+5472`
-    # (5472 是构建号, 每次 release 递增)。升版本时两个一起改, 不要只改 version。
-    # `%2B` 是 `+` 的 URL 编码。查最新 asset 名:
-    #   curl -s https://api.github.com/repos/bggRGjQaUbCoE/PiliPlus/releases/latest \
-    #     | jq -r '.assets[].name' | grep linux.*deb
-    url = "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/${finalAttrs.version}/PiliPlus_linux_2.1.6%2B5472_amd64.deb";
-    hash = "sha256-GVNGfwUz2oV1740KgTZhsTRtElEyhOaj/J9ayuSn7ks=";
+    # `%2B` 是文件名里 `+` 的 URL 编码。
+    url = "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/${finalAttrs.version}/${lib.replaceStrings ["+"] ["%2B"] finalAttrs.assetName}";
+    hash = "sha256-j1208T7vDge4/4UElKFjzugUt+uGI7X94+zmgNDwJ+0=";
   };
 
   nativeBuildInputs = [

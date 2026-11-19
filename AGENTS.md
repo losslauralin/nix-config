@@ -69,7 +69,6 @@ Three conventions follow from that table:
 |---|---|
 | `add-aspect` | creating a `modules/**/*.nix` aspect, wiring one into an include list, or adding a package-backed capability |
 | `local-pkging` | packaging under `pkgs/by-name/`, repackaging an upstream binary, fixing one that fails at runtime, bumping one to a new release |
-| `den-debugging` | a den config misbehaves, something that worked stops working, config goes missing or loses to another definition |
 | `nix-eval-recursion` | `infinite recursion encountered`, or an overlay in the `final`-derived form has to be written or reviewed |
 | `gtk-webview-nixos-fix` | a GTK/WebKitGTK app launches but renders small or blank, aborts on a dialog, or ignores scaling |
 | `write-usable-copy` | writing or reviewing prose a human reads — comments, `*.md`, script messages, replies |
@@ -77,6 +76,11 @@ Three conventions follow from that table:
 A skill owns the *how*; this file owns what must hold either way. Where a skill
 restates a rule from this file, this file wins — and that restatement is the next
 defect to fix.
+
+A break inside den's own machinery — a handler, a classifier, the step that emits
+one class and not another — is den's repository, not this one. Den arrives as a
+pinned input whose CI and tests live upstream; read its debugging docs at the
+revision `flake.lock` names.
 
 ## Commands
 
@@ -179,8 +183,8 @@ about this repo, so it is not repeated here.
 What does stay a fact of this repo: `docs/agent-harnesses.md` has the per-harness
 commands for listing peers, and `repo-conduct`
 (`.agents/skills/repo-conduct/SKILL.md`) has the conduct this repo's own layout
-decides — the whole-tree formatter, aspect names living inside files, and who
-owns `flake.lock`.
+decides — the whole-tree formatter, aspect names living inside files, and what a
+lock update costs across hosts.
 
 ## Placement (this repo)
 

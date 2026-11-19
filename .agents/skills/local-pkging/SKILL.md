@@ -50,7 +50,7 @@ Choose the route from what upstream ships:
 
    Completion: `git status --short` shows the package as `A`, not `??`.
 
-6. **Wire the consumer thinly.** A new aspect file following `modules/desktop/input/fcitx5-rime-wanxiang.nix`: bind `inputs` in the **outer** aspect function and reference `inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.<name>` inside the class module. Den injects `pkgs`, `lib`, and `config` into class modules — **not** `inputs`, so a class-module signature that asks for it fails evaluation. Aspect mechanics are `add-aspect`'s; leave the host/user include list to the user.
+6. **Wire the consumer thinly.** A new aspect file following `modules/desktop/input/fcitx5-rime-wanxiang.nix`: bind `inputs` in the **outer** aspect function and reference `inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.<name>` inside the class module. Den injects `pkgs`, `lib`, and `config` into class modules — **not** `inputs`, so a class-module signature that asks for it fails evaluation. Aspect mechanics, and who owns the include site, are `add-aspect`'s §Parallel Work.
 
    Completion: the consumer diff is wiring and configuration only — no packaging, no source-layout fix.
 

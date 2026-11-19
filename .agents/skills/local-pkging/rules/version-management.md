@@ -264,10 +264,17 @@ second is the one people miss.
   sets `overwrite_files: false`.
 
 So never pin a rolling URL as the source of a versioned package. Use the
-versioned URL when upstream offers one, and when it does not, say so in a
-comment: `pkgs/by-name/rime-wanxiang/package.nix` documents exactly this case
-for `RIME-LMDG/LTS`, including that its hash goes stale on the upstream's
-schedule rather than yours.
+versioned URL when upstream offers one; when it offers none, pin an **immutable**
+release instead, and say in a comment which one and why.
+`pkgs/by-name/rime-wanxiang/package.nix` carries the case end to end: the
+grammar model sits under a rolling `LTS` tag with no version and no history,
+whose asset was re-uploaded in place on `2026-10-01` and again on `2026-10-09`,
+and on `2026-11-18` was deleted outright when the data moved to
+`amzxyz/rime-wanxiang-data` — the old URL is a 404 now. The package pins
+`OrdChaos/RIME-LMDG.snapshot` instead, a mirror that tags each snapshot, and
+bumps by moving that tag. The cost is one mirror in the chain that has to keep
+fetching upstream; the cost of the rolling URL was a hash that went stale on
+someone else's schedule and finally a package that could not be fetched at all.
 
 Re-pinning is one command:
 
@@ -286,4 +293,9 @@ A re-uploaded asset fails **loudly**: the build stops on a hash mismatch,
 the check to make it build is not.
 
 Keep version bumps mechanical: `passthru.updateScript = nix-update-script {}`
-lets `nix-update` move version, URL, and `rev` together instead of by hand.
+lets `nix-update` move version, URL, and `rev` together instead of by hand. A
+package that draws on two sources, only one of them versioned, cannot use it —
+`nix-update` derives the whole bump from one version — so it carries its own pin
+script and `package.nix` says why. `rime-wanxiang` is that case: no
+`updateScript`, and `scripts/rime-wanxiang-pins.sh` moves the versioned source
+and the snapshot tag together.

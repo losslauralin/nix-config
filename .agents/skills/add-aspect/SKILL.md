@@ -5,7 +5,7 @@ description: Add lossilk aspects in this Den Nix config. Use when creating a mod
 
 # Add Aspect
 
-Add or wire one Den aspect by copying the nearest local pattern. Keep the edit narrow, never use `/nix/store/**` as evidence, and track new `modules/**/*.nix` files before any import-tree-dependent command.
+Add or wire one Den aspect by copying the nearest local pattern. Keep the edit narrow.
 
 ## Branches
 
@@ -17,7 +17,7 @@ Add or wire one Den aspect by copying the nearest local pattern. Keep the edit n
 
 1. Read the local pattern.
 
-   Read `AGENTS.md`, `CONTEXT.md`, the nearest existing aspect module, and the nearest include site. Every search command includes `--glob '!/nix/store/**'`.
+   Read `AGENTS.md`, `CONTEXT.md`, the nearest existing aspect module, and the nearest include site.
 
    Completion: you can name the copied pattern, target aspect path, include style, and include site; no command has read, listed, grepped, opened, evaluated, or inspected `/nix/store/**`.
 
@@ -53,12 +53,20 @@ Add or wire one Den aspect by copying the nearest local pattern. Keep the edit n
 
 ## Parallel Work
 
-When another worktree or agent may be editing this repository at the same time, split the work by **file**, not by feature. The test: no two agents may touch the same file.
+When another track may be writing at the same time, what you have is a set of
+paths, not a feature. `AGENTS.md` §Concurrent work owns the model: one `git
+worktree` per track, the main checkout belonging to the merge owner, the merged
+tree evaluated once by that owner.
 
-- A new aspect file is yours alone. Create it and commit it.
-- A host or user include list is a shared registration point. If another agent also needs a line there, the two agents collide. Leave that file to the user.
-
-So in a parallel task, hand over the new aspect file only and say so explicitly. Do not add the include line; the user adds it on `main` once the branches are merged. `default.nix` include lists are the usual shared file.
+- **An aspect and its include site are one change.** A branch that carries the
+  file and not the line is a branch nothing has exercised (`AGENTS.md` §Silent
+  failures). Do both when both paths are yours.
+- **An include list you do not own is a registration point.** Another track may
+  need a line in the same file; name the line you need and hand it over. Two
+  worktrees editing it merge into a tree neither of them evaluated.
+  `default.nix` include lists are the usual shared file.
+- **Hand over a branch, not a checkout.** The merge owner merges and runs the
+  evaluation; you do not merge into `main` yourself.
 
 ## Stop Rules
 
@@ -67,6 +75,5 @@ So in a parallel task, hand over the new aspect file only and say so explicitly.
   narrows or restates it.
 - If evidence already came out of a store read, name it as unusable and
   re-derive it another way instead of building on it.
-- If a new `modules/**/*.nix` file is still untracked and you are about to evaluate or run flake-backed tooling, stop and `git add` it first.
 - If package or option lookup cannot be answered by `nh search` or the user, ask rather than guessing.
 - If the work requires `flake.nix`, `flake.lock`, or `pkgs/*`, get explicit confirmation before editing.

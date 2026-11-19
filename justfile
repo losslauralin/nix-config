@@ -160,7 +160,7 @@ up *names:
     #   - input 取自 flake.lock 里 root inputs 的键 (跳过 follows 那种数组值);
     #   - 本地包问 nix 有没有 updateScript, 别 grep 包文件:
     #     pkgs/by-name/rime-wanxiang/package.nix 的注释里就写着 "passthru.updateScript" (那条
-    #     说的正是故意不写), 而 aghub 把赋值放在 passthru 块里, grep 两种写法都会认错;
+    #     说的正是故意不写), 而有的包把赋值藏在 passthru 块里, grep 两种写法都会认错;
     #   - rime-wanxiang 是唯一的第三类, 只能写死在这: gram 源钉的是快照 tag
     #     (YYYYmmddHHMMSS, 上游每换一次内容就多一个), 不是 nix-update 认的版本号, 而且
     #     两个源都挂在 srcs 里而 nix-update 只读 src —— 推不动。升级路径是
@@ -228,7 +228,7 @@ up *names:
         echo "不认识: ${unknown[*]}"
         echo "flake input: ${input_names[*]}"
         echo "能被 up 推的包: ${local_pkgs[*]} ${special_pkgs[*]}"
-        echo "gf / piliplus / shorin-proton-wrapper 故意不接 nix-update (src 不可插值 / 绑死具体 commit), 只能手改 rev"
+        echo "gf / piliplus 故意不接 nix-update (src 不可插值 / 绑死具体 commit), 只能手改 rev"
       } >&2
       exit 1
     fi

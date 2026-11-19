@@ -7,11 +7,11 @@
 #
 # `inputs` 取在外层: den 的 class module (homeManager) 只注入 pkgs/lib 等, 不注入
 # inputs —— 写进 class module 的函数签名会在求值时炸。消费本地包的既定形态是显式取
-# `inputs.self.packages.${system}.mygo-music` (同 pulse.nix / aghub.nix), 而不是
+# `inputs.self.packages.${system}.mygo-music` (同 pulse.nix), 而不是
 # `pkgs.mygo-music`: 后者会把"这是本地包还是 nixpkgs 包"藏起来。
 #
 # 只装包, 不写配置: 播放列表、喜欢的歌、登录态、插件目录都在应用自己的 XDG 目录里,
-# 不是 Nix 该生成的文件 —— 同 pulse.nix / aghub.nix。
+# 不是 Nix 该生成的文件 —— 同 pulse.nix。
 #
 # 网页上的「安装」按钮是 `mygo-music://install-plugin?repo=owner/repo`: 包里的 .desktop
 # 已声明 `MimeType=x-scheme-handler/mygo-music;`, 但那只说“这个应用能处理”, 不等于“默认

@@ -10,8 +10,8 @@
 #     (WebKitWebProcess:NNN): GLib-GObject-CRITICAL: invalid (NULL) pointer instance
 #     (WebKitWebProcess:NNN): g_signal_connect_data: assertion failed
 #
-#   紧接着前端拿不到可用的渲染管线 —— 实测表现为 Tauri 应用 (aghub) 启动后
-#   无限转圈 / 主内容区整块白, 而它的 Rocket 后端和前后端 API 通信完全正常
+#   紧接着前端拿不到可用的渲染管线 —— 实测表现为 Tauri 应用启动后无限转圈 /
+#   主内容区整块白, 而它的后端和前后端 API 通信完全正常
 #   (已用真机日志确认: 前端只发出前两个请求就停住, 正是渲染失败的时刻)。
 #   tauri-apps/tauri#4642 记录了这个日志组合, 并给出解法是补 gst-plugins-good。
 #
@@ -20,8 +20,8 @@
 #   autoaudiosink -> gst-plugins-good 的 libgstautodetect.so
 # 所以 base + good 都要。
 #
-# 为什么放在 platform 而不是 aghub 的切面:
-#   缺插件不是 aghub 的问题, 是这台机器的会话事实。任何走 WebKitGTK 的应用
+# 为什么放在 platform 而不是某个应用的切面:
+#   缺插件不是某个应用的问题, 是这台机器的会话事实。任何走 WebKitGTK 的应用
 #   (obsidian、pulse 等) 都会踩同一个坑, 所以和 portal.nix 同级共享。
 #
 # 为什么用 `environment.variables` 的列表形式:

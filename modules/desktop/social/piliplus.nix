@@ -8,7 +8,7 @@
 # 2.1.1 起依赖的 material_ui fork 引用了新 SDK 的内部符号, 编不过。完整理由和实测
 # 记录写在那个 derivation 顶部的注释里 —— 这里不重复。
 #
-# 同 aghub.nix: `inputs` 取在外层, 因为 den 的 class module 只注入 pkgs/lib,
+# `inputs` 取在外层, 因为 den 的 class module 只注入 pkgs/lib,
 # 不注入 inputs; 消费本地包显式写 `inputs.self.packages.${system}.piliplus`,
 # 而不是靠 `pkgs.piliplus`, 以免分不清这是本地包还是 nixpkgs 包。
 #

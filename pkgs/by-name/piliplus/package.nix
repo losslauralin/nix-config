@@ -9,7 +9,7 @@
 # 各报约 100 个 `Error: Type 'X' not found` / `No named parameter`), 而 nixpkgs
 # 自己那份 2.1.0 (还没有 material_ui) 能正常构建。
 # 所以这不是取舍, 是当前输入下源码构建走不通; 解包 .deb + autoPatchelf + 装 XDG
-# 文件本身就是 nixpkgs 里标准的打包方式 (参见同仓库本地包 aghub)。
+# 文件本身就是 nixpkgs 里标准的打包方式。
 # 等 nixpkgs 的 flutter347 追到上游 .fvmrc 钉的版本之上, 就能换成源码构建。
 #
 # 上游 .deb 自带 flutter engine (lib/libflutter_linux_gtk.so) 和全部插件 .so,

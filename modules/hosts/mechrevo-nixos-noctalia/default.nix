@@ -58,7 +58,6 @@
       ai._.eta # eta host: 常驻 user service + 本机 PWA 窗口 (本地 by-name 包)
       desktop._.gui
       desktop._.platform._.gstreamer # WebKitGTK 媒体 element: 缺了会让 Tauri 应用白屏/卡加载
-      desktop._.apps._.aghub # AI coding agent 统一配置中心 (Tauri GUI)
       desktop._.apps._.pulse # 系统活动监视器 (MyGo GUI; 本地 by-name 包重打包上游 .tar.gz)
       desktop._.apps._.mygo-music # 本地文件 + 插件曲库的音乐播放器 (MyGo GUI; 同上)
       desktop._.apps._.file-manager # GUI 文件管理器 (Nautilus): 真机有 GUI + udisks2
@@ -153,22 +152,22 @@
       # CRITICAL / 白屏消失的是 GStreamer 插件 (见 desktop/platform/gstreamer.nix,
       # 那才是白屏的真因)。所以这里不加, 除非将来实测证明非加不可。
       #
-      # 为什么写在这里 (host 而非 aghub 的切面): "这台机器有 NVIDIA" 是机器事实。
-      # 同一个 aghub 包也装在 VM host 上, VM 没有 NVIDIA, 无条件给包加变量
-      # 会让它白白降级渲染。这里也不写 `if host.gpu == ...`: host spec 只写值。
+      # 为什么写在这里 (host 而非某个应用的切面): "这台机器有 NVIDIA" 是机器事实,
+      # 而变量跟着机器走才成立 —— VM host 没有 GPU, 把变量塞进应用包会让它白白
+      # 降级渲染。这里也不写 `if host.gpu == ...`: host spec 只写值。
       #
       # 曾经这里还叠过 WEBKIT_SKIA_ENABLE_CPU_RENDERING=1, 理由是 SkiaGPUWorker
       # 线程在 libnvidia-eglcore 析构期段错误 (WebKitWebProcess SIGSEGV,
       # GrDirectContextD1Ev <- SkiaGLContext strongDeref <- __call_tls_dtors)。
       # 已实测隔离: 那个崩溃的**真正触发条件是关掉上面这个 implicit sync**,
-      # 不是缺 CPU 渲染。三层对照 (同一 aghub, 复现「模型设置」弹窗):
+      # 不是缺 CPU 渲染。三层对照 (同一个 WebKitGTK 应用, 打开一次弹窗):
       #   保留 L2 + 保留 CPU_RENDERING -> 正常 (旧配置)
       #   保留 L2 + 去掉 CPU_RENDERING -> 正常  <- 证明 CPU_RENDERING 冗余
       #   去掉 L2 + 去掉 CPU_RENDERING -> SIGSEGV, 栈与上面记录一致
       # 即: 只要 __NV_DISABLE_EXPLICIT_SYNC=1 在, SkiaGPUWorker 就不会踩到那个
       # 析构路径, 无需放弃 GPU 绘制。曾把该崩溃误判为独立缺陷, 是因为当时它和
-      # 缺 GSettings schema (见 pkgs/by-name/aghub: 缩放错乱, 会放大异常渲染路径)
-      # 混在一起观察。故**不再**设 CPU_RENDERING, 保留硬件加速。
+      # 缺 GSettings schema (缩放错乱, 会放大异常渲染路径) 混在一起观察。
+      # 故**不再**设 CPU_RENDERING, 保留硬件加速。
       # 若将来 NVIDIA 修掉 explicit sync 下的这个崩溃, 可再删掉这一行回到完全默认。
       environment.sessionVariables = {
         __NV_DISABLE_EXPLICIT_SYNC = "1";

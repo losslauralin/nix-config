@@ -5,6 +5,17 @@
 }: let
   iconTheme = "Papirus-Light";
 in {
+  flake-file.inputs.catppuccin = {
+    url = "github:catppuccin/nix";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+  # nix-colors 要的是 nixpkgs-lib 而不是 nixpkgs, 本 flake 没有这个根 input,
+  # 所以指向 flake-parts 的那一份 —— 与 flake-parts 共用, 不额外多一个节点。
+  flake-file.inputs.nix-colors = {
+    url = "github:misterio77/nix-colors";
+    inputs.nixpkgs-lib.follows = "flake-parts/nixpkgs-lib";
+  };
+
   lossilk.desktop._.appearance._.catppuccin = flavor: accent: {
     nixos = {
       imports = [

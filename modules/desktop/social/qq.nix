@@ -22,6 +22,16 @@
 # `desktop._.platform._.portal` + Umbriel 的 `programs.umbriel` 接线提供; 截图走 wlr-screencopy。
 # 自检: `linuxqq-wayland-fix --doctor`。
 {inputs, ...}: {
+  # Linux QQ 的 Wayland 修复 (屏幕共享 / 剪贴板 / 截图闪退)。只取它的 NixOS 模块:
+  # 模块用宿主 pkgs 构建它自带的 nix/package.nix, 并把 QQ 的启动脚本路径 bake 进启动器。
+  # 之前这份包构建不过 (postFixup 的 sed 与上游 launcher 不同步), 所以本地 fork 了一份;
+  # v0.2.14 补上了那条补丁, fork 不再需要。
+  # follow nixpkgs: 它自己也声明了同一个 nixpkgs input, 不 follow 会引入第二份。
+  flake-file.inputs.linuxqq-wayland-fix = {
+    url = "github:SHORiN-KiWATA/linuxqq-wayland-fix";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
   lossilk.desktop._.social._.qq.nixos = {pkgs, ...}: let
     qq =
       (pkgs.qq.override {

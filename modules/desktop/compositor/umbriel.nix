@@ -57,6 +57,15 @@
 # 内建/examples 都没有 preset 的常用动作: window-swap-next / -previous
 # (action 存在但没绑), 由本文件补上。
 {inputs, ...}: {
+  # Umbriel compositor。nixpkgs 里的版本钉在旧 commit 上 (且 nixpkgs 的
+  # programs.umbriel 模块缺 systemd/portal 接线), 所以直接引上游 flake:
+  # 拿到最新源码 + 官方 nixosModules (会 disabledModules 掉 nixpkgs 的同名模块)。
+  # follows 让上游共用本 flake 的 nixpkgs —— 只保留一份, 且与系统其余部分一致。
+  flake-file.inputs.umbriel = {
+    url = "github:noctalia-dev/umbriel";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
   lossilk.desktop._.compositor._.umbriel = {
     nixos = {...}: {
       imports = [inputs.umbriel.nixosModules.default];

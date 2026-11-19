@@ -1,6 +1,11 @@
 # flake.nix 是这个文件生成的产物 —— 不要手改它, 改这里, 再跑 nix run .#write-flake。
 # 生成器只序列化 attrset, 产物里留不下任何注释; 原先写在 flake.nix 里的 why 注释
 # 因此全部搬到这里, 紧挨着它解释的那一行。
+#
+# input 按消费者分散: 每个切面文件在自己的模块里写 flake-file.inputs.<名字>,
+# 谁 import 谁声明。这里只留框架 / 自举级 (生成器自己、flake-parts 骨架、den 与
+# 它的 home-manager 集成、给全仓提供包集的 nixpkgs 与 pkgs-by-name), 以及下面两个
+# 暂时没有消费者的 input —— 找某个 input 就从它的消费方那边找。
 {inputs, ...}: {
   imports = [
     inputs.flake-file.flakeModules.default
@@ -78,106 +83,15 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    disko = {
-      url = "github:nix-community/disko";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    nixos-facter-modules.url = "github:numtide/nixos-facter-modules";
-    nixos-hardware = {
-      url = "github:NixOS/nixos-hardware/master";
-      # 它自己的 flake 钉的是 channels.nixos.org 的 nixexprs.tar.xz, 不 follow
-      # 就会在 lock 里多出一整份独立 nixpkgs。它的 modules 不依赖 nixpkgs,
-      # 只有自己的 tests/formatter 用, 所以跟着根走。
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    pkgs-by-name-for-flake-parts.url = "github:drupol/pkgs-by-name-for-flake-parts";
 
+    # 这两个目前没有消费者 (arion 用的是 pkgs.arion, make-shell 全仓只有声明这一行),
+    # 也不属于框架。留着不动, 不删不搬。
     arion = {
       url = "github:hercules-ci/arion";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
     };
-    pkgs-by-name-for-flake-parts.url = "github:drupol/pkgs-by-name-for-flake-parts";
-    treefmt-nix = {
-      url = "github:numtide/treefmt-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    git-hooks = {
-      url = "github:cachix/git-hooks.nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    rust-overlay = {
-      url = "github:oxalica/rust-overlay";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    nix-index-database = {
-      url = "github:nix-community/nix-index-database";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    nix-alien = {
-      url = "github:thiagokokada/nix-alien";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nix-index-database.follows = "nix-index-database";
-    };
-    llm-agents = {
-      url = "github:numtide/llm-agents.nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-      # 当前 rev 的 llm-agents 没有 blueprint 这个 input (lock 里也没那个节点),
-      # 原先手写的 blueprint.inputs.nixpkgs.follows 从落地起就没生效过, 已删。
-      inputs.treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
-      # 这两份与本 flake 的同一 rev, 不 follow 只是让 lock 里多两个节点。
-      inputs.flake-parts.follows = "flake-parts";
-      inputs.treefmt-nix.follows = "treefmt-nix";
-    };
-    zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.home-manager.follows = "home-manager";
-    };
-    # nix-colors 要的是 nixpkgs-lib 而不是 nixpkgs, 本 flake 没有这个根 input,
-    # 所以指向 flake-parts 的那一份 —— 与 flake-parts 共用, 不额外多一个节点。
-    nix-colors = {
-      url = "github:misterio77/nix-colors";
-      inputs.nixpkgs-lib.follows = "flake-parts/nixpkgs-lib";
-    };
-    catppuccin = {
-      url = "github:catppuccin/nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    nix-gaming = {
-      url = "github:fufexan/nix-gaming";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.flake-parts.follows = "flake-parts";
-      inputs.git-hooks.follows = "git-hooks";
-    };
-
-    # Umbriel compositor。nixpkgs 里的版本钉在旧 commit 上 (且 nixpkgs 的
-    # programs.umbriel 模块缺 systemd/portal 接线), 所以直接引上游 flake:
-    # 拿到最新源码 + 官方 nixosModules (会 disabledModules 掉 nixpkgs 的同名模块)。
-    # follows 让上游共用本 flake 的 nixpkgs —— 只保留一份, 且与系统其余部分一致。
-    umbriel = {
-      url = "github:noctalia-dev/umbriel";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # Linux QQ 的 Wayland 修复 (屏幕共享 / 剪贴板 / 截图闪退)。只取它的 NixOS 模块:
-    # 模块用宿主 pkgs 构建它自带的 nix/package.nix, 并把 QQ 的启动脚本路径 bake 进启动器。
-    # 之前这份包构建不过 (postFixup 的 sed 与上游 launcher 不同步), 所以本地 fork 了一份;
-    # v0.2.14 补上了那条补丁, fork 不再需要。
-    # follow nixpkgs: 它自己也声明了同一个 nixpkgs input, 不 follow 会引入第二份。
-    linuxqq-wayland-fix = {
-      url = "github:SHORiN-KiWATA/linuxqq-wayland-fix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     make-shell.url = "github:nicknovitski/make-shell";
-    deploy-rs = {
-      url = "github:serokell/deploy-rs";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    sops-nix = {
-      url = "github:Mic92/sops-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 }

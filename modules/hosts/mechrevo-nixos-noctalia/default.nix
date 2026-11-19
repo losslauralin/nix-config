@@ -10,6 +10,22 @@
   lossilk,
   ...
 }: {
+  # 本机的三个 input: 分区 (./_disko.nix 那份配置由 disko 求值)、硬件探测输出
+  # (./facter.json 的 schema 来自 nixos-facter-modules)、机型通用调优。
+  # mechrevo-installer.nix 只在注释里指过来, 不消费 disko。
+  flake-file.inputs.disko = {
+    url = "github:nix-community/disko";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+  flake-file.inputs.nixos-facter-modules.url = "github:numtide/nixos-facter-modules";
+  flake-file.inputs.nixos-hardware = {
+    url = "github:NixOS/nixos-hardware/master";
+    # 它自己的 flake 钉的是 channels.nixos.org 的 nixexprs.tar.xz, 不 follow
+    # 就会在 lock 里多出一整份独立 nixpkgs。它的 modules 不依赖 nixpkgs,
+    # 只有自己的 tests/formatter 用, 所以跟着根走。
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
   # den.schema.host.displays 是 host entity 的 schema option: 必须声明在 entity 上
   # (`den.hosts...`), 写在生成切面 (`den.aspects...`) 上会被静默忽略, 消费方
   # (compositor outputs / gaming Display）会拿到空值。

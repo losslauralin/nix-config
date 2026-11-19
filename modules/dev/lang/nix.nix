@@ -1,4 +1,14 @@
 {inputs, ...}: {
+  flake-file.inputs.nix-index-database = {
+    url = "github:nix-community/nix-index-database";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+  flake-file.inputs.nix-alien = {
+    url = "github:thiagokokada/nix-alien";
+    inputs.nixpkgs.follows = "nixpkgs";
+    inputs.nix-index-database.follows = "nix-index-database";
+  };
+
   lossilk.dev._.lang._.nix.homeManager = {pkgs, ...}:
   # nix-alien 来自上游 flake, 它用自己实例化的 nixpkgs (只带它自己的 overlay),
   # 消费方的 nixpkgs.overlays 进不去。所以在这里把 python3 换成我们这份, 只为了

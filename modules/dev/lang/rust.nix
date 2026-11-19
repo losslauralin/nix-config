@@ -1,4 +1,9 @@
 {inputs, ...}: {
+  flake-file.inputs.rust-overlay = {
+    url = "github:oxalica/rust-overlay";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
   lossilk.dev._.lang._.rust = {
     nixos = {
       nixpkgs.overlays = [

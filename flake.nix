@@ -11,13 +11,6 @@
   };
 
   inputs = {
-    arion = {
-      url = "github:hercules-ci/arion";
-      inputs = {
-        flake-parts.follows = "flake-parts";
-        nixpkgs.follows = "nixpkgs";
-      };
-    };
     catppuccin = {
       url = "github:catppuccin/nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -60,7 +53,6 @@
         };
       };
     };
-    make-shell.url = "github:nicknovitski/make-shell";
     nix-alien = {
       url = "github:thiagokokada/nix-alien";
       inputs = {

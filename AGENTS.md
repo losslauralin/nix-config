@@ -22,6 +22,10 @@ treat the store as a system, and none of them hands you its contents as an
 answer. The question is what a command is *for*, not whether it mentions the
 store.
 
+One read is carved out, and only where it applies: §Verification Order lets you
+open a **tool's own** source out of the store to settle how that tool behaves. A
+flake input's source is not that tool.
+
 Three questions the ban is aimed at, and where each is answered instead:
 
 | Question | Answer it from |
@@ -259,6 +263,16 @@ waits for that step or that choice.
    `/nix/store/*-nix-update-*/`, and what `--version=skip` does is forty lines
    of it. Reading costs nothing and answers exactly; a probe is a guess you paid
    for.
+
+   This is the exception §Hard Stop names, and its width is exactly this: the
+   read settles how **that tool itself** behaves when this repo invokes it. A
+   **flake input** is not that tool — an input is upstream code this repo
+   consumes at a revision `flake.lock` pins, so it is read from upstream at that
+   revision (its repository, its release notes, its test suite), never out of the
+   store copy. The test: settling "how does `nix-update` treat an asset name"
+   needs `nix-update`; settling "how does import-tree walk a directory" is an
+   input's question, and den, import-tree and nixpkgs are answered from upstream.
+
 3. **Docs and option metadata**: den docs, `nh search options` /
    `nh search packages`, upstream README and man pages.
 4. **The user**, for intent, preference, or a local fact they already hold. When

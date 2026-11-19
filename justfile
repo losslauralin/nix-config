@@ -133,7 +133,7 @@ run-vm host *args:
     exec "$runner" {{ args }}
 
 # 更新指定的 flake input 和/或本地包, 名字自动分辨
-# (input -> nix flake update, 本地包 -> nix-update, rime-wanxiang -> rime-wanxiang-pins.sh)
+# (input -> nix flake update, 本地包 -> scripts/up-pkgs.sh, rime-wanxiang -> rime-wanxiang-pins.sh)
 [group('nix')]
 up *names:
     #!/usr/bin/env bash
@@ -146,11 +146,22 @@ up *names:
     # 参数, 后面按名字分发才写得了。`just up` 无参时这行就是 `set --`, $# 还是 0。
     set -- {{ names }}
 
+    dry_run=0
+    keep=()
+    for a in "$@"; do
+      case $a in
+      --dry-run) dry_run=1 ;;
+      *) keep+=("$a") ;;
+      esac
+    done
+    set -- "${keep[@]}"
+
     if [[ $# == 0 ]]; then
       {
-        echo "用法: just up all|<名字>..."
-        echo "  all      全部 flake input + 全部能被 up 推的包"
-        echo "  <名字>   flake.lock 里的 input 名, 或 pkgs/by-name 里能被 up 推的包"
+        echo "用法: just up [--dry-run] all|<名字>..."
+        echo "  all        全部 flake input + 全部能被推的包"
+        echo "  <名字>     flake.lock 里的 input 名, 或 scripts/up-pkgs.sh 包表里的包名"
+        echo "  --dry-run  只说会改什么: 不下载、不写文件、不提交"
       } >&2
       exit 1
     fi
@@ -165,23 +176,17 @@ up *names:
 
     # 三类名单都问机器, 不靠前缀约定:
     #   - input 取自 flake.lock 里 root inputs 的键 (跳过 follows 那种数组值);
-    #   - 本地包问 nix 有没有 updateScript, 别 grep 包文件:
-    #     pkgs/by-name/rime-wanxiang/package.nix 的注释里就写着 "passthru.updateScript" (那条
-    #     说的正是故意不写), 而有的包把赋值藏在 passthru 块里, grep 两种写法都会认错;
+    #   - 本地包取自 scripts/up-pkgs.sh 的包表 —— 那张表也是推版本的唯一实现, 名单和实现
+    #     放在一起, 不会出现"名单里有、实现推不动"的包;
     #   - rime-wanxiang 是唯一的第三类, 只能写死在这: gram 源钉的是快照 tag
-    #     (YYYYmmddHHMMSS, 上游每换一次内容就多一个), 不是 nix-update 认的版本号, 而且
-    #     两个源都挂在 srcs 里而 nix-update 只读 src —— 推不动。升级路径是
-    #     scripts/rime-wanxiang-pins.sh, 走 gh 的 asset digest, 不下载那 400 MB。正因为
-    #     如此它故意不写 updateScript, 上面那条问不出来。
+    #     (YYYYmmddHHMMSS, 上游每换一次内容就多一个), 不是版本号, 而且两个源都挂在 srcs 里,
+    #     升级路径是 scripts/rime-wanxiang-pins.sh (走 gh 的 asset digest, 不下载那 400 MB),
+    #     所以它进不了包表。
     mapfile -t input_names < <(
       jq -r '. as $l | $l.nodes.root.inputs | to_entries[]
              | select(.value | type == "string") | .key' flake.lock
     )
-    mapfile -t local_pkgs < <(
-      nix eval --json --impure .#packages \
-        --apply 'p: builtins.filter (n: p.${builtins.currentSystem}.${n} ? updateScript) (builtins.attrNames p.${builtins.currentSystem})' \
-      | jq -r '.[]'
-    )
+    mapfile -t local_pkgs < <(./scripts/up-pkgs.sh --names)
     special_pkgs=(rime-wanxiang)
 
     if [[ $# == 1 && $1 == all ]]; then
@@ -208,7 +213,7 @@ up *names:
     unknown=()
     for n in "${names[@]}"; do
       # 一个名字同时落进两类 = 怎么推都有一半是猜的, 直接停。现在不该发生 (rime-wanxiang
-      # 故意没有 updateScript, 进不了 local_pkgs), 哪天有人给它补上就会撞到这里。
+      # 不在包表里), 哪天有人给它补一行就会撞到这里。
       classes=0
       contains "$n" "${input_names[@]}" && classes=$((classes + 1))
       contains "$n" "${local_pkgs[@]}" && classes=$((classes + 1))
@@ -234,8 +239,8 @@ up *names:
       {
         echo "不认识: ${unknown[*]}"
         echo "flake input: ${input_names[*]}"
-        echo "能被 up 推的包: ${local_pkgs[*]} ${special_pkgs[*]}"
-        echo "gf / piliplus 故意不接 nix-update (src 不可插值 / 绑死具体 commit), 只能手改 rev"
+        echo "能被推的包: ${local_pkgs[*]} ${special_pkgs[*]}"
+        echo "gf 故意不接更新 (上游没有 tag/release, 只有钉死的 commit), 只能手改 rev"
       } >&2
       exit 1
     fi
@@ -258,65 +263,52 @@ up *names:
     }
 
     if ((${#inputs[@]})); then
-      nix flake update "${inputs[@]}"
-
-      if ! git diff --quiet -- flake.lock; then
-        git commit -m 'chore(packages): update flake inputs' -- flake.lock
+      if ((dry_run)); then
+        echo "将更新 flake input: ${inputs[*]}"
+      else
+        nix flake update "${inputs[@]}"
+        if ! git diff --quiet -- flake.lock; then
+          git commit -m 'chore(packages): update flake inputs' -- flake.lock
+        fi
       fi
     fi
 
-    # nix-update 拿 cwd 当 flake: 它自己跑 `nix flake metadata` 得到 `flakeImportPath`,
-    # 再把这个路径交给 `builtins.getFlake`。卡点在 dirty 的 git 树 —— metadata 只报出
-    # `…-source` 的哈希, **不把树拷进 store**, 于是那次 eval 断在
-    # "opening file /nix/store/…-source: No such file or directory"。而它每写一个 hash
-    # 就把树又改脏一次, 所以一次 `nix-update` 只能走完一个 hash, 得靠 `nix flake archive`
-    # + 多轮 `--version=skip` 兜 —— 每轮都在赌 archive 的树和下次 eval 要的是同一份。
-    #
-    # 对策: 把 git 跟踪的文件 (工作区内容) 摊进一个**不带 .git** 的临时目录, 在那里跑。
-    # 非 git 的 path flake 每次 `nix flake metadata` 都必定把当前内容拷进 store 并落盘,
-    # 所以每次内部 eval 都有真实路径可打开, 一轮走完版本号和全部 hash; 第二遍
-    # `--version=skip` 只是复算一遍确认收敛, 它还失败才算这个包推不动。
-    #
-    # 要改的文件按 `importPath`(=临时目录) 定位, 所以 nix-update 改的是副本; 只有真正
-    # 变了的才搬回工作区, 没变一个字节都不动 (后面的 commit_pkg 靠 git diff 判断)。
-    update_pkg() { # <包名>
-      local name=$1 tmp f rc=0
-      local -a vflag=()
-      # 上游只发预发布 tag 的包: `--version` 默认是 stable, rc/beta 会被整批过滤掉,
-      # 一个候选不剩就抛 VersionError —— 版本因此永远推不动, 红字只是噪音。这里按包给偏好。
-      # 注意它判断的是**上游候选集**, 跟本地当前版本是否已经相同无关。
-      case "$name" in
-        axonhub-desktop) vflag=(--version=unstable) ;;
-      esac
-      tmp=$(mktemp -d)
-      git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$tmp"
-      # 版本轮: 上游没有可取的版本时这里就失败, 不该因此放弃后面的 hash。
-      ( cd "$tmp" && nix-update --flake "$name" "${vflag[@]}" ) || true
-      ( cd "$tmp" && nix-update --flake "$name" --version=skip ) || rc=$?
-      while IFS= read -r -d '' f; do
-        cmp -s "$tmp/$f" "$f" || cp --preserve=mode -- "$tmp/$f" "$f"
-      done < <(git ls-files -z)
-      rm -rf "$tmp"
-      return "$rc"
-    }
+    # 本地包的版本与 hash 由 scripts/up-pkgs.sh 推, 它只读 GitHub release 的元数据
+    # (asset 的 digest 就是 fetchurl 要的 hash), 一个字节的 asset 都不下 —— 版本没变的包
+    # 连文件都不碰。以前这里是 nix-update + 无 .git 的临时副本: 它对 hash 只有"下下来重算"
+    # 一条路, --version=skip 也照重算, 6 个包一轮约 595 MB。为什么不用它、digest 怎么变成
+    # SRI, 都写在脚本头部。
+    rc_local=0
+    if ((${#locals[@]})); then
+      if ((dry_run)); then
+        ./scripts/up-pkgs.sh --dry-run "${locals[@]}" || rc_local=$?
+      else
+        ./scripts/up-pkgs.sh "${locals[@]}" || rc_local=$?
+        for p in "${locals[@]}"; do commit_pkg "$p"; done
+      fi
+    fi
 
-    for p in "${locals[@]}"; do
-      update_pkg "$p"
-      commit_pkg "$p"
-    done
-
+    rc_special=0
     for p in "${specials[@]}"; do
       case "$p" in
-      rime-wanxiang) ./scripts/rime-wanxiang-pins.sh --update ;;
+      rime-wanxiang)
+        if ((dry_run)); then
+          echo "将更新 rime-wanxiang (pins.sh --update)"
+        else
+          ./scripts/rime-wanxiang-pins.sh --update || rc_special=$?
+          commit_pkg "$p"
+        fi
+        ;;
       esac
-      commit_pkg "$p"
     done
 
     # 剩下的脏 = 开跑前就脏、up 没动的那些, 明说一句, 免得"up 完了工作区还有东西"看着像漏了。
-    if [[ -n $(git status --porcelain -- pkgs/by-name) ]]; then
+    if ((!dry_run)) && [[ -n $(git status --porcelain -- pkgs/by-name) ]]; then
       echo "仍留在工作区 (开跑前就脏, 未提交):" >&2
       git status --short -- pkgs/by-name >&2
     fi
+
+    ((rc_local == 0 && rc_special == 0)) || { echo "有包没推成, 见上" >&2; exit 1; }
 
 # Update common Nixpkgs inputs when this flake defines them
 [group('nix')]

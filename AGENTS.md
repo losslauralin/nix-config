@@ -253,25 +253,55 @@ that change until the artifact proves it innocent. The eta 0.3.0 outage was a
 missing `dontStrip` in `pkgs/by-name/eta`, and the search for it went through
 the runtime's byte layout instead.
 
-**Authority** — which source settles the question, cheapest first, source code
-last. Research is just in time: a question belonging to a later step, or to a
-branch the user has not chosen, waits for that step or that choice.
+**Authority** — which source settles the question. Research is just in time: a
+question belonging to a later step, or to a branch the user has not chosen,
+waits for that step or that choice.
 
 1. **The module this repo owns**, read before anything upstream is opened: the
    include site that reaches this host, the option node the change sits on, the
    derivation phases that touch the file the build delivers. It is in the repo,
    so the first suspect is also the cheapest source.
-2. **Docs and option metadata**: den docs, `nh search options` / `nh search packages`, upstream README and man pages. If these answer, stop here.
-3. **The user**, for intent, preference, or a local fact they already hold. When the next step depends on a choice they own, get that choice before building a plan on top of it.
-4. **An isolated probe**: `nix eval`, or a copy/scratch directory. A probe answers an unanswered factual question; it is not a debugging loop, and never the first resort for something documentation already states.
-5. **Upstream source** (`*.go`, `*.vala`, Nix modules, a program's own implementation) only when nothing above answers.
+2. **The implementation itself**, read before anything is run: a Nix module, a
+   `*.go` / `*.vala` file, and — for a packaged tool — the tool's own source as
+   it sits in the store. `nix-update` is a Python program under
+   `/nix/store/*-nix-update-*/`, and what `--version=skip` does is forty lines
+   of it. Reading costs nothing and answers exactly; a probe is a guess you paid
+   for.
+3. **Docs and option metadata**: den docs, `nh search options` /
+   `nh search packages`, upstream README and man pages.
+4. **The user**, for intent, preference, or a local fact they already hold. When
+   the next step depends on a choice they own, get that choice before building a
+   plan on top of it.
+5. **A narrow eval**, when a fact cannot be read but can be computed: one
+   attribute, `--raw` or a `-f` path into it, the smallest question that settles
+   it. Nix evaluates a great deal in ordinary use and that is not a defect; the
+   defect is evaluating the whole flake to re-confirm that nothing broke.
 
-Reading source is expensive and easy to misread: a mechanism found in code is a guess about the machine until the machine confirms it. Before opening a file, name the doc or probe that failed to answer and the question the source is meant to settle. If settling it still needs a live test, run the test instead — a dig that ends in "most likely" has answered nothing.
+**Cost decides the method.** A question answerable by one line of source, one
+`grep`, or one sentence of documentation is never answered by running something.
+Downloading gigabytes, decompiling a binary, or evaluating every host to settle a
+few-line question is not diligence — it is the failure this section exists to
+prevent. None of these run without the user's explicit approval, quoted in
+advance with the traffic and the time it will take:
+
+- `nix-update` (including `--version=skip`), `nix-build` on the system, any
+  `nix-prefetch-*`;
+- downloading a release asset to measure its size or its speed;
+- decompiling or disassembling a binary;
+- `nix eval --apply builtins.attrNames` over `nixosConfigurations` or
+  `packages`: the whole flake, minutes of CPU, to print a list the tree already
+  shows.
+
+Verification is narrow and once per turn: `git diff`, `grep`, `nixfmt --check`,
+`bash -n`, one attribute read back. A dig that ends in "most likely" has answered
+nothing — but the answer to that is to read the next file, not to run the
+machine.
 
 Never run a build-time-interpolated script inside the real home directory:
 `HOME=…` does not isolate a path Nix expanded at build time, and running it *is* a
 change to the user's machine. Evaluate with a substituted `homeDirectory`, or
 work in a copy.
+
 
 ## Secrets
 

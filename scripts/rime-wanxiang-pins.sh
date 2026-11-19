@@ -34,23 +34,23 @@ case "${1:-}" in
 --write) mode="repin" ;;
 --update) mode="update" ;;
 -h | --help)
-  sed -n "2,26p" "$0"
-  exit 0
-  ;;
+	sed -n "2,26p" "$0"
+	exit 0
+	;;
 *)
-  printf "error: 未知参数 %s (可用: --check / --write / --update)\n" "$1" >&2
-  exit 1
-  ;;
+	printf "error: 未知参数 %s (可用: --check / --write / --update)\n" "$1" >&2
+	exit 1
+	;;
 esac
 
 say() { printf "%s\n" "$*"; }
 die() {
-  printf "error: %s\n" "$*" >&2
-  exit 2
+	printf "error: %s\n" "$*" >&2
+	exit 2
 }
 stale_error() {
-  printf "error: %s\n" "$*" >&2
-  exit 1
+	printf "error: %s\n" "$*" >&2
+	exit 1
 }
 
 command -v gh >/dev/null || die "需要 gh (未安装或不在 PATH)"
@@ -68,39 +68,39 @@ pinned_snapshot=$(sed -n "s/^[[:space:]]*gramSnapshot = \"\(.*\)\";$/\1/p" "$pkg
 
 # asset 的 sha256 digest(hex) -> nix 认的 SRI
 asset_sri() {
-  local repo=$1 tag=$2 name=$3 digest
-  digest=$(gh api "repos/$repo/releases/tags/$tag" \
-    --jq ".assets[] | select(.name == \"$name\") | .digest // empty") ||
-    die "gh api 取 $repo releases/tags/$tag 失败"
-  [[ -n $digest ]] || die "$repo $tag 下没有 $name, 或 GitHub 没给该 asset 算 digest"
-  nix hash convert --hash-algo sha256 --to sri "${digest#sha256:}"
+	local repo=$1 tag=$2 name=$3 digest
+	digest=$(gh api "repos/$repo/releases/tags/$tag" \
+		--jq ".assets[] | select(.name == \"$name\") | .digest // empty") ||
+		die "gh api 取 $repo releases/tags/$tag 失败"
+	[[ -n $digest ]] || die "$repo $tag 下没有 $name, 或 GitHub 没给该 asset 算 digest"
+	nix hash convert --hash-algo sha256 --to sri "${digest#sha256:}"
 }
 
 latest_version=$(gh api repos/amzxyz/rime-wanxiang/releases/latest --jq .tag_name) ||
-  die "gh api 取 rime-wanxiang releases/latest 失败"
+	die "gh api 取 rime-wanxiang releases/latest 失败"
 latest_version=${latest_version#v}
 [[ $latest_version =~ ^[0-9]+(\.[0-9]+)*$ ]] ||
-  die "上游 latest tag 不是版本号: $latest_version (有没有被滚动 tag 顶掉?)"
+	die "上游 latest tag 不是版本号: $latest_version (有没有被滚动 tag 顶掉?)"
 
 # 最新快照: tag 是定宽时间戳, 字典序即时间序, 不依赖那个 "Latest" 标记标得对不对
 latest_snapshot=$(gh api "repos/$gram_repo/releases?per_page=100" \
-  --jq "[.[].tag_name | select(test(\"^[0-9]{14}$\"))] | sort | last") ||
-  die "gh api 取 $gram_repo releases 失败"
+	--jq "[.[].tag_name | select(test(\"^[0-9]{14}$\"))] | sort | last") ||
+	die "gh api 取 $gram_repo releases 失败"
 [[ $latest_snapshot =~ ^[0-9]{14}$ ]] ||
-  die "$gram_repo 里没有形如 YYYYmmddHHMMSS 的快照 tag"
+	die "$gram_repo 里没有形如 YYYYmmddHHMMSS 的快照 tag"
 
 target_version=$pinned_version
 target_snapshot=$pinned_snapshot
 if [[ $mode == update ]]; then
-  target_version=$latest_version
-  target_snapshot=$latest_snapshot
+	target_version=$latest_version
+	target_snapshot=$latest_snapshot
 fi
 
 # 钉住的快照还在吗 —— 快照不可变, 正常不会消失; 真没了就是 pin 已经拿不到文件,
 # 这种情况重钉 hash 也救不了, 只能换 tag。
 if ! err=$(gh api "repos/$gram_repo/releases/tags/$target_snapshot" 2>&1 >/dev/null); then
-  [[ $err == *"HTTP 404"* ]] || die "gh api 取 $gram_repo releases/tags/$target_snapshot 失败: $err"
-  stale_error "$gram_repo 里没有快照 $target_snapshot: 这个 pin 已经拿不到文件 (最新 $latest_snapshot)。跑 $0 --update, 或手改 package.nix 的 gramSnapshot"
+	[[ $err == *"HTTP 404"* ]] || die "gh api 取 $gram_repo releases/tags/$target_snapshot 失败: $err"
+	stale_error "$gram_repo 里没有快照 $target_snapshot: 这个 pin 已经拿不到文件 (最新 $latest_snapshot)。跑 $0 --update, 或手改 package.nix 的 gramSnapshot"
 fi
 
 # package.nix 里两个 hash 按出现顺序 = zip, gram
@@ -108,76 +108,76 @@ mapfile -t pinned < <(grep -oE 'hash = "sha256-[^"]+"' "$pkg_file" | sed -E "s/^
 [[ ${#pinned[@]} -eq 2 ]] || die "$pkg_file 里预期两个 sha256 hash, 实际 ${#pinned[@]} 个"
 
 want=(
-  "$(asset_sri amzxyz/rime-wanxiang "v$target_version" rime-wanxiang-moqi-fuzhu.zip)"
-  "$(asset_sri "$gram_repo" "$target_snapshot" "$gram_asset")"
+	"$(asset_sri amzxyz/rime-wanxiang "v$target_version" rime-wanxiang-moqi-fuzhu.zip)"
+	"$(asset_sri "$gram_repo" "$target_snapshot" "$gram_asset")"
 )
 label=(
-  "rime-wanxiang-moqi-fuzhu.zip (v$target_version)"
-  "$gram_asset (快照 $target_snapshot)"
+	"rime-wanxiang-moqi-fuzhu.zip (v$target_version)"
+	"$gram_asset (快照 $target_snapshot)"
 )
 
 stale=0
 for i in 0 1; do
-  if [[ ${pinned[$i]} == "${want[$i]}" ]]; then
-    say "ok    ${label[$i]}"
-  else
-    stale=1
-    say "过期  ${label[$i]}"
-    say "      仓库 ${pinned[$i]}"
-    say "      上游 ${want[$i]}"
-  fi
+	if [[ ${pinned[$i]} == "${want[$i]}" ]]; then
+		say "ok    ${label[$i]}"
+	else
+		stale=1
+		say "过期  ${label[$i]}"
+		say "      仓库 ${pinned[$i]}"
+		say "      上游 ${want[$i]}"
+	fi
 done
 
 # 版本 / 快照落后不算 pin 烂了: 换 tag 要人定。--check/--write 只提示, --update 才动手。
 bump=0
 if [[ $latest_version != "$pinned_version" ]]; then
-  if [[ $mode == update ]]; then
-    bump=1
-    say "过期  version: 仓库 $pinned_version, 上游 latest $latest_version"
-  else
-    say "提示  上游 latest v$latest_version, 本仓钉 v$pinned_version (升级: $0 --update)"
-  fi
+	if [[ $mode == update ]]; then
+		bump=1
+		say "过期  version: 仓库 $pinned_version, 上游 latest $latest_version"
+	else
+		say "提示  上游 latest v$latest_version, 本仓钉 v$pinned_version (升级: $0 --update)"
+	fi
 fi
 if [[ $latest_snapshot != "$pinned_snapshot" ]]; then
-  if [[ $mode == update ]]; then
-    bump=1
-    say "过期  快照: 仓库 $pinned_snapshot, 最新 $latest_snapshot"
-  else
-    say "提示  有更新的快照 $latest_snapshot, 本仓钉 $pinned_snapshot (升级: $0 --update)"
-  fi
+	if [[ $mode == update ]]; then
+		bump=1
+		say "过期  快照: 仓库 $pinned_snapshot, 最新 $latest_snapshot"
+	else
+		say "提示  有更新的快照 $latest_snapshot, 本仓钉 $pinned_snapshot (升级: $0 --update)"
+	fi
 fi
 
 if ((stale || bump)); then
-  if [[ $mode == check ]]; then
-    stale_error "pin 过期 (nix 要等构建时把 400 MB 下完才发现): 跑 $0 --write 重钉 hash, 或 $0 --update 连版本/快照一起升"
-  fi
+	if [[ $mode == check ]]; then
+		stale_error "pin 过期 (nix 要等构建时把 400 MB 下完才发现): 跑 $0 --write 重钉 hash, 或 $0 --update 连版本/快照一起升"
+	fi
 
-  if [[ $target_version != "$pinned_version" ]]; then
-    sed -i -E "s/^([[:space:]]*)version = \"$pinned_version\";$/\1version = \"$target_version\";/" "$pkg_file"
-    say "已改 version: $pinned_version -> $target_version"
-  fi
-  if [[ $target_snapshot != "$pinned_snapshot" ]]; then
-    sed -i -E "s/^([[:space:]]*)gramSnapshot = \"$pinned_snapshot\";$/\1gramSnapshot = \"$target_snapshot\";/" "$pkg_file"
-    say "已改 gramSnapshot: $pinned_snapshot -> $target_snapshot"
-  fi
+	if [[ $target_version != "$pinned_version" ]]; then
+		sed -i -E "s/^([[:space:]]*)version = \"$pinned_version\";$/\1version = \"$target_version\";/" "$pkg_file"
+		say "已改 version: $pinned_version -> $target_version"
+	fi
+	if [[ $target_snapshot != "$pinned_snapshot" ]]; then
+		sed -i -E "s/^([[:space:]]*)gramSnapshot = \"$pinned_snapshot\";$/\1gramSnapshot = \"$target_snapshot\";/" "$pkg_file"
+		say "已改 gramSnapshot: $pinned_snapshot -> $target_snapshot"
+	fi
 
-  for i in 0 1; do
-    awk -v n="$((i + 1))" -v new="${want[$i]}" '
+	for i in 0 1; do
+		awk -v n="$((i + 1))" -v new="${want[$i]}" '
       $0 ~ /hash = "sha256-/ {
         c++
         if (c == n) sub(/sha256-[^"]+/, new)
       }
       { print }
     ' "$pkg_file" >"$pkg_file.tmp"
-    mv "$pkg_file.tmp" "$pkg_file"
-  done
-  say "已重钉 hash: $pkg_file"
+		mv "$pkg_file.tmp" "$pkg_file"
+	done
+	say "已重钉 hash: $pkg_file"
 
-  if [[ $target_version != "$pinned_version" ]]; then
-    say ""
-    say "接下来自己核一遍: 上游改了 switches / schema 的话,"
-    say "modules/desktop/input/fcitx5-rime-wanxiang.nix 里按下标写的 switches/@N/reset 会移位。"
-  fi
+	if [[ $target_version != "$pinned_version" ]]; then
+		say ""
+		say "接下来自己核一遍: 上游改了 switches / schema 的话,"
+		say "modules/desktop/input/fcitx5-rime-wanxiang.nix 里按下标写的 switches/@N/reset 会移位。"
+	fi
 else
-  say "无需改动"
+	say "无需改动"
 fi

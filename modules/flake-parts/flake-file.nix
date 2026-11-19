@@ -43,6 +43,24 @@
     ];
   };
 
+  # follows 策略: 手工维护, 不开工具托管 (auto-follow / allfollow 都不开)。
+  # 判据是 lock 的实际形状, 2026-11-19 实测 (#4):
+  #   * nixpkgs 在 lock 里只有 1 个节点, 22 个节点指向它;
+  #   * 26 个根 input 里没有一个存在「同名两份」—— 按名字能折叠的重复已经折完了;
+  #   * 剩下的重复只有 flake-compat ×5 和 nix-systems/default ×2, 这两个名字我们
+  #     没声明成根 input, 按名字 follow 折不掉, 换工具也折不掉。
+  # 所以 auto-follow 换不来任何折叠, 代价却是: 每次 regen 先跑一遍 `nix flake lock`
+  # (26 个 input 全部重走网络索引, 网络一抖 regen 就失败), 而且 follows 会从
+  # flake.nix 里消失、由 flake-edit 每次重算 —— review 时看不到它改了什么。
+  # allfollow 那类直接剪 flake.lock, 但 `just up all` 的 `nix flake update` 会把剪掉
+  # 的重新长回来, 不是稳态。
+  # 什么时候值得换: 任一根本 input 的同名节点数 > 1, 也就是下面这条输出不再为空:
+  #   jq -r '.nodes as $n | .nodes.root.inputs|to_entries[]|.value as $v
+  #          | ($n[$v].locked) as $l | select($l.type=="github")
+  #          | "\($l.owner)/\($l.repo)"' flake.lock | sort | uniq -d
+  # 显式关掉是决策, 不是默认值: 有人往 imports 里加 flakeModules.auto-follow 时,
+  # 这里的 false 会让 regen 行为不变。
+  flake-file.auto-follow.enable = false;
   flake-file.inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-parts = {
@@ -114,6 +132,8 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    # nix-colors 要的是 nixpkgs-lib 而不是 nixpkgs, 本 flake 没有这个根 input,
+    # 所以指向 flake-parts 的那一份 —— 与 flake-parts 共用, 不额外多一个节点。
     nix-colors = {
       url = "github:misterio77/nix-colors";
       inputs.nixpkgs-lib.follows = "flake-parts/nixpkgs-lib";

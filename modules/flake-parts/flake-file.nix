@@ -45,7 +45,8 @@
 
   # follows 策略: 手工维护, 不开工具托管 (auto-follow / allfollow 都不开)。
   # 判据是 lock 的实际形状, 2026-11-19 实测 (#4):
-  #   * nixpkgs 在 lock 里只有 1 个节点, 22 个节点指向它;
+  #   * nixpkgs 在 lock 里只有 1 个节点, 20 个非 root 节点用到它: 18 条直接指向它,
+  #     另 2 条经嵌套路径过去 (bun2nix、xdg-desktop-portal-umbriel);
   #   * 26 个根 input 里没有一个存在「同名两份」—— 按名字能折叠的重复已经折完了;
   #   * 剩下的重复只有 flake-compat ×5 和 nix-systems/default ×2, 这两个名字我们
   #     没声明成根 input, 按名字 follow 折不掉, 换工具也折不掉。

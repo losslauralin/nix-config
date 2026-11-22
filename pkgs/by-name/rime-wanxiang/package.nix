@@ -10,13 +10,13 @@
 in
   stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "rime-wanxiang";
-    version = "18.1.14";
+    version = "18.2.0";
 
     srcs = [
       (fetchurl {
         # 墨奇辅助码增强版 (Pro) 完整配置包: 含词库/schema/lua, 支持任意双拼挂载.
         url = "https://github.com/amzxyz/rime-wanxiang/releases/download/v${finalAttrs.version}/rime-wanxiang-moqi-fuzhu.zip";
-        hash = "sha256-qCbPxP9GzFSE6+R5eIRyBWBqOTHe5Bk9GBANDq2z+R0=";
+        hash = "";
       })
       (fetchurl {
         # 大模型语法包 (必装组件): 所有版本用户均必须下载, 与方案文件放一起.

@@ -16,7 +16,7 @@ in
       (fetchurl {
         # 墨奇辅助码增强版 (Pro) 完整配置包: 含词库/schema/lua, 支持任意双拼挂载.
         url = "https://github.com/amzxyz/rime-wanxiang/releases/download/v${finalAttrs.version}/rime-wanxiang-moqi-fuzhu.zip";
-        hash = "";
+        hash = "sha256-qcqJXbC/YudNiHcSTkq/eKDUs5XORXXbH4eKzP9YIY0=";
       })
       (fetchurl {
         # 大模型语法包 (必装组件): 所有版本用户均必须下载, 与方案文件放一起.

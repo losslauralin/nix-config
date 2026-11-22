@@ -126,14 +126,14 @@
 in
   stdenv.mkDerivation (finalAttrs: {
     pname = "pulse";
-    version = "0.1.29";
+    version = "0.1.31";
 
     src = fetchurl {
       # asset 名和 tag 都带版本, 没有 piliplus 那种 "文件名里的构建号与 tag 对不上"
       # 的问题。URL 形状 .../releases/download/v<ver>/pulse-<ver>-linux-amd64.tar.gz
       # 正是 nix-update 认得的 GitHub release, 所以 updateScript 能推版本。
       url = "https://github.com/egoist/pulse-feedback/releases/download/v${finalAttrs.version}/pulse-${finalAttrs.version}-linux-amd64.tar.gz";
-      hash = "sha256-olXmMKeRMUP7MYTJXER0YF4jj3NAvla33ZA4kcFzcE0=";
+      hash = "sha256-KIxQ4ZQLzf1ZvQWbTrfWkZrEuAPoaZ6Eoo/iANBn4hA=";
     };
 
     nativeBuildInputs = [

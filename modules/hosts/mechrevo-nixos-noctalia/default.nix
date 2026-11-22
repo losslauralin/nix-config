@@ -121,11 +121,34 @@
 
       # Early KMS: 把 nvidia KMS 栈提前到 initrd 加载。
       # 本机是 Wayland-only (greetd), services.xserver.enable=false, 所以 nixpkgs 里那段
-      # `boot.kernelModules = [nvidia nvidia_modeset nvidia_drm]` (被 xserver.enable 门控) 不生效;
-      # 否则 simpledrm(EFI fb) 一直撑到 stage-2, nvidia 接管时与 plymouth 交接 → 进桌面偶发花屏。
-      # 不需要重复写 modeset/fbdev (hardware.nvidia.moduleParams 经 extraModprobeConfig 已带入 initrd),
+      # `boot.kernelModules = [nvidia nvidia_modeset nvidia_drm]` (被 xserver.enable 门控) 不生效。
+      # modeset/fbdev 不在这里重复写: 驱动在 modeset 未被显式禁用时默认就开 fbdev (NVIDIA README
+      # 595.112.07 commonproblems 原文), 本机也确实没有任何显式禁用 —— kernelParams 上没有
+      # nvidia-drm.*; stage-2 的 /etc/modprobe.d/nixos.conf 里那行
+      # `options nvidia-drm fbdev=1 modeset=1` 由 hardware.nvidia.modesetting.enable (default.nix:118)
+      # 生成, 实测 fbcon 切到 nvidia-drmdrmfb。再写一遍只是噪音。
       # 也不需要 nvidia_uvm (CUDA 用, 保持 nixpkgs 的 stage-2 softdep 加载)。GSP 固件随 hardware.firmware 进 initrd。
       boot.initrd.kernelModules = ["nvidia" "nvidia_modeset" "nvidia_drm"];
+
+      # 光把 nvidia KMS 提前还不够: simpledrm 是平台驱动, 仍先注册, 于是开机头两秒有两个
+      # DRM 设备, 且先出现的那个会在使用者手里被拔掉。实测时序 (journalctl -b -1 -o short-precise):
+      #   01:32:44.109 simpledrm 注册在 minor 0 —— /dev/dri/card0, 也就是固件帧缓冲
+      #   01:32:44.172 plymouth 启动, 落在窗口内 63 ms
+      #   01:32:46.367 nvidia-drm 才注册在 minor 1 —— /dev/dri/card1, 而 card0 此后消失
+      #                (现在 /dev/dri 里只剩 card1; 内核没打印 simpledrm 的移除)
+      # 窗口内拿到 card0 的程序用的是固件模式与步长, 之后设备被热拔, 画面停在半截/花屏:
+      # 这是已知的问题形态, 见 Ubuntu LP #2060268 (2024-04-05, "the phantom monitor is
+      # /dev/dri/card0 which is still controlled by simpledrm, while Nvidia uses
+      # /dev/dri/card1") 与 LP #2115451 (2025-06-26, 登录界面先在 simpledrm 上起来,
+      # 一两秒后显卡被换成真驱动 → 冻结)。greetd 不在此列: 它比 nvidia-drm 晚 5 秒起,
+      # 25 次开机的间隔都是 5-11 秒, 从没进过窗口; 卡在窗口里的是 plymouth。
+      #
+      # 所以挡掉 simpledrm 本身, 让开机全程只有一个 DRM 设备。名字取自现跑内核
+      # (6.18.63 的 /proc/kallsyms: __initcall__kmod_simpledrm__1040_946_simpledrm_platform_driver_init6),
+      # 它在本机是内建 (CONFIG_DRM_SIMPLEDRM=y, /proc/config.gz)。代价: 固件帧缓冲不再出现,
+      # 万一 nvidia 驱动起不来就没有图形控制台可看 —— nvidia KMS 已在 initrd 里, 这个风险与现状同级。
+      # 退回一行: 删掉下面这行即可。
+      boot.kernelParams = ["initcall_blacklist=simpledrm_platform_driver_init"];
 
       # TPM2 免密解锁的另一半 (crypttab 那半在 ./_disko.nix)。
       # nixpkgs 只在 boot.initrd.systemd.tpm2.enable 为 true 时把 token 插件

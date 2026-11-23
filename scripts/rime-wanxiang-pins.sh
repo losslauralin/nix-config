@@ -16,6 +16,9 @@
 # 两个源的 hash 都取自 gh 的 asset digest, 不下载那 400 MB —— nix 要下完才报 mismatch,
 # 这里不必陪着跑一遍。
 #
+# hash 为空是"还没填", 不是"过期": 把 hash 清成 "" 再让脚本填回, 是 fetchurl 包的标准重抓
+# 步骤, 所以 --check 遇到空 hash 只提示一句、退出 0; --write / --update 负责填回去。
+#
 #   ./scripts/rime-wanxiang-pins.sh          # 检查: hash 是否还对得上, 过期非 0 退出
 #   ./scripts/rime-wanxiang-pins.sh --write  # 只重钉过期 hash
 #   ./scripts/rime-wanxiang-pins.sh --update # 升到上游 latest + 最新快照, 一次改完
@@ -23,9 +26,9 @@
 # 需要已登录的 gh(顺便避开 GitHub 匿名限流)。要钉别的快照就手改 package.nix 里的
 # gramSnapshot —— --update 只认最新那个。
 #
-# 退出码: 0 = pin 有效; 1 = pin 确定过期 (hash 变了 / 快照 release 不见了);
-# 2 = 检查做不了(离线 / gh 没登录 / API 失败)。分开是为了让调用方区分"必须修"和
-# "这次查不了"。
+# 退出码: 0 = pin 有效 (含 hash 空着待重打); 1 = pin 确定过期 (hash 变了 / 快照 release
+# 不见了); 2 = 检查做不了(离线 / gh 没登录 / API 失败)。分开是为了让调用方区分"必须修"
+# 和"这次查不了"。
 set -euo pipefail
 
 mode="check"
@@ -34,7 +37,7 @@ case "${1:-}" in
 --write) mode="repin" ;;
 --update) mode="update" ;;
 -h | --help)
-	sed -n "2,26p" "$0"
+	sed -n "2,31p" "$0"
 	exit 0
 	;;
 *)
@@ -103,22 +106,38 @@ if ! err=$(gh api "repos/$gram_repo/releases/tags/$target_snapshot" 2>&1 >/dev/n
 	stale_error "$gram_repo 里没有快照 $target_snapshot: 这个 pin 已经拿不到文件 (最新 $latest_snapshot)。跑 $0 --update, 或手改 package.nix 的 gramSnapshot"
 fi
 
-# package.nix 里两个 hash 按出现顺序 = zip, gram
-mapfile -t pinned < <(grep -oE 'hash = "sha256-[^"]+"' "$pkg_file" | sed -E "s/^hash = \"(.*)\"$/\1/")
-[[ ${#pinned[@]} -eq 2 ]] || die "$pkg_file 里预期两个 sha256 hash, 实际 ${#pinned[@]} 个"
+# package.nix 里两个 hash 按出现顺序 = zip, gram。算上空的那个: 空 hash 是待重打,
+# 不是缺了东西, 数成 1 个只会把标准重抓步骤挡在门外。
+mapfile -t pinned < <(grep -oE 'hash = "[^"]*"' "$pkg_file" | sed -E "s/^hash = \"(.*)\"$/\1/")
+[[ ${#pinned[@]} -eq 2 ]] || die "$pkg_file 里预期两个 hash = \"...\" (可为空), 实际 ${#pinned[@]} 个"
+for i in 0 1; do
+	[[ -z ${pinned[$i]} || ${pinned[$i]} == sha256-* ]] ||
+		die "$pkg_file 第 $((i + 1)) 个 hash 不是 sha256 SRI: ${pinned[$i]}"
+done
 
-want=(
-	"$(asset_sri amzxyz/rime-wanxiang "v$target_version" rime-wanxiang-moqi-fuzhu.zip)"
-	"$(asset_sri "$gram_repo" "$target_snapshot" "$gram_asset")"
-)
+# 写进数组的命令替换不触发 set -e: gh 一次抖动就会留下空元素, 那样 --write 会把 hash
+# 写成 "". 逐个取并在这里明确退出 2 (查不了 ≠ pin 过期)。
+want=()
+add_want() {
+	local sri
+	sri=$(asset_sri "$1" "$2" "$3") || exit 2
+	want+=("$sri")
+}
+add_want amzxyz/rime-wanxiang "v$target_version" rime-wanxiang-moqi-fuzhu.zip
+add_want "$gram_repo" "$target_snapshot" "$gram_asset"
 label=(
 	"rime-wanxiang-moqi-fuzhu.zip (v$target_version)"
 	"$gram_asset (快照 $target_snapshot)"
 )
 
-stale=0
+stale=0 # hash 与上游对不上: 确定过期, --check 非 0 退出
+repin=0 # 有 hash 还空着: 待重打, --check 只提示, 不拦人
 for i in 0 1; do
-	if [[ ${pinned[$i]} == "${want[$i]}" ]]; then
+	if [[ -z ${pinned[$i]} ]]; then
+		repin=1
+		say "待重打 ${label[$i]}"
+		say "      仓库 hash 还是空的, 跑 $0 --write 填回 (现在构建会停在 fake hash)"
+	elif [[ ${pinned[$i]} == "${want[$i]}" ]]; then
 		say "ok    ${label[$i]}"
 	else
 		stale=1
@@ -147,8 +166,9 @@ if [[ $latest_snapshot != "$pinned_snapshot" ]]; then
 	fi
 fi
 
-if ((stale || bump)); then
+if ((stale || bump || repin)); then
 	if [[ $mode == check ]]; then
+		((stale)) || exit 0 # 只有空 hash: 命中待重打, 上面已经说过了
 		stale_error "pin 过期 (nix 要等构建时把 400 MB 下完才发现): 跑 $0 --write 重钉 hash, 或 $0 --update 连版本/快照一起升"
 	fi
 
@@ -163,9 +183,9 @@ if ((stale || bump)); then
 
 	for i in 0 1; do
 		awk -v n="$((i + 1))" -v new="${want[$i]}" '
-      $0 ~ /hash = "sha256-/ {
+      $0 ~ /hash = "[^"]*"/ {
         c++
-        if (c == n) sub(/sha256-[^"]+/, new)
+        if (c == n) sub(/hash = "[^"]*"/, "hash = \"" new "\"")
       }
       { print }
     ' "$pkg_file" >"$pkg_file.tmp"

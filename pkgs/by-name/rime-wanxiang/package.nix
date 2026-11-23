@@ -34,8 +34,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  # 单一 src, URL 里带 version —— nix-update 能接管: 升级 = `just up rime-wanxiang`
-  # (justfile 的 update_pkg 调 nix-update --flake), 它会改这里的 version 与 hash。
+  # 升级 = `just up rime-wanxiang`: justfile 把包名交给 scripts/up-pkgs.sh, 它查
+  # `gh api repos/amzxyz/rime-wanxiang/releases/latest`, 把 asset `rime-wanxiang-moqi-fuzhu.zip`
+  # 的 digest 转成 SRI, 写回这里的 version 与 hash —— 只读元数据, 不下载那个 30 MB 的 zip。
+  # 下面的 updateScript 没有 recipe 调它, 是留给手动 `nix-update rime-wanxiang` 用的。
   # 大模型语法包不在这里, 也不该塞回来: 它的 tag 是上游 asset 的更新时间, 跟
   # 上游版本号各走各的 (见 pkgs/by-name/rime-wanxiang-gram)。
   # 升版本之后人工再核一遍 modules/desktop/input/fcitx5-rime-wanxiang.nix 里

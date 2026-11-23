@@ -5,13 +5,14 @@
   lossilk.desktop._.input._.fcitx5-rime-wanxiang = {
     nixos = {pkgs, ...}: let
       rime-wanxiang = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.rime-wanxiang;
+      rime-wanxiang-gram = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.rime-wanxiang-gram;
     in {
       i18n.inputMethod = {
         enable = true;
         type = "fcitx5";
         fcitx5.addons = [
           (pkgs.fcitx5-rime.override {
-            rimeDataPkgs = [rime-wanxiang];
+            rimeDataPkgs = [rime-wanxiang rime-wanxiang-gram];
           })
         ];
       };
@@ -38,6 +39,10 @@
       # 是否需要重新部署; nix store 文件 mtime 恒为 0, 所以数据包版本变化时
       # rime 不会自动重建 $HOME/.local/share/fcitx5/rime/build/.
       # 这里用 stamp 记录数据包 store path, 变化时清一次缓存让 rime 重新部署.
+      # 大模型语法包 (rime-wanxiang-gram) 故意不进这个 stamp: 它是运行时从
+      # 数据目录直接读的 .gram blob, 不参与部署编译 —— build/ 里只有从 yaml /
+      # 词库编出来的 *.table.bin、*.prism.bin 那类文件。换 gram 只会让 fcitx5
+      # 重启后从新的 store path 读到新内容, 清 build/ 只是白重编一遍全部 schema。
       home.activation.rimeWanxiangDataChanged = lib.hm.dag.entryAfter ["writeBoundary"] ''
         rimeDir="$HOME/.local/share/fcitx5/rime"
         stamp="$rimeDir/.wanxiang-data"

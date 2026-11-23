@@ -8,23 +8,13 @@ default: check
 help:
     just -l
 
-# 切之前跑一遍 rime-wanxiang 的 pin 维护并不拦人: 上游 zip 换了 tag、有人手改了 hash,
-# 都在这里顺手纠正; 拦下来只会挡住一次本来能成功的切换。全程走 gh API 的 asset digest,
-# 不下载任何文件 —— 否则要等构建时才发现 hash 不对, 那时 400 MB 已经下完。
-#
 # flake inputs 的更新提醒特意不在这里, 那是 `just outdated` 的事: flake-outdated.sh 要对每个
 # input 各跑一次 `nix flake update`, github: 那批全落到 GitHub API 上, 并发一多就吃限流,
 # 卡在切换前既慢又不可靠。
 # NH NixOS switch workflow [args]  (e.g. just os-switch .#mechrevo-nixos-noctalia --ask)
 [group('nix')]
 os-switch *args:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    ./scripts/rime-wanxiang-pins.sh --write \
-      || echo "warning: rime-wanxiang hash 未重打 (见上), 继续切换" >&2
-
-    exec nh os switch {{ args }}
+    nh os switch {{ args }}
 
 # NH NixOS build workflow [args]
 [group('nix')]
@@ -133,7 +123,7 @@ run-vm host *args:
     exec "$runner" {{ args }}
 
 # 更新指定的 flake input 和/或本地包, 名字自动分辨
-# (input -> nix flake update, 本地包 -> scripts/up-pkgs.sh, rime-wanxiang -> rime-wanxiang-pins.sh)
+# (input -> nix flake update, 本地包 -> scripts/up-pkgs.sh)
 [group('nix')]
 up *names:
     #!/usr/bin/env bash
@@ -174,23 +164,18 @@ up *names:
     trap 'rm -f "${gh_netrc:-}"' EXIT
     . ./scripts/gh-auth-env.sh
 
-    # 三类名单都问机器, 不靠前缀约定:
+    # 两类名单都问机器, 不靠前缀约定:
     #   - input 取自 flake.lock 里 root inputs 的键 (跳过 follows 那种数组值);
     #   - 本地包取自 scripts/up-pkgs.sh 的包表 —— 那张表也是推版本的唯一实现, 名单和实现
-    #     放在一起, 不会出现"名单里有、实现推不动"的包;
-    #   - rime-wanxiang 是唯一的第三类, 只能写死在这: gram 源钉的是快照 tag
-    #     (YYYYmmddHHMMSS, 上游每换一次内容就多一个), 不是版本号, 而且两个源都挂在 srcs 里,
-    #     升级路径是 scripts/rime-wanxiang-pins.sh (走 gh 的 asset digest, 不下载那 400 MB),
-    #     所以它进不了包表。
+    #     放在一起, 不会出现"名单里有、实现推不动"的包。
     mapfile -t input_names < <(
       jq -r '. as $l | $l.nodes.root.inputs | to_entries[]
              | select(.value | type == "string") | .key' flake.lock
     )
     mapfile -t local_pkgs < <(./scripts/up-pkgs.sh --names)
-    special_pkgs=(rime-wanxiang)
 
     if [[ $# == 1 && $1 == all ]]; then
-      names=("${input_names[@]}" "${local_pkgs[@]}" "${special_pkgs[@]}")
+      names=("${input_names[@]}" "${local_pkgs[@]}")
     elif [[ " $* " == *" all "* ]]; then
       echo "all 是通配, 不能跟具体名字一起给" >&2
       exit 1
@@ -209,15 +194,12 @@ up *names:
 
     inputs=()
     locals=()
-    specials=()
     unknown=()
     for n in "${names[@]}"; do
-      # 一个名字同时落进两类 = 怎么推都有一半是猜的, 直接停。现在不该发生 (rime-wanxiang
-      # 不在包表里), 哪天有人给它补一行就会撞到这里。
+      # 一个名字同时落进两类 = 怎么推都有一半是猜的, 直接停 (input 与包表撞名)。
       classes=0
       contains "$n" "${input_names[@]}" && classes=$((classes + 1))
       contains "$n" "${local_pkgs[@]}" && classes=$((classes + 1))
-      contains "$n" "${special_pkgs[@]}" && classes=$((classes + 1))
       if ((classes > 1)); then
         echo "$n 同时属于多类名单, 拒绝猜" >&2
         exit 1
@@ -227,8 +209,6 @@ up *names:
         inputs+=("$n")
       elif contains "$n" "${local_pkgs[@]}"; then
         locals+=("$n")
-      elif contains "$n" "${special_pkgs[@]}"; then
-        specials+=("$n")
       else
         unknown+=("$n")
       fi
@@ -239,7 +219,7 @@ up *names:
       {
         echo "不认识: ${unknown[*]}"
         echo "flake input: ${input_names[*]}"
-        echo "能被推的包: ${local_pkgs[*]} ${special_pkgs[*]}"
+        echo "能被推的包: ${local_pkgs[*]}"
         echo "gf 故意不接更新 (上游没有 tag/release, 只有钉死的 commit), 只能手改 rev"
       } >&2
       exit 1
@@ -288,27 +268,13 @@ up *names:
       fi
     fi
 
-    rc_special=0
-    for p in "${specials[@]}"; do
-      case "$p" in
-      rime-wanxiang)
-        if ((dry_run)); then
-          echo "将更新 rime-wanxiang (pins.sh --update)"
-        else
-          ./scripts/rime-wanxiang-pins.sh --update || rc_special=$?
-          commit_pkg "$p"
-        fi
-        ;;
-      esac
-    done
-
     # 剩下的脏 = 开跑前就脏、up 没动的那些, 明说一句, 免得"up 完了工作区还有东西"看着像漏了。
     if ((!dry_run)) && [[ -n $(git status --porcelain -- pkgs/by-name) ]]; then
       echo "仍留在工作区 (开跑前就脏, 未提交):" >&2
       git status --short -- pkgs/by-name >&2
     fi
 
-    ((rc_local == 0 && rc_special == 0)) || { echo "有包没推成, 见上" >&2; exit 1; }
+    ((rc_local == 0)) || { echo "有包没推成, 见上" >&2; exit 1; }
 
 # Update common Nixpkgs inputs when this flake defines them
 [group('nix')]
@@ -354,22 +320,66 @@ paseo-check:
     } >&2
     exit 1
 
-# 检查 rime-wanxiang 两个源的 hash 是否还对得上（不下载任何东西）
-# 第二个源钉的是 OrdChaos 快照的不可变 tag, 正常不该过期: 报过期基本只有两种可能 ——
-# 那个快照 release 不见了, 或者有人手改了 hash。nix 只会在构建时才发现, 且要先把文件下完。
+# 核对 rime-wanxiang 的大模型语法包 (gram) 快照三件事: 本仓钉的 tag、镜像最新 tag、上游 LTS
+# 当前的 hans asset 是否已被镜像收录。只问 gh API 的元数据 (asset digest), 不下载 asset、
+# 不写文件、不改 pin; 取不到网络也照报并退 0 —— 它只回答"要不要人工升一次", 不拦人。
+# rime-wanxiang gram 快照核对 (只读, 只报告)
 [group('nix')]
-wanxiang-check:
-    ./scripts/rime-wanxiang-pins.sh
+gram:
+    #!/usr/bin/env bash
+    set -uo pipefail
 
-# 同上, 但把 package.nix 里过期的 hash 直接改掉
-[group('nix')]
-wanxiang-repin:
-    ./scripts/rime-wanxiang-pins.sh --write
+    trap 'rm -f "${gh_netrc:-}"' EXIT
+    . ./scripts/gh-auth-env.sh
 
-# 升 rime-wanxiang 到上游 latest + 最新快照: version / gramSnapshot / 两个 hash 一次改完
-[group('nix')]
-wanxiang-update:
-    ./scripts/rime-wanxiang-pins.sh --update
+    gram_repo=OrdChaos/RIME-LMDG.snapshot
+    upstream_repo=amzxyz/rime-wanxiang-data
+    asset=wanxiang-lts-zh-hans.gram
+
+    # 拆包合入之前那个 tag 还叫主包里的 gramSnapshot, 所以两个位置都看: 快照 tag 是定宽的
+    # 14 位时间戳, 认形状比认变量名稳。
+    pinned=""
+    for f in pkgs/by-name/rime-wanxiang-gram/package.nix pkgs/by-name/rime-wanxiang/package.nix; do
+      [[ -f $f ]] || continue
+      pinned=$(grep -oE '"[0-9]{14}"' "$f" | head -1 | tr -d '"')
+      [[ -n $pinned ]] && break
+    done
+    if [[ -n $pinned ]]; then
+      printf 'pin      %s\n' "$pinned"
+    else
+      printf 'pin      取不到: 两个 package.nix 里都没有 14 位快照 tag\n'
+    fi
+
+    latest=$(gh api "repos/$gram_repo/releases?per_page=1" --jq '.[0].tag_name' 2>/dev/null) || latest=""
+    if [[ -z $latest ]]; then
+      printf '镜像最新 取不到: gh api repos/%s/releases 失败 (没装 gh / 没登录 / 断网)\n' "$gram_repo"
+    elif [[ $latest == "$pinned" ]]; then
+      printf '镜像最新 %s  (= 仓库钉的那个)\n' "$latest"
+    else
+      printf '镜像最新 %s  (仓库钉的是 %s, 镜像有更新的快照)\n' "$latest" "${pinned:-?}"
+    fi
+
+    digest_of() { # <repo> <tag> -> asset 的 sha256 digest, 取不到就是空
+      gh api "repos/$1/releases/tags/$2" \
+        --jq ".assets[] | select(.name == \"$asset\") | .digest" 2>/dev/null
+    }
+    upstream=$(digest_of "$upstream_repo" LTS) || upstream=""
+    mirrored=""
+    [[ -n $latest ]] && mirrored=$(digest_of "$gram_repo" "$latest")
+    mirrored=${mirrored:-}
+
+    if [[ -z $upstream ]]; then
+      printf '上游 LTS 取不到: repos/%s/releases/tags/LTS 里没有 %s 的 digest, 无从判断\n' \
+        "$upstream_repo" "$asset"
+    elif [[ -z $mirrored ]]; then
+      printf '未收录 取不到镜像最新快照的 digest, 上游 LTS 现在是 %s\n' "$upstream"
+    elif [[ $upstream == "$mirrored" ]]; then
+      printf '已收录 上游 LTS 的 hans digest 就是镜像 %s 那份 (%s)\n' "$latest" "$upstream"
+    else
+      printf '未收录 上游 LTS %s, 镜像 %s 是 %s: 镜像落后, 换快照要人定\n' \
+        "$upstream" "$latest" "$mirrored"
+    fi
+    exit 0
 
 # NH store/profile cleanup workflow. Default subcommand: all.
 [group('nix')]

@@ -25,7 +25,6 @@ let
     # 缺的路径在这几个站上都是 0.1s 内 404, 所以镜像放最前面不亏。
     "https://mirrors.ustc.edu.cn/nix-channels/store?priority=10"
     "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store?priority=11"
-    "https://mirrors.cqupt.edu.cn/nix-channels/store?priority=12"
     "https://mirrors.nju.edu.cn/nix-channels/store?priority=13"
     "https://mirror.sjtu.edu.cn/nix-channels/store?priority=14"
     "https://mirrors.cernet.edu.cn/nix-channels/store?priority=15"
@@ -34,6 +33,9 @@ let
     # 但 store 是空的, 留着只会给每个缺失路径白加一次问询。
     # bfsu / sustech 也不再列入: 实测 302 跳到 tuna, 等于同一个源多绕一跳。
     # nju 曾因无响应被移除过, 2026-10-11 复测已恢复 (0.15s), 重新列入。
+    # cqupt 2026-11-23 移除: narinfo 全站 503 (curl 0.15s 就回 503, 是它后端 store 挂了
+    # 而非线路慢), 而 nix 对 503 会按指数退避重试 4 次才踢站, 每个本地未缓存的路径白等
+    # 10-40s 后才落到 ustc/tuna/官方。恢复健康后按 2026-10-11 的测法复测再加回。
     "https://cache.nixos.org/?priority=20"
     # 第三方垫底: narinfo 比国内镜像慢十几倍, 且 numtide 并发不稳, 只该用于我们自己
     # 搭不出来的上游产物。

@@ -266,7 +266,7 @@ second is the one people miss.
 So never pin a rolling URL as the source of a versioned package. Use the
 versioned URL when upstream offers one; when it offers none, pin an **immutable**
 release instead, and say in a comment which one and why.
-`pkgs/by-name/rime-wanxiang/package.nix` carries the case end to end: the
+`pkgs/by-name/rime-wanxiang-gram/package.nix` carries the case end to end: the
 grammar model sits under a rolling `LTS` tag with no version and no history,
 whose asset was re-uploaded in place on `2026-10-01` and again on `2026-10-09`,
 and on `2026-11-18` was deleted outright when the data moved to
@@ -293,9 +293,19 @@ A re-uploaded asset fails **loudly**: the build stops on a hash mismatch,
 the check to make it build is not.
 
 Keep version bumps mechanical: `passthru.updateScript = nix-update-script {}`
-lets `nix-update` move version, URL, and `rev` together instead of by hand. A
-package that draws on two sources, only one of them versioned, cannot use it —
-`nix-update` derives the whole bump from one version — so it carries its own pin
-script and `package.nix` says why. `rime-wanxiang` is that case: no
-`updateScript`, and `scripts/rime-wanxiang-pins.sh` moves the versioned source
-and the snapshot tag together.
+lets `nix-update` move version, URL, and `rev` together instead of by hand.
+It derives the whole bump from one version of one `src`, so **two sources on two
+schedules belong in two derivations**, not in one derivation plus a pin script.
+The two rime-wanxiang packages are that split:
+
+- `pkgs/by-name/rime-wanxiang` — the versioned `v${version}` zip, one `src`,
+  `updateScript` attached, so `nix-update` can move it.
+- `pkgs/by-name/rime-wanxiang-gram` — the snapshot-tagged grammar model, and
+  deliberately **no** `updateScript`: its tag is a timestamp, not a version, so
+  there is nothing for `nix-update` to follow. Moving to a newer snapshot means
+  editing `version` and `hash` by hand, the hash taken from the asset `digest`.
+
+Splitting the two is what made a pin script unnecessary: a dependency edge
+between them would undo it, because a broken grammar model has to leave the
+main package evaluable, and it does only while the two are separate
+derivations.

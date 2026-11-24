@@ -97,13 +97,16 @@
       };
 
       # ── agent 应用的入口: 全仓唯一的开关 (Mod+A 起的就是这一行) ──────────────
-      # `spawn <cmd>` 把后面整串交给 shell 跑 (上游 docs/user/actions.md 的
-      # "Command line, run through the shell"), 所以这里写命令名, 由会话 PATH 解析:
-      # umbriel 进程自己的 PATH 里有 /etc/profiles/per-user/loss/bin。
-      # 换入口只改这一行 —— "eta-pwa" ↔ "eta-desktop"。注意 "eta-pwa" 现在解析
-      # 不到: 本仓库没有这个包 (pkgs/by-name/ 里只有 eta-desktop), 按 Mod+A 只会让
-      # shell 报 command not found; 要一个立刻能用的键, 就把这一行改成 "eta-desktop"。
-      agentEntry = "eta-pwa";
+      # 真源是 pwa 切面那条桌面条目的 exec (modules/ai/eta/pwa.nix): 它已经是完整
+      # 命令 —— chrome 的绝对路径 (${config.home.profileDirectory}/bin/..., 带
+      # vaapi 开关、已在 store 里那份), --app URL, --class=Eta 和独立的
+      # --user-data-dir。这里不再抄第二份, 换入口/换命令只改 pwa.nix 一处。
+      #
+      # `or` 是给「没挂 pwa 切面」的存档配置兜底: 那时键起的是同一个 URL 的 app
+      # 窗口, 只差 chrome 走 PATH 与默认 profile。
+      agentEntry =
+        config.xdg.desktopEntries.eta.exec
+        or "google-chrome-stable --app=http://127.0.0.1:8787 --class=Eta";
     in {
       imports = [inputs.umbriel.homeModules.default];
 

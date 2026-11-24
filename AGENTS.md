@@ -293,10 +293,11 @@ waits for that step or that choice.
      `nix-update`; settling "how does import-tree walk a directory" is an input's
      question, and den, import-tree and nixpkgs are answered from upstream.
 
-   Following a store path back to its derivation or its references
-   (`nix-store -q --deriver`, `nix-store -q --references`) is not this
-   exception: it reads the store to learn a thing's provenance, and step 0 asks
-   the thing itself.
+   Using the store to learn a thing's provenance — which derivation produced it,
+   what it was built from — is not this exception: its purpose is to describe the
+   artifact, and step 0 lets the artifact describe itself. Printing a path the
+   store already names (`just path`, `just closure`) stays sanctioned; walking
+   back from a path to its build inputs is the archaeology step 0 replaces.
 
 3. **Docs and option metadata**: den docs, `nh search options` /
    `nh search packages`, upstream README and man pages.

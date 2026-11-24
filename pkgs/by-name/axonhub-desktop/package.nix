@@ -14,11 +14,11 @@
 in
   mkMyGoApp (finalAttrs: {
     pname = "axonhub-desktop";
-    version = "1.0.0-rc.4";
+    version = "1.0.0-rc.5";
 
     src = fetchurl {
       url = "https://github.com/looplj/axonhub/releases/download/v${finalAttrs.version}/axonhub-desktop-${finalAttrs.version}-linux-amd64.tar.gz";
-      hash = "sha256-lHvOFbp+RN6WsSnIc4HR5+nrCCoO1j1Y1+6XVV7Lc2w=";
+      hash = "sha256-w2OFMfWJ+zd8YgNLwxbiVbnPjCh70dH0Uy3oIHNZdnM=";
     };
 
     # 相对基座多出的 dlopen 依赖: 字体、layer-shell、凭据库、Wayland 客户端。

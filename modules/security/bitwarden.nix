@@ -2,7 +2,18 @@
   lossilk.security._.bitwarden = {
     includes = [(den.batteries.insecure ["electron-39.8.10"])];
     homeManager = {pkgs, ...}: {
-      home.packages = [pkgs.bitwarden-desktop pkgs.pinentry-curses];
+      # 三个 Bitwarden 客户端各走一条路, 各自登录、不共享登录态 (存储目录互不相通):
+      #   bitwarden-desktop  桌面 GUI
+      #   rbw                脚本 / agent 侧的 credential source (见下)
+      #   bw (bitwarden-cli) Noctalia 的 bitwarden 插件, 后端是插件自己起的
+      #                      `bw serve --hostname 127.0.0.1 --port 8087`
+      # wtype 是那个插件 Autotype 按钮的依赖: 它把解出来的字段敲进当前窗口。
+      home.packages = [
+        pkgs.bitwarden-desktop
+        pkgs.pinentry-curses
+        pkgs.bitwarden-cli
+        pkgs.wtype
+      ];
       programs.rbw = {
         enable = true;
         # 0 = never auto-lock. Non-interactive consumers (e.g. pi's

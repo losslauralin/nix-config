@@ -42,6 +42,11 @@ let
     "https://nix-community.cachix.org?priority=30"
     "https://catppuccin.cachix.org?priority=31"
     "https://cache.numtide.com?priority=32"
+    # noctalia: 只用来取 luciole (文件管理器) 的 C++/meson 构建产物 —— 那套依赖
+    # 本机自己编是几百 MB 起步。自报 41, 这里显式 33: 仍排在官方之后, 不抢 nixpkgs。
+    # 与 file-manager 切面里 luciole input 的 "不写 follows" 是一对: 一旦有人给它加了
+    # inputs.nixpkgs.follows, 派生哈希就变, 这个 substituter 白加。
+    "https://noctalia.cachix.org?priority=33"
   ];
 
   # 只列第三方 key。cache.nixos.org-1 必须由这里显式带上: 下面用 mkForce 接管
@@ -51,6 +56,8 @@ let
     "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
     "catppuccin.cachix.org-1:noG/4HkbhJb+lUAdKrph6LaozJvAeEEZj4N732IysmU="
     "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+    # noctalia: 官方文档 docs/user/installation.md 原文, 逐字照抄。
+    "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
   ];
 in {
   lossilk.nix.nixos = {

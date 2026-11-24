@@ -43,10 +43,17 @@
 # 壁纸 / 调色板 / layout。
 _: {
   lossilk.desktop._.greeter._.noctalia-greeter.nixos = {
+    lib,
     pkgs,
     host,
     ...
   }: {
+    # nixpkgs services.greetd 默认 Type=idle (原为防 TUI greeter 被开机日志刷屏),
+    # 会把 greeter 拖到 NetworkManager-wait-online / tailscaled 等全部收尾后才拉起
+    # (本机实测白等 ~3.9 s)。Noctalia Greeter 是独立 DRM 图形会话, 改 simple 在
+    # systemd-user-sessions.service 就绪后立即启动。
+    systemd.services.greetd.serviceConfig.Type = lib.mkForce "simple";
+
     services.displayManager.noctalia-greeter = {
       enable = true;
 

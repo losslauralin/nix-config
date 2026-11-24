@@ -85,7 +85,7 @@
       desktop._.localsend
       gaming._.max
       security._.sops
-      system._.boot._.plymouth # 图形启动画面 / quiet boot
+      system._.boot._.quiet # 静默启动 (不启 Plymouth)
       system._.filesystems._.ntfs # Windows 数据盘按需挂载支持
       system._.nix-ld # 通用 Linux 二进制 (npm/bun 全局装的 CLI) 的运行垫片
       system._.peripherals._.bluetooth # 真机蓝牙外设支持
@@ -127,15 +127,9 @@
       # 也不需要 nvidia_uvm (CUDA 用, 保持 nixpkgs 的 stage-2 softdep 加载)。GSP 固件随 hardware.firmware 进 initrd。
       boot.initrd.kernelModules = ["nvidia" "nvidia_modeset" "nvidia_drm"];
 
-      # 屏蔽固件 simpledrm，防止开机窗口内双 DRM 热拔花屏（2315a94, 2026-11-22）。
-      # early KMS 让 nvidia 在 initrd 加载，但 simpledrm 仍先注册为 card0；plymouth 画在
-      # simpledrm 上，随后 nvidia-drm 注册时把 simpledrm 热拔（LP #2060268 / #2115451）
-      # 导致画面损坏。保留本行时 plymouth 直接画在 nvidia-drm 上，无热拔窗口（本机实测：
-      # /dev/dri 仅 card0、DRIVER=nvidia、fb0/name=nvidia-drmdrmfb、vtcon0=(S) dummy device）。
-      #
-      # 注：2026-11-24 测得 LUKS 解锁后 5.94 s 黑屏（段 A）真因在 `plymouth quit` 关 fd
-      # 触发内核 drm_fb_release 拆掉 scanout FB，与本行无关，由 modules/system/boot/plymouth.nix
-      # 的 deactivate + greeter 首帧后延迟 quit 解决；登录后 0.60 s（段 B）为换 compositor。
+      # 屏蔽固件 simpledrm，开机全程只留单个 DRM 设备 (nvidia-drm card0)，
+      # 避免 simpledrm 先注册 card0 又在 nvidia-drm 初始化时热拔（2315a94, LP #2060268 / #2115451）。
+      # 本机实测：/dev/dri 仅 card0、DRIVER=nvidia、fb0/name=nvidia-drmdrmfb。
       # 退回一行：删掉下面这行即可。
       boot.kernelParams = ["initcall_blacklist=simpledrm_platform_driver_init"];
 

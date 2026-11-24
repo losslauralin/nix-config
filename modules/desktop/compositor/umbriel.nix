@@ -95,6 +95,15 @@
           then "fullscreen"
           else "always";
       };
+
+      # ── agent 应用的入口: 全仓唯一的开关 (Mod+A 起的就是这一行) ──────────────
+      # `spawn <cmd>` 把后面整串交给 shell 跑 (上游 docs/user/actions.md 的
+      # "Command line, run through the shell"), 所以这里写命令名, 由会话 PATH 解析:
+      # umbriel 进程自己的 PATH 里有 /etc/profiles/per-user/loss/bin。
+      # 换入口只改这一行 —— "eta-pwa" ↔ "eta-desktop"。注意 "eta-pwa" 现在解析
+      # 不到: 本仓库没有这个包 (pkgs/by-name/ 里只有 eta-desktop), 按 Mod+A 只会让
+      # shell 报 command not found; 要一个立刻能用的键, 就把这一行改成 "eta-desktop"。
+      agentEntry = "eta-pwa";
     in {
       imports = [inputs.umbriel.homeModules.default];
 
@@ -151,6 +160,15 @@
             # 模板里绑的是 kitty, 本机终端是 foot (见 glue 的 TERMINAL)。
             "Mod+Return" = {
               action = "spawn ${config.home.sessionVariables.TERMINAL}";
+              repeat = false;
+            };
+
+            # 唤醒 agent 应用 (eta)。Mod+A 在上游是空的: 内建 defaultKeybinds()
+            # (上游 src/config/keybind_parse.cpp) 没有 a 键, 上游 examples 与本仓
+            # config.toml 的 [keybinds] 也没有。入口的唯一开关是上方 let 的
+            # `agentEntry`, 这里不要再写第二份命令。
+            "Mod+A" = {
+              action = "spawn ${agentEntry}";
               repeat = false;
             };
 

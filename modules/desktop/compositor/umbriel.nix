@@ -95,6 +95,18 @@
           then "fullscreen"
           else "always";
       };
+
+      # ── agent 应用的入口: 全仓唯一的开关 (Mod+A 起的就是这一行) ──────────────
+      # 真源是 pwa 切面那条桌面条目的 exec (modules/ai/eta/pwa.nix): 它已经是完整
+      # 命令 —— chrome 的绝对路径 (${config.home.profileDirectory}/bin/..., 带
+      # vaapi 开关、已在 store 里那份), --app URL, --class=Eta 和独立的
+      # --user-data-dir。这里不再抄第二份, 换入口/换命令只改 pwa.nix 一处。
+      #
+      # `or` 是给「没挂 pwa 切面」的存档配置兜底: 那时键起的是同一个 URL 的 app
+      # 窗口, 只差 chrome 走 PATH 与默认 profile。
+      agentEntry =
+        config.xdg.desktopEntries.eta.exec
+        or "google-chrome-stable --app=http://127.0.0.1:8787 --class=Eta";
     in {
       imports = [inputs.umbriel.homeModules.default];
 
@@ -151,6 +163,15 @@
             # 模板里绑的是 kitty, 本机终端是 foot (见 glue 的 TERMINAL)。
             "Mod+Return" = {
               action = "spawn ${config.home.sessionVariables.TERMINAL}";
+              repeat = false;
+            };
+
+            # 唤醒 agent 应用 (eta)。Mod+A 在上游是空的: 内建 defaultKeybinds()
+            # (上游 src/config/keybind_parse.cpp) 没有 a 键, 上游 examples 与本仓
+            # config.toml 的 [keybinds] 也没有。入口的唯一开关是上方 let 的
+            # `agentEntry`, 这里不要再写第二份命令。
+            "Mod+A" = {
+              action = "spawn ${agentEntry}";
               repeat = false;
             };
 

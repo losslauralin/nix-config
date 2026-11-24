@@ -19,13 +19,15 @@ set -euo pipefail
 
 # 包表, 一行一个包, 五个字段用 | 分隔:
 #   包名 | GitHub 仓库 | asset 名正则 | 通道 | asset 名属性
-# 通道: stable = 只看 /releases/latest; any = 连预发布一起看 (axonhub 只发 rc, eta 5.x 全在
-#   rc)。同一个 repo 里可能还挂着别的产品的发布 —— eta 的 desktop-v* 就没有 eta-host-linux-x64
-#   —— 所以 any 通道不是"取列表第一条", 而是跳过 asset 名一条都对不上的 release。
+# 通道: stable = 只看 /releases/latest; any = 连预发布一起看 (axonhub 只发 rc, eta 两个
+#   rc)。同一个 repo 里可能还挂着别的产品的发布 —— eta 的 v* 没有
+#   eta-desktop-linux-x64.tar.gz, 而 desktop-v* 没有 eta-host-linux-x64 —— 所以 any 通道不是
+#   "取列表第一条", 而是跳过 asset 名一条都对不上的 release。
 # asset 名属性: 有值的包, 选中的 asset 文件名也写进那个属性 —— piliplus 的 URL 带构建号
 # (`+5655`), 从版本推不出来, 只能照抄上游文件名。正则都锚定结尾, 免得把 .sha256/.sig 挑进来。
 pkg_table='
-eta|0xfe-project/eta|^eta-host-linux-x64$|any|
+eta-host|0xfe-project/eta|^eta-host-linux-x64$|any|
+eta-desktop|0xfe-project/eta|^eta-desktop-linux-x64[.]tar[.]gz$|any|
 paseo-desktop|getpaseo/paseo|^Paseo-.*-amd64[.]deb$|stable|
 axonhub-desktop|looplj/axonhub|^axonhub-desktop-.*-linux-amd64[.]tar[.]gz$|any|
 mygo-music|egoist/mygo-music|^mygo-music-.*-linux-amd64[.]tar[.]gz$|stable|
@@ -148,7 +150,16 @@ update_one() { # <包名>; 结论写进 kind / detail
 	kind=failed
 
 	row=$(row_for "$name") || {
-		detail="不在 scripts/up-pkgs.sh 的包表里"
+		# 拆过的包 (eta -> eta-host + eta-desktop) 还按老名字给时, 表里查不到 —— 把前缀
+		# 对得上的名字报出来, 比一句"不在表里"有用。判据是"表里有以 <名字>- 开头的行",
+		# 不写死任何包名。
+		local near
+		near=$(table_names | awk -v p="$name-" 'index($0, p) == 1' | paste -sd ' ' -)
+		if [[ -n $near ]]; then
+			detail="不在 scripts/up-pkgs.sh 的包表里; $name 已经拆成: $near"
+		else
+			detail="不在 scripts/up-pkgs.sh 的包表里"
+		fi
 		return 0
 	}
 	IFS='|' read -r _ repo asset_re channel asset_attr <<<"$row"
@@ -189,7 +200,11 @@ update_one() { # <包名>; 结论写进 kind / detail
 		detail="$repo 没有可用的 release (通道 $channel)"
 		return 0
 	}
-	version=${tag#v}
+	# tag 到版本号: 剥到最后一个 `v` 后面的数字段 —— host 是 `v0.5.0-rc.5`, 桌面是
+	# `desktop-v0.1.0-rc.9` (发布种类的前缀在 tag 里, 见上游 docs/release.md)。
+	# `${tag#v}` 对后者原样不动, `##*v` 又会把 `v1.0.0-dev` 的 v 当分隔符, 所以按
+	# "v 后面跟数字" 找; 全不匹配 (上游改用别的 tag 形状) 时原样保留, 交给下面的比较去报。
+	version=$(sed -E 's/.*v([0-9].*)$/\1/' <<<"$tag")
 	meta=$(jq -c ".[$rel_idx]" <<<"$meta")
 
 	mapfile -t matched < <(jq -r '.assets[].name' <<<"$meta" | grep -E "$asset_re" || true)

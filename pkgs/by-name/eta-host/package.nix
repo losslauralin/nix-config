@@ -66,9 +66,11 @@ stdenv.mkDerivation (finalAttrs: {
       --suffix PATH : ${lib.makeBinPath [bash git gh curl]}
   '';
 
-  # `just up eta` 能推这个包: release asset 的 URL 带版本号, nix-update 改 version 与
-  # src 的 hash 就够 (图标已钉在固定 tag, 见上)。注意它推的是当时最新的 release ——
-  # 想把 eta 钉在 0.1.7 期间就别跑它。
+  # `just up eta-host` 推这个包: 走 scripts/up-pkgs.sh —— 拿 release 元数据里的
+  # `digest: sha256:` 换 hash, 不下载 asset。asset 名不带版本号 (`eta-host-linux-x64`),
+  # 由 any 通道在 v* 里挑带它的那条 release (同一 repo 还挂着 desktop-v* 的发布)。
+  # 图标钉在固定 tag (见上), 所以它不用跟着动。注意它推的是当时最新的 release ——
+  # 想把 eta 钉在某个 rc 期间就别跑它。
   passthru.updateScript = nix-update-script {};
 
   meta = {

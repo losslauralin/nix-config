@@ -81,7 +81,7 @@ An aspect is only *defined* when its file is imported by import-tree, and only *
 
 ## Rules
 
-- `/nix/store/**` is never evidence. `AGENTS.md`'s Hard Stop is authoritative; nothing here narrows it.
+- `/nix/store/**` is a build output, not a source — §"The Store Is Not A Source" in `AGENTS.md` says why; nothing here narrows it.
 - Never run a build-time-interpolated script inside the real home directory. `HOME=…` does not isolate a path Nix expanded at build time; run it in a copy or with a substituted home.
 - Interactive and privileged commands belong to the user. Builds and evaluation are fine; `just os-switch` is not.
 

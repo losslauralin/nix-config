@@ -8,26 +8,30 @@ Local namespace: **`lossilk`** (`modules/den/default.nix`).
 - **`docs/`** holds research. A claim from it is authoritative only once verified against live `modules/` and evaluation.
 - Upstream docs, READMEs and man pages describe upstream HEAD. The machine runs the revision in `flake.lock`; where the two disagree the pinned revision wins, and its own `--version` and schema output is the lookup.
 
-## Hard Stop: The Store Is Not A Source
+## The Store Is Not A Source
 
-Nothing is read out of `/nix/store/**` to answer a question: not listed,
-grepped, opened or searched, and not its materialized flake inputs either
-(`/nix/store/...-source`). A read by proxy is the same read — an eval or a build
-run *in order to see what a store path contains* is inspecting it.
+Nothing here is forbidden. The store is simply a bad place to look, for three
+reasons, and any one of them is enough:
 
-What that has never meant is that `nix` may not touch the store. A build writes
-there, `just verify-store` checks it, `just store-clean` collects it, and
-`just closure` / `just path` print paths out of it. Those are sanctioned: they
-treat the store as a system, and none of them hands you its contents as an
-answer. The question is what a command is *for*, not whether it mentions the
-store.
+- **It holds build output, not the declaration.** It is a snapshot of what
+  `package.nix` said when that path was realised; change one line of the
+  declaration and the path is a different tree. What you learn from it is about
+  one revision, and the next revision owes it nothing.
+- **What is in there is often not source.** A packaged tool arrives as a binary.
+  Its bytes are not an explanation of its behaviour — reading them is not reading
+  code, and disassembling is not a lookup. Ask the user before that (§Verification
+  Order), and expect the answer to be no.
+- **A flake input's copy answers for nobody.** An input is upstream code at a
+  revision `flake.lock` pins. Read it from upstream at that revision —
+  repository, release notes, test suite. The URL names the revision it answers
+  for; a store path names only a content hash.
 
-One read is carved out, and only where it applies: §Verification Order names the
-single boundary under which a **tool's own** source may be opened to settle how
-that tool behaves. A flake input's source is not that tool. The boundary is
-written there once, and nothing here restates it.
+So the point is not "never touch `/nix/store`". A question about this repo is
+answered by this repo, a question about upstream by upstream at its pinned
+revision, and a question about what a thing does by the thing itself — the store
+is none of those three.
 
-Three questions the ban is aimed at, and where each is answered instead:
+Three questions the store gets asked, and where each is answered instead:
 
 | Question | Answer it from |
 |---|---|
@@ -35,14 +39,12 @@ Three questions the ban is aimed at, and where each is answered instead:
 | What does a pinned input actually contain? | `https://raw.githubusercontent.com/<owner>/<repo>/<rev>/<path>`, `<rev>` from `flake.lock` — the URL names the revision it answers for, a store path carries only a content hash |
 | Did the build deliver what the derivation meant? | The artifact's own output: `nix log`, `nix build --rebuild`, the file's `--version` and `--help`. That is build output, not documentation |
 
-`rg` still carries `--glob '!/nix/store/**'` and still never roots at
-`/nix/store`: the glob costs nothing, and it catches a path that widens by
-accident.
+`rg` carries `--glob '!/nix/store/**'` and never roots there: the glob costs
+nothing and catches a path that widens by accident.
 
-A task whose answer *is* the contents of a store path: stop, say the repo forbids
-it, wait for the user. Evidence that came out of a store read is unusable — name
-which evidence, re-derive it another way, and do not carry the conclusion
-forward quietly.
+`nix` of course touches the store: a build writes there, `just verify-store`
+checks it, `just store-clean` collects it, `just closure` / `just path` print
+paths out of it. None of those is a lookup.
 
 ## Where Things Live
 
@@ -255,68 +257,34 @@ that change until the artifact proves it innocent. The eta 0.3.0 outage was a
 missing `dontStrip` in `pkgs/by-name/eta`, and the search for it went through
 the runtime's byte layout instead.
 
-**Authority** — which source settles the question. Research is just in time: a
-question belonging to a later step, or to a branch the user has not chosen,
-waits for that step or that choice.
+**Authority** — the cheapest source that actually answers it. The order is only
+roughly cheapest-first, and a later entry replaces an earlier one when it answers
+the whole question:
 
-0. **The thing itself**, before any source about it: the error text verbatim, and
-   the artifact's own account of itself — `--version`, `--help`, `nix log`, the
-   difference a `--rebuild` shows. It costs nothing, it cannot be out of date, and
-   it defines the question: a report about a missing file names the build it came
-   from, and that build is what `--version` answers in one word. Reading a
-   derivation's inputs to learn which revision is running is answering by
-   archaeology a question the program will simply tell you.
+- **The thing itself**: the error text verbatim, `nix log`, `--version`,
+  `--help`, what a `--rebuild` changes. One command, no ambiguity, and it defines
+  the question. A report about a missing file names the build it came from, and
+  `--version` names that build right back: deriving the running revision from
+  build inputs instead is archaeology spent on what the program would have said.
+- **This repo's own files**: the include site that reaches this host, the option
+  node the change sits on, the derivation phases that touch the file the build
+  delivers. It is in the repo, so the first suspect is also the cheapest source.
+- **Upstream at the revision `flake.lock` pins**: its repository, release notes,
+  tests. Not the store copy.
+- **The user**, for intent, preference, or a local fact they already hold. When
+  the next step depends on a choice they own, get that choice before building a
+  plan on top of it.
+- **A narrow eval**, when a fact cannot be read but can be computed: one
+  attribute, `--raw`, or a `-f` path into it, the smallest question that settles
+  it. Nix evaluates a great deal in ordinary use and that is not a defect; the
+  defect is evaluating the whole flake to re-confirm that nothing broke.
 
-1. **The module this repo owns**, read before anything upstream is opened: the
-   include site that reaches this host, the option node the change sits on, the
-   derivation phases that touch the file the build delivers. It is in the repo,
-   so the first suspect is also the cheapest source.
-2. **The implementation itself**, read before anything is run: a Nix module, a
-   `*.go` / `*.vala` file, and — for a packaged tool — the tool's own source as
-   it sits in the store. `nix-update` is a Python program under
-   `/nix/store/*-nix-update-*/`, and what `--version=skip` does is forty lines
-   of it. Reading costs nothing and answers exactly; a probe is a guess you paid
-   for.
-
-   This is the exception §Hard Stop points at, and its width is exactly this: the
-   read settles how **the tool behaves when this repo invokes it**. Two questions
-   sit outside it:
-
-   - **"It starts, but something is missing at runtime."** That is a question
-     about the artifact, so step 0 answers it. And when step 0 shows the running
-     build is not the build you are reading, the revision question ends there
-     instead of becoming a hunt through build inputs.
-   - **A flake input.** An input is upstream code this repo consumes at a
-     revision `flake.lock` pins, so it is read from upstream at that revision
-     (its repository, its release notes, its test suite), never out of the store
-     copy. The test: settling "how does `nix-update` treat an asset name" needs
-     `nix-update`; settling "how does import-tree walk a directory" is an input's
-     question, and den, import-tree and nixpkgs are answered from upstream.
-
-   Using the store to learn a thing's provenance — which derivation produced it,
-   what it was built from — is not this exception: its purpose is to describe the
-   artifact, and step 0 lets the artifact describe itself. Printing a path the
-   store already names (`just path`, `just closure`) stays sanctioned; walking
-   back from a path to its build inputs is the archaeology step 0 replaces.
-
-3. **Docs and option metadata**: den docs, `nh search options` /
-   `nh search packages`, upstream README and man pages.
-4. **The user**, for intent, preference, or a local fact they already hold. When
-   the next step depends on a choice they own, get that choice before building a
-   plan on top of it.
-5. **A narrow eval**, when a fact cannot be read but can be computed: one
-   attribute, `--raw` or a `-f` path into it, the smallest question that settles
-   it. Nix evaluates a great deal in ordinary use and that is not a defect; the
-   defect is evaluating the whole flake to re-confirm that nothing broke.
-
-**Cost decides the method.** The cheapest step that settles it wins, and the list
-above is that ladder: what the thing says about itself, then one line of source,
-then one `grep`, then one sentence of documentation — running something comes
-after all four. Downloading gigabytes, decompiling a binary, following a store
-path to its derivation, or evaluating every host to settle a few-line question is
-not diligence — it is the failure this section exists to prevent. None of these
-run without the user's explicit approval, quoted in advance with the traffic and
-the time it will take:
+**The test is cost, and there is one test.** A download, a disassembly, a
+whole-flake eval, or walking a store path back to its build inputs never answers
+anything a few commands or one search would have answered. That is the whole
+rule — it is not diligence to pay for a question cheaply settled, it is how the
+question gets lost. None of these run without the user's explicit approval,
+quoted in advance with the traffic and the time it will take:
 
 - `nix-update` (including `--version=skip`), `nix-build` on the system, any
   `nix-prefetch-*`;
@@ -336,7 +304,6 @@ source archaeology while `--version` closes it in one line.
 cause someone handed you are all suspects; the question is that the wanted
 behaviour does not happen. When a suspect falls, go back to the question rather
 than testing the next suspect.
-
 
 Verification is narrow and once per turn: `git diff`, `grep`, `nixfmt --check`,
 `bash -n`, one attribute read back. A dig that ends in "most likely" has answered

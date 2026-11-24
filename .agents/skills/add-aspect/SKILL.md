@@ -71,8 +71,8 @@ tree evaluated once by that owner.
 ## Stop Rules
 
 - If a task's answer would be the contents of a `/nix/store/**` path, stop and
-  wait for user direction. `AGENTS.md` §Hard Stop owns that rule; nothing here
-  narrows or restates it.
+  wait for user direction. §"The Store Is Not A Source" in `AGENTS.md` owns that
+  rule; nothing here narrows or restates it.
 - If evidence already came out of a store read, name it as unusable and
   re-derive it another way instead of building on it.
 - If package or option lookup cannot be answered by `nh search` or the user, ask rather than guessing.

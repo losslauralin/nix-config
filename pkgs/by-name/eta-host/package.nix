@@ -58,7 +58,10 @@ stdenv.mkDerivation (finalAttrs: {
 
   installPhase = ''
     install -Dm755 $src $out/libexec/eta/eta-host
-    install -Dm644 $logo $out/share/icons/hicolor/1024x1024/apps/eta.png
+    # hicolor index.theme 到 512x512@2/apps (= 1024px) 为止, 不认 1024x1024/apps;
+    # 两档同装, 保证 Eta PWA (icon = "eta") 在 launcher 里正常显示图标。
+    install -Dm644 $logo $out/share/icons/hicolor/512x512@2/apps/eta.png
+    install -Dm644 $logo $out/share/icons/hicolor/512x512/apps/eta.png
 
     # agent 的 bash / git / gh 从 PATH 找: host 把这份 PATH 记进它拉起的东西
     # (会话的工具、daemon 的环境), 缺了就是会话里跑不了 git。

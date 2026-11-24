@@ -122,10 +122,10 @@ def main() -> int:
         has_1024 = any("hicolor/1024x1024/apps" in line for _, line in code_lines)
         has_512_2x = any("hicolor/512x512@2/apps" in line for _, line in code_lines)
         if has_1024 and not has_512_2x:
-            add_warn(
+            add_error(
                 "hicolor-1024",
                 rel,
-                "仅安装 hicolor/1024x1024/apps（hicolor index.theme 未声明该档），应同时安装 512x512@2/apps",
+                "仅安装 hicolor/1024x1024/apps（hicolor index.theme 未声明该档），应安装 512x512@2/apps 与 512x512/apps",
             )
 
     for stale in sorted(up_table - actual_pkgs):

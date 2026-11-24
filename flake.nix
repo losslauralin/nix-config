@@ -53,6 +53,7 @@
         };
       };
     };
+    luciole.url = "github:noctalia-dev/luciole";
     nix-alien = {
       url = "github:thiagokokada/nix-alien";
       inputs = {

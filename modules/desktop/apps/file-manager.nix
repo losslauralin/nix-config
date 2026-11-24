@@ -13,12 +13,15 @@
 {inputs, ...}: {
   # luciole 不在 nixpkgs (2026-11 核过 nixos-unstable 与本机 pin), 上游自带 flake。
   #
-  # 这里**故意不写** `inputs.nixpkgs.follows`: 上游的预编译产物挂在 noctalia 的
-  # cachix 上 (modules/nix/default.nix 里那个 substituter), 而覆盖它的任何一个
-  # input 都会改变派生哈希、造成缓存不命中, 于是只能本地编 C++/meson 整套 ——
-  # 上游 docs/user/installation.md 的 "Binary cache" 一节明写这条。代价: lock 里
-  # 多一个 luciole 自己的 nixpkgs 节点。
-  flake-file.inputs.luciole.url = "github:noctalia-dev/luciole";
+  # 钉 `cachix` 分支而不是 `main`: 上游 docs/user/installation.md 的 "Binary
+  # cache" 一节说跟 main 可能拉到 CI 还没缓存的 commit, 而 cachix 分支永远指向
+  # 最后一个已缓存的 commit。
+  #
+  # 这里也**故意不写** `inputs.nixpkgs.follows`: 覆盖它的任何一个 input 都会改变
+  # 派生哈希、造成缓存不命中, 于是只能本地编 C++/meson 整套。两种 miss 是同一件
+  # 事的两面 (follows 改哈希, main 拉未缓存的 commit), 都会让 modules/nix/default.nix
+  # 里那个 noctalia substituter 白挂。代价: lock 里多一个 luciole 自己的 nixpkgs 节点。
+  flake-file.inputs.luciole.url = "github:noctalia-dev/luciole/cachix";
 
   lossilk.desktop._.apps._.file-manager = {
     # 走官方 NixOS 模块: 它把包系统级装好, 包里带 desktop entry 与

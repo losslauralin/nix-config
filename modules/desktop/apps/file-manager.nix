@@ -32,15 +32,22 @@
 
       programs.luciole.enable = true;
 
-      # 文件选择器: 后端要出现在 extraPortals 里才算注册。本机会话的 portal 配置来自
-      # xdg-desktop-portal-umbriel, 它的 umbriel-portals.conf 已经把 FileChooser 排在
-      # luciole 前面、gtk 兜底 (见 desktop/apps/obs-studio.nix 的采集路径注释), 所以
-      # 这里只登记后端, 不写 xdg.portal.config.* —— 写了就是和那份配置抢。
+      # 文件选择器: 后端进 extraPortals 才算注册, 但注册不等于被选中 —— 选谁由会话的
+      # portals.conf 决定, 上游 installation.md 明写 "Luciole's modules do not select the
+      # file picker automatically"。
+      # 本机 umbriel 会话生效的是 /etc/xdg/xdg-desktop-portal/umbriel-portals.conf, 由
+      # inputs.umbriel 的 nixos 模块写 (只有 default=umbriel;gtk); umbriel 包自带的
+      # share/xdg-desktop-portal/umbriel-portals.conf 里那行 FileChooser=luciole;gtk 被它
+      # 整块盖掉 —— /etc/xdg 优先级更高, 桌面专属文件只取首个存在的、不与包内那份合并
+      # (同一机制见 compositor/umbriel.nix 顶部的 config.toml 说明)。所以这里补上那一个
+      # 键, 跟 umbriel 模块写的 attrset 合并进同一个文件, 而不是另写一份 config。
+      # luciole 排首位、gtk 兜底: luciole 缺失或起不来时对话框仍然有。
       # 取 config.programs.luciole.package 而不是 flake 里那个默认包: 注册的后端要与
       # 实际装的包同源, 有人覆盖 programs.luciole.package 时两者不会分叉。
       # 注意: xdg.portal 会把 extraPortals 也塞进 systemPackages, 所以 luciole 在
       # 那里面出现两次 —— 两份是同一条 store path, buildEnv 折叠, 不是重复安装。
       xdg.portal.extraPortals = [config.programs.luciole.package];
+      xdg.portal.config.umbriel."org.freedesktop.impl.portal.FileChooser" = ["luciole" "gtk"];
 
       # gvfs 提供 `trash://` 和网络位置的 GIO 模块; 缺它时回收站报"不支持该操作",
       # 远程目录也列不出来 —— luciole 走的就是 GIO, 官方文档也要求单独开它。

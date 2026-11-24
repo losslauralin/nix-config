@@ -51,13 +51,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "paseo-desktop";
-  version = "0.17.3";
+  version = "0.17.4";
 
   src = fetchurl {
     # tag 带 v 前缀, 文件名里没有: 升版本时以 skill 的方式确认 asset 名,
     #   gh release view v<版本> --repo getpaseo/paseo --json assets --jq '.assets[].name'
     url = "https://github.com/getpaseo/paseo/releases/download/v${finalAttrs.version}/Paseo-${finalAttrs.version}-amd64.deb";
-    hash = "sha256-eNrf8SgXq6kghMStQSqhee08kTTBqaFCUlYm5uv1YE8=";
+    hash = "sha256-xy6mvIC25mxUxn6QYPZ1pAv2B92Z8KBOXnw50B0o/Pk=";
   };
 
   nativeBuildInputs = [

@@ -130,25 +130,16 @@
       # 也不需要 nvidia_uvm (CUDA 用, 保持 nixpkgs 的 stage-2 softdep 加载)。GSP 固件随 hardware.firmware 进 initrd。
       boot.initrd.kernelModules = ["nvidia" "nvidia_modeset" "nvidia_drm"];
 
-      # 光把 nvidia KMS 提前还不够: simpledrm 是平台驱动, 仍先注册, 于是开机头两秒有两个
-      # DRM 设备, 且先出现的那个会在使用者手里被拔掉。实测时序 (journalctl -b -1 -o short-precise):
-      #   01:32:44.109 simpledrm 注册在 minor 0 —— /dev/dri/card0, 也就是固件帧缓冲
-      #   01:32:44.172 plymouth 启动, 落在窗口内 63 ms
-      #   01:32:46.367 nvidia-drm 才注册在 minor 1 —— /dev/dri/card1, 而 card0 此后消失
-      #                (现在 /dev/dri 里只剩 card1; 内核没打印 simpledrm 的移除)
-      # 窗口内拿到 card0 的程序用的是固件模式与步长, 之后设备被热拔, 画面停在半截/花屏:
-      # 这是已知的问题形态, 见 Ubuntu LP #2060268 (2024-04-05, "the phantom monitor is
-      # /dev/dri/card0 which is still controlled by simpledrm, while Nvidia uses
-      # /dev/dri/card1") 与 LP #2115451 (2025-06-26, 登录界面先在 simpledrm 上起来,
-      # 一两秒后显卡被换成真驱动 → 冻结)。greetd 不在此列: 它比 nvidia-drm 晚 5 秒起,
-      # 25 次开机的间隔都是 5-11 秒, 从没进过窗口; 卡在窗口里的是 plymouth。
-      #
-      # 所以挡掉 simpledrm 本身, 让开机全程只有一个 DRM 设备。名字取自现跑内核
-      # (6.18.63 的 /proc/kallsyms: __initcall__kmod_simpledrm__1040_946_simpledrm_platform_driver_init6),
-      # 它在本机是内建 (CONFIG_DRM_SIMPLEDRM=y, /proc/config.gz)。代价: 固件帧缓冲不再出现,
-      # 万一 nvidia 驱动起不来就没有图形控制台可看 —— nvidia KMS 已在 initrd 里, 这个风险与现状同级。
-      # 退回一行: 删掉下面这行即可。
-      boot.kernelParams = ["initcall_blacklist=simpledrm_platform_driver_init"];
+      # 不屏蔽 simpledrm。2026-11-24 加过 initcall_blacklist=simpledrm_platform_driver_init,
+      # 当天撤回: 它既不缩短黑屏, 还多出两秒黑屏 (boot 0 与 -5/-6 对照, journalctl -b -o short-monotonic):
+      #   屏蔽时: 第一个 DRM 设备 4.497 s (nvidia 探测 1.75 s), LUKS 却在 2.701～4.087 s 就解完了 ——
+      #           解锁全程屏幕上没有可画的东西, plymouth 到 4.41 s 才初始化主题。
+      #   不屏蔽: 2.206 s simpledrm 就是 card0, 解锁期间 splash 在场。
+      #   两段黑屏的时间不受它影响: plymouth 退出 → greeter 首帧 5.97 s (屏蔽) vs 5.98 / 5.94 s
+      #   (不屏蔽), 主导项是 greetd 自己的启动 3.9 s + greeter 会话 1.9 s, 与 simpledrm 无关。
+      # 代价仍是那个已知窗口: 2.2～4.5 s plymouth 画在 simpledrm 上, nvidia-drm 一注册 simpledrm
+      # 就被拔掉 (LP #2060268 / #2115451), 画面可能冻一下再重画。greeter 的 compositor 13.6 s 才起,
+      # 不在窗口内, 冻结只落在 splash 上。
 
       # TPM2 免密解锁的另一半 (crypttab 那半在 ./_disko.nix)。
       # nixpkgs 只在 boot.initrd.systemd.tpm2.enable 为 true 时把 token 插件

@@ -48,10 +48,9 @@ _: {
     host,
     ...
   }: {
-    # nixpkgs services.greetd 默认 Type=idle (原为防 TUI greeter 被开机日志刷屏),
-    # 会把 greeter 拖到 NetworkManager-wait-online / tailscaled 等全部收尾后才拉起
-    # (本机实测白等 ~3.9 s)。Noctalia Greeter 是独立 DRM 图形会话, 改 simple 在
-    # systemd-user-sessions.service 就绪后立即启动。
+    # nixpkgs 的 services.greetd 默认使用 Type=idle，防止字符界面登录器被开机日志覆盖。
+    # 该设置会让 greetd 等待 NetworkManager-wait-online 和 tailscaled 完成，本机实测延迟约 3.9 秒。
+    # Noctalia Greeter 运行在独立 DRM 会话中，改为 simple 后会在 systemd-user-sessions.service 就绪时立即启动。
     systemd.services.greetd.serviceConfig.Type = lib.mkForce "simple";
 
     services.displayManager.noctalia-greeter = {

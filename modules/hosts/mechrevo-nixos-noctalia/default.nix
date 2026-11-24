@@ -85,7 +85,7 @@
       desktop._.localsend
       gaming._.max
       security._.sops
-      system._.boot._.quiet # 静默启动 (不启 Plymouth)
+      system._.boot._.quiet # 静默启动，不启用 Plymouth
       system._.filesystems._.ntfs # Windows 数据盘按需挂载支持
       system._.nix-ld # 通用 Linux 二进制 (npm/bun 全局装的 CLI) 的运行垫片
       system._.peripherals._.bluetooth # 真机蓝牙外设支持
@@ -127,10 +127,9 @@
       # 也不需要 nvidia_uvm (CUDA 用, 保持 nixpkgs 的 stage-2 softdep 加载)。GSP 固件随 hardware.firmware 进 initrd。
       boot.initrd.kernelModules = ["nvidia" "nvidia_modeset" "nvidia_drm"];
 
-      # 屏蔽固件 simpledrm，开机全程只留单个 DRM 设备 (nvidia-drm card0)，
-      # 避免 simpledrm 先注册 card0 又在 nvidia-drm 初始化时热拔（2315a94, LP #2060268 / #2115451）。
-      # 本机实测：/dev/dri 仅 card0、DRIVER=nvidia、fb0/name=nvidia-drmdrmfb。
-      # 退回一行：删掉下面这行即可。
+      # 禁用固件 simpledrm，避免它在 nvidia-drm 初始化时被热拔出导致花屏。
+      # 禁用后系统只注册单个 DRM 设备 nvidia-drm，/dev/dri 下只有 card0，fb0 为 nvidia-drmdrmfb。
+      # 参考提交 2315a94 以及 Launchpad 缺陷 2060268 和 2115451。
       boot.kernelParams = ["initcall_blacklist=simpledrm_platform_driver_init"];
 
       # TPM2 免密解锁的另一半 (crypttab 那半在 ./_disko.nix)。

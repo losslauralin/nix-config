@@ -9,13 +9,9 @@
 # service 的 HOME 就是 /home/loss, 所以不需要 StateDirectory, 也不要改成
 # /var/lib/eta 那种系统服务 —— 那是另一份数据, 不是这一份。
 #
-# 绑 tailscale, 不绑 127.0.0.1: 手机和别的机器要连进来, 而回环地址在它们那边
-# 指的是它们自己。绑非回环地址时 host 自己会开 token 门 (默认 <数据目录>/
-# access-token, 首次启动生成), 所以这不是裸奔, 不必另加 --token-file。
-#
-# 代价 (v0.5.0-rc.5 apps/eta/src/main.ts): tailscale 没登录、还没拿到 tailnet 地址
-# 时, host 解析 --host tailscale 就 exit 2, 于是 Restart=on-failure 每 3 秒重来,
-# 直到 tailscaled 起来。开机时 After 只等 network-online.target, 这段重试是常态。
+# 监听 127.0.0.1: 本机自用, 不需要手机或别的机器连进来。绑非 loopback 时 host
+# 自己会开 token 门 (默认 <数据目录>/access-token, 首次启动生成), 本机自用不
+# 需要这一层。要跨机器用再改 ExecStart, 那属于使用者的选择。
 #
 # 桌面客户端是另一半 (desktop.nix): 它自己不跑 host, 连的就是这里的 8787。
 {inputs, ...}: {
@@ -35,7 +31,7 @@
         After = ["network-online.target"];
       };
       Service = {
-        ExecStart = "${eta}/bin/eta-host --host tailscale --port 8787";
+        ExecStart = "${eta}/bin/eta-host --host 127.0.0.1 --port 8787";
         # systemd 不吃 shell 的 PATH: 用户 profile (claude/codex/pi 那些) 和
         # agent 要用的 git/gh 都得显式给。
         Environment = [

@@ -22,9 +22,10 @@ treat the store as a system, and none of them hands you its contents as an
 answer. The question is what a command is *for*, not whether it mentions the
 store.
 
-One read is carved out, and only where it applies: §Verification Order lets you
-open a **tool's own** source out of the store to settle how that tool behaves. A
-flake input's source is not that tool.
+One read is carved out, and only where it applies: §Verification Order names the
+single boundary under which a **tool's own** source may be opened to settle how
+that tool behaves. A flake input's source is not that tool. The boundary is
+written there once, and nothing here restates it.
 
 Three questions the ban is aimed at, and where each is answered instead:
 
@@ -258,6 +259,14 @@ the runtime's byte layout instead.
 question belonging to a later step, or to a branch the user has not chosen,
 waits for that step or that choice.
 
+0. **The thing itself**, before any source about it: the error text verbatim, and
+   the artifact's own account of itself — `--version`, `--help`, `nix log`, the
+   difference a `--rebuild` shows. It costs nothing, it cannot be out of date, and
+   it defines the question: a report about a missing file names the build it came
+   from, and that build is what `--version` answers in one word. Reading a
+   derivation's inputs to learn which revision is running is answering by
+   archaeology a question the program will simply tell you.
+
 1. **The module this repo owns**, read before anything upstream is opened: the
    include site that reaches this host, the option node the change sits on, the
    derivation phases that touch the file the build delivers. It is in the repo,
@@ -269,14 +278,25 @@ waits for that step or that choice.
    of it. Reading costs nothing and answers exactly; a probe is a guess you paid
    for.
 
-   This is the exception §Hard Stop names, and its width is exactly this: the
-   read settles how **that tool itself** behaves when this repo invokes it. A
-   **flake input** is not that tool — an input is upstream code this repo
-   consumes at a revision `flake.lock` pins, so it is read from upstream at that
-   revision (its repository, its release notes, its test suite), never out of the
-   store copy. The test: settling "how does `nix-update` treat an asset name"
-   needs `nix-update`; settling "how does import-tree walk a directory" is an
-   input's question, and den, import-tree and nixpkgs are answered from upstream.
+   This is the exception §Hard Stop points at, and its width is exactly this: the
+   read settles how **the tool behaves when this repo invokes it**. Two questions
+   sit outside it:
+
+   - **"It starts, but something is missing at runtime."** That is a question
+     about the artifact, so step 0 answers it. And when step 0 shows the running
+     build is not the build you are reading, the revision question ends there
+     instead of becoming a hunt through build inputs.
+   - **A flake input.** An input is upstream code this repo consumes at a
+     revision `flake.lock` pins, so it is read from upstream at that revision
+     (its repository, its release notes, its test suite), never out of the store
+     copy. The test: settling "how does `nix-update` treat an asset name" needs
+     `nix-update`; settling "how does import-tree walk a directory" is an input's
+     question, and den, import-tree and nixpkgs are answered from upstream.
+
+   Following a store path back to its derivation or its references
+   (`nix-store -q --deriver`, `nix-store -q --references`) is not this
+   exception: it reads the store to learn a thing's provenance, and step 0 asks
+   the thing itself.
 
 3. **Docs and option metadata**: den docs, `nh search options` /
    `nh search packages`, upstream README and man pages.
@@ -288,12 +308,14 @@ waits for that step or that choice.
    it. Nix evaluates a great deal in ordinary use and that is not a defect; the
    defect is evaluating the whole flake to re-confirm that nothing broke.
 
-**Cost decides the method.** A question answerable by one line of source, one
-`grep`, or one sentence of documentation is never answered by running something.
-Downloading gigabytes, decompiling a binary, or evaluating every host to settle a
-few-line question is not diligence — it is the failure this section exists to
-prevent. None of these run without the user's explicit approval, quoted in
-advance with the traffic and the time it will take:
+**Cost decides the method.** The cheapest step that settles it wins, and the list
+above is that ladder: what the thing says about itself, then one line of source,
+then one `grep`, then one sentence of documentation — running something comes
+after all four. Downloading gigabytes, decompiling a binary, following a store
+path to its derivation, or evaluating every host to settle a few-line question is
+not diligence — it is the failure this section exists to prevent. None of these
+run without the user's explicit approval, quoted in advance with the traffic and
+the time it will take:
 
 - `nix-update` (including `--version=skip`), `nix-build` on the system, any
   `nix-prefetch-*`;
@@ -302,6 +324,18 @@ advance with the traffic and the time it will take:
 - `nix eval --apply builtins.attrNames` over `nixosConfigurations` or
   `packages`: the whole flake, minutes of CPU, to print a list the tree already
   shows.
+
+**One answer ends it.** The first evidence that settles the question stops the
+investigation: before taking a further step, say what more that step would answer
+— if you cannot, you are done. Digging past the answer does not cost time, it
+costs the question, because a report about a missing file will feed a day of
+source archaeology while `--version` closes it in one line.
+
+**A hypothesis is not the question.** The error text, your own guess and a root
+cause someone handed you are all suspects; the question is that the wanted
+behaviour does not happen. When a suspect falls, go back to the question rather
+than testing the next suspect.
+
 
 Verification is narrow and once per turn: `git diff`, `grep`, `nixfmt --check`,
 `bash -n`, one attribute read back. A dig that ends in "most likely" has answered

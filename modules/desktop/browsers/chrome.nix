@@ -26,11 +26,15 @@
     lib,
     host,
     ...
-  }: {
-    home.packages = [
-      (pkgs.google-chrome.override {
-        commandLineArgs = lib.optionalString ((host.gpu.vaapi or null) == "nvidia") "--enable-features=VaapiOnNvidiaGPUs";
-      })
-    ];
+  }: let
+    chromePkg = pkgs.google-chrome.override {
+      commandLineArgs = lib.optionalString ((host.gpu.vaapi or null) == "nvidia") "--enable-features=VaapiOnNvidiaGPUs";
+    };
+  in {
+    home.packages = [chromePkg];
+
+    # 由浏览器切面自己导出 BROWSER seam，复用上方带 VA-API override 的同一份 derivation
+    # (避免另引 pkgs.google-chrome 在 store 多解包一份并丢掉 VaapiOnNvidiaGPUs)。
+    home.sessionVariables.BROWSER = lib.mkDefault (lib.getExe chromePkg);
   };
 }

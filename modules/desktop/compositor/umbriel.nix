@@ -76,6 +76,7 @@
     homeManager = {
       lib,
       config,
+      osConfig ? {},
       pkgs,
       host,
       ...
@@ -96,19 +97,58 @@
           else "always";
       };
 
-      # ── agent 应用的入口: 全仓唯一的开关 (Mod+A 起的就是这一行) ──────────────
-      # 真源是 pwa 切面那条桌面条目的 exec (modules/ai/eta/pwa.nix): 它已经是完整
-      # 命令 —— chrome 的绝对路径 (${config.home.profileDirectory}/bin/..., 带
-      # vaapi 开关、已在 store 里那份), --app URL, --class=Eta 和独立的
-      # --user-data-dir。这里不再抄第二份, 换入口/换命令只改 pwa.nix 一处。
-      #
-      # `or` 是给「没挂 pwa 切面」的存档配置兜底: 那时键起的是同一个 URL 的 app
-      # 窗口, 只差 chrome 走 PATH 与默认 profile。
-      agentEntry =
-        config.xdg.desktopEntries.eta.exec
-        or "google-chrome-stable --app=http://127.0.0.1:8787 --class=Eta";
+      # 收集当前宿主与用户已安装包暴露的可执行程序名, 供下方 keybinds 断言核对。
+      allPkgs = (osConfig.environment.systemPackages or []) ++ config.home.packages;
+      installedPrograms = lib.unique (
+        lib.concatLists (
+          map (
+            p:
+              (lib.optional (p ? meta && p.meta ? mainProgram) p.meta.mainProgram)
+              ++ (lib.optional (p ? pname) p.pname)
+          )
+          allPkgs
+        )
+      );
+
+      profileBinPrefix = "${config.home.profileDirectory}/bin/";
+      spawnCommandOf = binding: let
+        act =
+          if builtins.isAttrs binding
+          then binding.action or ""
+          else binding;
+      in
+        if lib.hasPrefix "spawn " act
+        then builtins.head (lib.splitString " " (lib.removePrefix "spawn " act))
+        else null;
+
+      spawnTargetExists = cmd:
+        if lib.hasPrefix "/nix/store/" cmd
+        then true
+        else if lib.hasPrefix profileBinPrefix cmd
+        then builtins.elem (lib.removePrefix profileBinPrefix cmd) installedPrograms
+        else builtins.elem cmd installedPrograms;
+
+      brokenSpawnKeybinds = lib.filterAttrs (
+        _: binding: let
+          cmd = spawnCommandOf binding;
+        in
+          cmd != null && !(spawnTargetExists cmd)
+      ) (config.programs.umbriel.settings.keybinds or {});
     in {
       imports = [inputs.umbriel.homeModules.default];
+
+      # 原生 HM 断言: 校验所有合并后的 `spawn <cmd>` 键位指向真实存在的可执行文件
+      # (无论是来自本切面还是桌面 glue 切面), 防止跨切面改名或删包后留下死键。
+      assertions = [
+        {
+          assertion = brokenSpawnKeybinds == {};
+          message = "programs.umbriel.settings.keybinds 包含找不到的 spawn 命令: ${
+            lib.concatStringsSep ", " (
+              lib.mapAttrsToList (chord: b: "${chord} -> ${spawnCommandOf b}") brokenSpawnKeybinds
+            )
+          }";
+        }
+      ];
 
       # 上游 HM 模块的 config 段是 `lib.mkIf cfg.enable` —— 不打开就不会
       # 生成 config.toml, 也不会装包。NixOS 侧已经装过同一个包, 这里只是
@@ -135,11 +175,8 @@
       programs.umbriel.settings = {
         # 模板: 本切面旁边的 config.toml (上游 examples/config.toml 的副本)。
         # 下面各项覆盖它。列宽默认已在模板里删掉, 见该文件的 `# local:` 处。
+        # Noctalia 路线的 autostart 与 IPC 键位归属 glue 切面 (desktop/umbriel-noctalia-desktop.nix)。
         include.files = [./umbriel/config.toml];
-
-        # 模板里的 `autostart = []`, 不会拉起 shell —— 没有 Noctalia
-        # 就没有 bar / 壁纸 / launcher, 屏幕上只有空 workspace 的背景色。
-        general.autostart = ["noctalia"];
 
         # 插入外接鼠标后关掉触控板, 拔掉自动恢复 (libinput 自己管这个状态, 不需要
         # 额外 udev 规则或脚本)。触控板是笔记本硬件, 但键名是 Umbriel 的通用输入选项
@@ -157,24 +194,10 @@
           then {}
           else lib.mapAttrs mkOutput host.displays;
 
-        # 表按 chord 合并, 所以这里只列需要覆盖/新增的键。
+        # 表按 chord 合并。本切面只放 compositor 通用键位与按 seam 门控的可选应用键位;
+        # Noctalia shell 的 IPC 键位由 desktop/umbriel-noctalia-desktop.nix 注入。
         keybinds =
           {
-            # 模板里绑的是 kitty, 本机终端是 foot (见 glue 的 TERMINAL)。
-            "Mod+Return" = {
-              action = "spawn ${config.home.sessionVariables.TERMINAL}";
-              repeat = false;
-            };
-
-            # 唤醒 agent 应用 (eta)。Mod+A 在上游是空的: 内建 defaultKeybinds()
-            # (上游 src/config/keybind_parse.cpp) 没有 a 键, 上游 examples 与本仓
-            # config.toml 的 [keybinds] 也没有。入口的唯一开关是上方 let 的
-            # `agentEntry`, 这里不要再写第二份命令。
-            "Mod+A" = {
-              action = "spawn ${agentEntry}";
-              repeat = false;
-            };
-
             # --- 仓库惯例 (沿用 niri 时代的键位; 只补内建/examples 都没有的) ------
             "Mod+C" = "column-center";
 
@@ -222,88 +245,15 @@
               action = "session-quit";
               repeat = false;
             };
-
-            # --- Noctalia shell IPC (上游 examples 一条都没绑) --------------------
-            # 面板 id 以 `noctalia msg panel-open <错 id>` 的报错列表为准:
-            # clipboard, control-center, launcher, polkit, session, setup-wizard,
-            # test, tray-drawer, wallpaper.
-            "Mod+S" = {
-              action = "spawn noctalia msg panel-toggle control-center";
-              repeat = false;
-            };
-            "Mod+V" = {
-              action = "spawn noctalia msg panel-toggle clipboard";
-              repeat = false;
-            };
-            "Mod+X" = {
-              action = "spawn noctalia msg panel-toggle session";
-              repeat = false;
-            };
-            # Mod+O 保持模板的 column-toggle-tabbed (建/拆 tab 组); 概览改到 Mod+W,
-            # niri 时代专门给 shell 留的键 (见 35f94b2 里的避让注释)。
-            "Mod+Shift+S" = {
-              action = "spawn noctalia msg settings-toggle";
-              repeat = false;
-            };
-            "Mod+Alt+L" = {
-              action = "spawn noctalia msg session lock";
-              repeat = false;
-            };
-
-            # 截图走 Noctalia (自带选区/标注), 不装 grim/slurp。
-            "Print" = {
-              action = "spawn noctalia msg screenshot-region";
-              repeat = false;
-            };
-            "Shift+Print" = {
-              action = "spawn noctalia msg screenshot-fullscreen";
-              repeat = false;
-            };
-
-            # --- 音量 / 亮度 / 媒体键 --------------------------------------------
-            # 走 Noctalia IPC 而不是文档示例里的 wpctl/brightnessctl/playerctl:
-            # 本机只装了 wpctl, 而且 Noctalia 会顺带画 OSD。
-            # allow_when_locked: 锁屏下仍要能调音量/亮度 (上游 keybinds 文档推荐)。
-            "XF86AudioRaiseVolume" = {
-              action = "spawn noctalia msg volume-up";
-              allow_when_locked = true;
-            };
-            "XF86AudioLowerVolume" = {
-              action = "spawn noctalia msg volume-down";
-              allow_when_locked = true;
-            };
-            "XF86AudioMute" = {
-              action = "spawn noctalia msg volume-mute";
-              allow_when_locked = true;
-            };
-            "XF86AudioMicMute" = {
-              action = "spawn noctalia msg mic-mute";
-              allow_when_locked = true;
-            };
-            "XF86MonBrightnessUp" = {
-              action = "spawn noctalia msg brightness-up";
-              allow_when_locked = true;
-            };
-            "XF86MonBrightnessDown" = {
-              action = "spawn noctalia msg brightness-down";
-              allow_when_locked = true;
-            };
-            "XF86AudioPlay" = {
-              action = "spawn noctalia msg media toggle";
-              repeat = false;
-            };
-            "XF86AudioNext" = {
-              action = "spawn noctalia msg media next";
-              repeat = false;
-            };
-            "XF86AudioPrev" = {
-              action = "spawn noctalia msg media previous";
+          }
+          # --- 可选应用 seam 键位 (宿主装了对应切面才绑键, 缺省不留死键) ------------
+          // lib.optionalAttrs (config.home.sessionVariables ? TERMINAL) {
+            # 模板里绑的是 kitty; 终端切面 (如 foot) 导出 TERMINAL seam。
+            "Mod+Return" = {
+              action = "spawn ${config.home.sessionVariables.TERMINAL}";
               repeat = false;
             };
           }
-          # 浏览器 / 文件管理器是路线侧可选的可执行 seam (BROWSER 由 glue 导出,
-          # FILE_MANAGER 由 file-manager 切面导出)。seam 缺失时**不绑键**,
-          # 而不是让 compositor 切面的求值失败。
           // lib.optionalAttrs (config.home.sessionVariables ? BROWSER) {
             "Mod+B" = {
               action = "spawn ${config.home.sessionVariables.BROWSER}";
@@ -314,6 +264,15 @@
             # 上游 Mod+P 是 window-toggle-pinned, 所以文件管理器换到 Mod+E。
             "Mod+E" = {
               action = "spawn ${config.home.sessionVariables.FILE_MANAGER}";
+              repeat = false;
+            };
+          }
+          // lib.optionalAttrs (config.xdg.desktopEntries ? eta) {
+            # 唤醒 agent 应用 (eta PWA)。Mod+A 在上游内建表与模板均为空;
+            # 真源是 modules/ai/eta/pwa.nix 的 xdg.desktopEntries.eta.exec,
+            # 未挂 eta PWA 切面的宿主不绑此键。
+            "Mod+A" = {
+              action = "spawn ${config.xdg.desktopEntries.eta.exec}";
               repeat = false;
             };
           };

@@ -1,5 +1,9 @@
 {
   lossilk.desktop._.terminals._.foot.homeManager = {
+    config,
+    lib,
+    ...
+  }: {
     programs.foot = {
       enable = true;
       settings = {
@@ -24,5 +28,8 @@
         scrollback.lines = 50000;
       };
     };
+
+    # 由终端切面自己导出 TERMINAL seam，跟随 programs.foot.package 走。
+    home.sessionVariables.TERMINAL = lib.mkDefault (lib.getExe config.programs.foot.package);
   };
 }

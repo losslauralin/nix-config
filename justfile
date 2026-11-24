@@ -123,6 +123,31 @@ verify-fast *args:
 verify-den:
     nix build --no-link .#checks.x86_64-linux.den-invariants
 
+# 泛化评估指定宿主的全部原生 NixOS + Home Manager assertions (不硬编码任何切面/程序)
+[group('nix')]
+verify-host host:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    failed=$(nix eval --json --impure --expr '
+      let
+        f = builtins.getFlake (toString ./.);
+        lib = f.inputs.nixpkgs.lib;
+        cfg = f.nixosConfigurations."{{ host }}".config;
+        sysFailed = map (a: "[nixos] ${a.message}") (builtins.filter (a: !a.assertion) cfg.assertions);
+        hmFailed = lib.concatLists (
+          lib.mapAttrsToList (u: ucfg:
+            map (a: "[hm:${u}] ${a.message}") (builtins.filter (a: !a.assertion) (ucfg.assertions or []))
+          ) (cfg.home-manager.users or {})
+        );
+      in sysFailed ++ hmFailed
+    ')
+    if [[ $failed != "[]" ]]; then
+      echo "verify-host {{ host }} 断言失败:" >&2
+      jq -r '.[]' <<<"$failed" >&2
+      exit 1
+    fi
+    echo "verify-host ok ({{ host }}: NixOS + HM assertions 全部通过)"
+
 # boot /tmp/result-<host>/bin/run-<host>-vm (build first: `just build-vm <host>`)
 [group('nix')]
 run-vm host *args:
@@ -282,6 +307,11 @@ up *names:
     if ((!dry_run)) && [[ -n $(git status --porcelain -- pkgs/by-name) ]]; then
       echo "仍留在工作区 (开跑前就脏, 未提交):" >&2
       git status --short -- pkgs/by-name >&2
+    fi
+
+    # 涉及 paseo 双端之一时顺带提醒是否错位 (只提示, 不影响 up 退出码)。
+    if ((!dry_run)) && (contains nixpkgs "${inputs[@]}" || contains paseo-desktop "${locals[@]}"); then
+      just paseo-check || true
     fi
 
     ((rc_local == 0)) || { echo "有包没推成, 见上" >&2; exit 1; }

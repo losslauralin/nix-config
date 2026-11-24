@@ -27,10 +27,33 @@
     # 走官方 NixOS 模块: 它把包系统级装好, 包里带 desktop entry 与
     # xdg-desktop-portal 后端。官方模块只有 package/enable 两个选项, 与本仓库的
     # 切面形态不冲突, 所以不必退回 overlay + 自己装包。
-    nixos = {config, ...}: {
+    nixos = {
+      config,
+      lib,
+      ...
+    }: {
       imports = [inputs.luciole.nixosModules.default];
 
       programs.luciole.enable = true;
+
+      # 原生 NixOS 断言: Umbriel 会话下 luciole 必须同时在 extraPortals 与 FileChooser 偏好中生效。
+      assertions = [
+        {
+          assertion = builtins.elem config.programs.luciole.package config.xdg.portal.extraPortals;
+          message = "lossilk.desktop._.apps._.file-manager: programs.luciole.package 必须注册在 xdg.portal.extraPortals 中";
+        }
+        {
+          assertion = let
+            pref = config.xdg.portal.config.umbriel."org.freedesktop.impl.portal.FileChooser" or "";
+            prefList =
+              if builtins.isList pref
+              then pref
+              else lib.splitString ";" pref;
+          in
+            !(config.programs.umbriel.enable or false) || builtins.elem "luciole" prefList;
+          message = "lossilk.desktop._.apps._.file-manager: umbriel 会话启用时 FileChooser 偏好必须包含 luciole";
+        }
+      ];
 
       # 文件选择器: 后端进 extraPortals 才算注册, 但注册不等于被选中 —— 选谁由会话的
       # portals.conf 决定, 上游 installation.md 明写 "Luciole's modules do not select the

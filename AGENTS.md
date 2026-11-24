@@ -106,6 +106,7 @@ The recipes that come up most:
 | `just lint [paths]` | static lint only: deadnix, statix, shellcheck, ruff-check |
 | `just verify-fast` | ~30 ms static repo guard (untracked `.nix`, `up-pkgs.sh` sync, empty hash, forbidden patterns) |
 | `just verify-den` | ~2–3 s pure-Nix Den & overlay invariant check (`checks.den-invariants`) |
+| `just verify-host <host>` | ~4 s generic evaluator of all native NixOS + Home Manager `assertions` for `<host>` |
 | `just check` / `just check-all` | `nix flake check`; `check-all` adds `fmt-check`. The full gate — on request, not after every edit |
 | `just os-build [args]` | `nh os build`: the whole system, without touching it |
 | `just build-vm <host>` | a bootable VM image under `/tmp/result-<host>/`, for a change with host risk |

@@ -19,11 +19,13 @@ set -euo pipefail
 
 # 包表, 一行一个包, 五个字段用 | 分隔:
 #   包名 | GitHub 仓库 | asset 名正则 | 通道 | asset 名属性
-# 通道: stable = 只看 /releases/latest; any = 连预发布一起看 (axonhub 目前只发 rc)。
+# 通道: stable = 只看 /releases/latest; any = 连预发布一起看 (axonhub 只发 rc, eta 5.x 全在
+#   rc)。同一个 repo 里可能还挂着别的产品的发布 —— eta 的 desktop-v* 就没有 eta-host-linux-x64
+#   —— 所以 any 通道不是"取列表第一条", 而是跳过 asset 名一条都对不上的 release。
 # asset 名属性: 有值的包, 选中的 asset 文件名也写进那个属性 —— piliplus 的 URL 带构建号
 # (`+5655`), 从版本推不出来, 只能照抄上游文件名。正则都锚定结尾, 免得把 .sha256/.sig 挑进来。
 pkg_table='
-eta|0xfe-project/eta|^eta-host-linux-x64$|stable|
+eta|0xfe-project/eta|^eta-host-linux-x64$|any|
 paseo-desktop|getpaseo/paseo|^Paseo-.*-amd64[.]deb$|stable|
 axonhub-desktop|looplj/axonhub|^axonhub-desktop-.*-linux-amd64[.]tar[.]gz$|any|
 mygo-music|egoist/mygo-music|^mygo-music-.*-linux-amd64[.]tar[.]gz$|stable|
@@ -118,15 +120,18 @@ sri_from_hex() {
 	printf 'sha256-%s' "$(printf '%b' "$esc" | base64 -w0)"
 }
 
-# 一次元数据查询: 只取 tag 和每个 asset 的名字与 digest, 不含下载地址。
+# 一次元数据查询: 只取每个 release 的 tag 和 asset 名与 digest, 不含下载地址。
+#
+# 两种通道都回一个列表: stable 是 /releases/latest 那一条, any 是连预发布的那批 (GitHub 的
+# 顺序, 最新在前)。挑哪一条由调用方按 asset 正则决定 —— 见 update_one 里的候选挑选。
 release_meta() { # <repo> <通道>
 	local repo=$1 channel=$2
 	if [[ $channel == any ]]; then
 		gh api "repos/$repo/releases?per_page=20" \
-			--jq '[.[] | select(.draft == false)][0] | {tag: .tag_name, assets: [.assets[] | {name, digest}]}'
+			--jq '[.[] | select(.draft == false) | {tag: .tag_name, assets: [.assets[] | {name, digest}]}]'
 	else
 		gh api "repos/$repo/releases/latest" \
-			--jq '{tag: .tag_name, assets: [.assets[] | {name, digest}]}'
+			--jq '[{tag: .tag_name, assets: [.assets[] | {name, digest}]}]'
 	fi
 }
 
@@ -157,12 +162,35 @@ update_one() { # <包名>; 结论写进 kind / detail
 		detail="取 $repo 的 release 元数据失败: $(head -n1 <<<"$meta")"
 		return 0
 	fi
-	tag=$(jq -r '.tag // empty' <<<"$meta")
+
+	# 挑候选。stable 通道只问 /releases/latest, 那一条就是唯一候选, 它匹配不上照旧由下面的
+	# asset 个数报错。any 通道里同一个 repo 可能还挂着别的产品的发布 (eta 的 desktop-v* 就没有
+	# eta-host-linux-x64), 那些一条 asset 都对不上的直接跳过, 取第一条真能匹配的。顺序用 GitHub
+	# 给的, 不按版本号自己排; 一条都匹配不上就报出扫了几条, 不静默退到列表第一条。
+	local rel_idx=0 scanned=1 i rel_assets
+	if [[ $channel == any ]]; then
+		rel_idx=-1
+		scanned=$(jq -r 'length' <<<"$meta")
+		for ((i = 0; i < scanned; i++)); do
+			# 先整份取出来再 grep: grep -q 会提前关管道, 配合 pipefail 能把"匹配上了"读成失败。
+			rel_assets=$(jq -r ".[$i].assets[]?.name" <<<"$meta")
+			if grep -qE "$asset_re" <<<"$rel_assets"; then
+				rel_idx=$i
+				break
+			fi
+		done
+		if ((rel_idx < 0)); then
+			detail="$repo 扫了 $scanned 个 release, 没有一个带 $asset_re 的 asset"
+			return 0
+		fi
+	fi
+	tag=$(jq -r ".[$rel_idx].tag // empty" <<<"$meta")
 	[[ -n $tag ]] || {
 		detail="$repo 没有可用的 release (通道 $channel)"
 		return 0
 	}
 	version=${tag#v}
+	meta=$(jq -c ".[$rel_idx]" <<<"$meta")
 
 	mapfile -t matched < <(jq -r '.assets[].name' <<<"$meta" | grep -E "$asset_re" || true)
 	if ((${#matched[@]} != 1)); then

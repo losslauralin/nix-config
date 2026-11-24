@@ -8,8 +8,8 @@
 # 移动盘挂载不在本切面: 那是 host 事实, 由 host spec 的 services.udisks2 提供。
 #
 # `FILE_MANAGER` 由本切面导出, 供 desktop/compositor/umbriel.nix 的 `Mod+E` 消费。
-# 消费侧只做 `spawn $FILE_MANAGER`, 所以值必须是裸命令名: luciole 不带参数启动
-# 就打开 Home (见 `luciole --help`)。
+# 消费侧只做 `spawn $FILE_MANAGER`, 值是一条可执行文件路径 (见下面 homeManager 半边):
+# luciole 不带参数启动就打开 Home (见 `luciole --help`), 不需要 `%U` 之类的占位符。
 {inputs, ...}: {
   # luciole 不在 nixpkgs (2026-11 核过 nixos-unstable 与本机 pin), 上游自带 flake。
   #
@@ -27,7 +27,7 @@
     # 走官方 NixOS 模块: 它把包系统级装好, 包里带 desktop entry 与
     # xdg-desktop-portal 后端。官方模块只有 package/enable 两个选项, 与本仓库的
     # 切面形态不冲突, 所以不必退回 overlay + 自己装包。
-    nixos = {pkgs, ...}: {
+    nixos = {config, ...}: {
       imports = [inputs.luciole.nixosModules.default];
 
       programs.luciole.enable = true;
@@ -36,11 +36,11 @@
       # xdg-desktop-portal-umbriel, 它的 umbriel-portals.conf 已经把 FileChooser 排在
       # luciole 前面、gtk 兜底 (见 desktop/apps/obs-studio.nix 的采集路径注释), 所以
       # 这里只登记后端, 不写 xdg.portal.config.* —— 写了就是和那份配置抢。
+      # 取 config.programs.luciole.package 而不是 flake 里那个默认包: 注册的后端要与
+      # 实际装的包同源, 有人覆盖 programs.luciole.package 时两者不会分叉。
       # 注意: xdg.portal 会把 extraPortals 也塞进 systemPackages, 所以 luciole 在
       # 那里面出现两次 —— 两份是同一条 store path, buildEnv 折叠, 不是重复安装。
-      xdg.portal.extraPortals = [
-        inputs.luciole.packages.${pkgs.stdenv.hostPlatform.system}.default
-      ];
+      xdg.portal.extraPortals = [config.programs.luciole.package];
 
       # gvfs 提供 `trash://` 和网络位置的 GIO 模块; 缺它时回收站报"不支持该操作",
       # 远程目录也列不出来 —— luciole 走的就是 GIO, 官方文档也要求单独开它。
@@ -48,9 +48,15 @@
     };
 
     # 包由上面的 nixos 半边系统级安装, homeManager 只导出 seam。
-    homeManager = {lib, ...}: {
+    homeManager = {
+      lib,
+      osConfig,
+      ...
+    }: {
+      # 值是绝对路径而不是裸命令名 (BROWSER/TERMINAL 那种): 消费侧只做 spawn, 不靠
+      # PATH 更稳, 且跟着 programs.luciole.package 走 —— 上游改二进制名也不用动这里。
       # mkDefault: 别的 host 想换文件管理器时可在自己的 include 里覆盖。
-      home.sessionVariables.FILE_MANAGER = lib.mkDefault "luciole";
+      home.sessionVariables.FILE_MANAGER = lib.mkDefault (lib.getExe osConfig.programs.luciole.package);
 
       # 不设 xdg.mimeApps: `~/.config/mimeapps.list` 是运行时状态, 文件管理器自己
       # 也会重写它, HM 接管后激活会以 "Existing file would be clobbered" 失败。

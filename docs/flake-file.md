@@ -8,10 +8,10 @@ generates it owns every input, every follow and the nixConfig block:
 That module is the single source of truth. Editing `flake.nix` by hand produces a
 tree that looks right until the next regeneration throws the edit away.
 
-Declaration goes in `flake-file.inputs`, which is a flake-parts option, so a
-module under `modules/` can carry the inputs it needs. Today all of them sit in
-`modules/flake-parts/flake-file.nix`; add the next one there unless you are
-deliberately moving a group of them next to the code that uses it.
+Declaration goes in `flake-file.inputs`, which is a flake-parts option: framework
+and bootstrap inputs live in `modules/flake-parts/flake-file.nix`, and
+consumer-specific inputs sit next to the module under `modules/` that imports
+them.
 
 ## Regenerating: `just write-flake`
 
@@ -84,7 +84,6 @@ Three things this output does not spell out:
 
 Decided in the `flake-file` work and not revisited: do not add a hook that
 regenerates `flake.nix`. There is no devshell here, so nothing installs a hook
-into `.git/hooks`; `checks.pre-commit` runs in a read-only sandbox, where writing
-`flake.nix` only adds a failure mode; and `check-flake-file` already covers the
-same ground and reports which lines are missing. Two gates for one rule is how
-the second one rots.
+into `.git/hooks`; `checks.treefmt` covers formatting/lint in a read-only sandbox;
+and `check-flake-file` already diffs `flake.nix` and reports which lines are
+missing. Two gates for one rule is how the second one rots.

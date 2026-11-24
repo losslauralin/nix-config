@@ -113,6 +113,16 @@ fmt *args:
 lint *args:
     nix fmt -- --fail-on-change --formatters deadnix,statix,shellcheck,ruff-check {{ args }}
 
+# 毫秒级静态守卫 (零 Nix 求值): 检查未 git add 的 .nix、up-pkgs.sh 对账、空 hash、高危模式
+[group('common')]
+verify-fast *args:
+    ./scripts/repo-guard.py {{ args }}
+
+# 秒级纯 Nix Den 图不变量检查 (零系统构建): den #694、混合切面重复、entity 泄漏、overlay 回归
+[group('nix')]
+verify-den:
+    nix build --no-link .#checks.x86_64-linux.den-invariants
+
 # boot /tmp/result-<host>/bin/run-<host>-vm (build first: `just build-vm <host>`)
 [group('nix')]
 run-vm host *args:

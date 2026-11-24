@@ -21,7 +21,7 @@ just help                               # just -l — full recipe list
 
 > On a common Linux distro: wrap with `nix shell nixpkgs#just nixpkgs#nh -c 'just ...'` when `just` or `nh` is not already available.
 
-`flake.nix` is generated from `modules/flake-parts/flake-file.nix`: declare an input there, then run `just write-flake`. `docs/flake-file.md` has the rest, including what a missed regeneration looks like. (`vic/flake-file` was dropped earlier because its input/module sync fought with strict Nix module evaluation; `denful/flake-file` is the one in use now.)
+`flake.nix` is generated from `flake-file.inputs` (framework inputs in `modules/flake-parts/flake-file.nix`, consumer inputs next to the module that uses them): declare an input there, then run `just write-flake`. `docs/flake-file.md` has the rest, including what a missed regeneration looks like. (`vic/flake-file` was dropped earlier because its input/module sync fought with strict Nix module evaluation; `denful/flake-file` is the one in use now.)
 
 There is no devshell: nothing auto-installs git hooks any more. Validation runs on request — `just fmt` to write formatting fixes, `just check` for the full gate.
 
@@ -44,7 +44,7 @@ modules/
 ├── users/               ← per-user main aspects
 ├── system/              ← OS substrate: boot, filesystems, peripherals, power, XDG
 ├── networking/          ← NetworkManager, SSH, tailscale, wireguard, tools
-├── nix/  home-manager/  flake-parts/  ← git-hooks.nix, formatter.nix live here
+├── nix/  home-manager/  flake-parts/  ← formatter.nix, checks.nix, flake-file.nix live here
 ├── cli/                 ← shell family, prompt, CLI/TUI tools
 ├── dev/                 ← editors, git workflow, languages, project workflow
 ├── desktop/             ← compositor, shell, greeter, terminals, browsers, platform, appearance
@@ -54,11 +54,13 @@ modules/
 
 ## Workflow
 
-Validation is local: `just` recipes, plus the `checks.pre-commit` step that `nix flake check` runs. Nothing runs it for you on commit or push, and nothing expects it after every change — run the gate when you want it.
+Validation is local: `just` recipes, plus `checks.treefmt` and `checks.den-invariants` inside `nix flake check`. Nothing runs it for you on commit or push, and nothing expects it after every change — run the gate when you want it.
 
 | Stage | How |
 |---|---|
-| Format + static lint (alejandra, deadnix, statix, shfmt, shellcheck, ruff, ...) | `treefmt --fail-on-change`, run as `checks.pre-commit` inside `just check`; `just fmt` to write, `just lint` for linters only |
+| Fast static guard (~30 ms) | `just verify-fast` — untracked `.nix`, `up-pkgs.sh` sync, empty hash, forbidden patterns |
+| Den & overlay invariants (~2–3 s) | `just verify-den` — runs `checks.den-invariants` |
+| Format + static lint (alejandra, deadnix, statix, shfmt, shellcheck, ruff, ...) | `treefmt --fail-on-change`, run as `checks.treefmt` inside `just check`; `just fmt` to write, `just lint` for linters only |
 | Module / package / overlay evaluation | `just check` (`nix flake check`) |
 | Full gate (on request) | `just check-all` — formatting plus `nix flake check` |
 
@@ -151,7 +153,7 @@ nix-config/
 │   ├── desktop/           ← desktop module category shelf
 │   ├── dev/               ← lossilk.dev._.*
 │   ├── security/  virt/  ai/
-│   └── flake-parts/       ← flake-file.nix (flake.nix is generated from it), formatter.nix, git-hooks.nix, deploy
+│   └── flake-parts/       ← flake-file.nix (flake.nix is generated from it), formatter.nix, checks.nix, deploy
 ├── docs/                  ← research and reference notes (flake-file.md: when to regen)
 ├── pkgs/by-name/          ← custom packages (pkgs-by-name-for-flake-parts)
 └── scripts/               ← nixdaemon-proxy.sh
@@ -169,8 +171,7 @@ nix-config/
 | [numtide/nixos-facter](https://github.com/numtide/nixos-facter) | Hardware detection |
 | [NixOS/nixos-hardware](https://github.com/NixOS/nixos-hardware) | Hardware-specific tuning |
 | [Noctalia family](https://noctalia.dev/) | Noctalia shell + Umbriel compositor + Noctalia Greeter — plain nixpkgs NixOS modules plus the native HM module, no flake input |
-| [treefmt-nix](https://github.com/numtide/treefmt-nix) | Multi-language formatting (alejandra, shfmt, shellcheck, deadnix, statix, …) |
-| [cachix/git-hooks.nix](https://github.com/cachix/git-hooks.nix) | Declarative pre-commit hooks |
+| [treefmt-nix](https://github.com/numtide/treefmt-nix) | Multi-language formatting and static linting (alejandra, shfmt, shellcheck, deadnix, statix, ruff, …) |
 | [rust-overlay](https://github.com/oxalica/rust-overlay) | Rust toolchain |
 | [pkgs-by-name-for-flake-parts](https://github.com/drupol/pkgs-by-name-for-flake-parts) | Custom package auto-discovery |
 

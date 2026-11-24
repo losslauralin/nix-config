@@ -104,6 +104,8 @@ The recipes that come up most:
 | `just fmt [paths]` | treefmt in write mode. Whole tree when given no path |
 | `just fmt-check` | the same formatters, read-only, non-zero on any difference |
 | `just lint [paths]` | static lint only: deadnix, statix, shellcheck, ruff-check |
+| `just verify-fast` | ~30 ms static repo guard (untracked `.nix`, `up-pkgs.sh` sync, empty hash, forbidden patterns) |
+| `just verify-den` | ~2–3 s pure-Nix Den & overlay invariant check (`checks.den-invariants`) |
 | `just check` / `just check-all` | `nix flake check`; `check-all` adds `fmt-check`. The full gate — on request, not after every edit |
 | `just os-build [args]` | `nh os build`: the whole system, without touching it |
 | `just build-vm <host>` | a bootable VM image under `/tmp/result-<host>/`, for a change with host risk |
@@ -155,10 +157,10 @@ agents writing one checkout is a different failure, see **Concurrent work**.
 Confirm before modifying: `flake.lock`, `pkgs/*`.
 Direct OK: `modules/*`, `scripts/*`, `*.md`.
 
-`flake.nix` is neither: it is generated from `flake-file.inputs` in
-`modules/flake-parts/flake-file.nix`, and its first two lines say DO-NOT-EDIT.
-Regenerating it, when that has to happen, and what a missed regeneration looks
-like is `docs/flake-file.md`.
+`flake.nix` is neither: it is generated from `flake-file.inputs` (framework-level in
+`modules/flake-parts/flake-file.nix`, consumer-specific in the aspect module that
+uses it), and its first two lines say DO-NOT-EDIT. Regenerating it, when that has
+to happen, and what a missed regeneration looks like is `docs/flake-file.md`.
 
 ### Never push
 

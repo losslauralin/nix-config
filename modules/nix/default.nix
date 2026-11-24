@@ -14,51 +14,40 @@
 #   30-32 第三方: 只有它们有 den / umbriel / noctalia 这类非 nixpkgs 产物, 但它们同时
 #         持有大量 nixpkgs 副本 —— 只要排在官方之前, nixpkgs 就又回到它们手上了。
 #
-# 缓存来源都已经官方核实, 不要凭记忆加 key:
-#   - nix-community: https://nix-community.org/cache/
-#   - catppuccin:    上游 `catppuccin.cache.enable` 选项 (modules/desktop/appearance/catppuccin.nix)
-#   - numtide:       https://cache.numtide.com (已从 cachix 迁移, 不再是 numtide.cachix.org)
+# 第三方缓存列表见 ./_substituters.nix (与 flake-file.nix 共用单一真源)。
 let
-  substituters = [
-    # 2026-10-11 实测 narinfo: cqupt 0.07s / ustc 0.10s / tuna 0.11s / nju 0.15s /
-    # sjtu 0.18s / cernet 0.23s (302 分发到就近成员站, 联通线路落到 chinanet.ustc)。
-    # 缺的路径在这几个站上都是 0.1s 内 404, 所以镜像放最前面不亏。
-    "https://mirrors.ustc.edu.cn/nix-channels/store?priority=10"
-    "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store?priority=11"
-    "https://mirrors.nju.edu.cn/nix-channels/store?priority=13"
-    "https://mirror.sjtu.edu.cn/nix-channels/store?priority=14"
-    "https://mirrors.cernet.edu.cn/nix-channels/store?priority=15"
-    # iscas 不再列入: 2026-10-11 抽查 fmt / cni-plugins / font-alias / bun 四个来自
-    # 真实 switch 的路径全部 404, 同级镜像全部 200 —— 它 nix-cache-info 还在响应,
-    # 但 store 是空的, 留着只会给每个缺失路径白加一次问询。
-    # bfsu / sustech 也不再列入: 实测 302 跳到 tuna, 等于同一个源多绕一跳。
-    # nju 曾因无响应被移除过, 2026-10-11 复测已恢复 (0.15s), 重新列入。
-    # cqupt 2026-11-23 移除: narinfo 全站 503 (curl 0.15s 就回 503, 是它后端 store 挂了
-    # 而非线路慢), 而 nix 对 503 会按指数退避重试 4 次才踢站, 每个本地未缓存的路径白等
-    # 10-40s 后才落到 ustc/tuna/官方。恢复健康后按 2026-10-11 的测法复测再加回。
-    "https://cache.nixos.org/?priority=20"
-    # 第三方垫底: narinfo 比国内镜像慢十几倍, 且 numtide 并发不稳, 只该用于我们自己
-    # 搭不出来的上游产物。
-    "https://nix-community.cachix.org?priority=30"
-    "https://catppuccin.cachix.org?priority=31"
-    "https://cache.numtide.com?priority=32"
-    # noctalia: 只用来取 luciole (文件管理器) 的 C++/meson 构建产物 —— 那套依赖
-    # 本机自己编是几百 MB 起步。自报 41, 这里显式 33: 仍排在官方之后, 不抢 nixpkgs。
-    # 与 file-manager 切面里 luciole input 的 "不写 follows" 是一对: 一旦有人给它加了
-    # inputs.nixpkgs.follows, 派生哈希就变, 这个 substituter 白加。
-    "https://noctalia.cachix.org?priority=33"
-  ];
+  thirdParty = import ./_substituters.nix;
 
-  # 只列第三方 key。cache.nixos.org-1 必须由这里显式带上: 下面用 mkForce 接管
-  # 整个列表, 不依赖 nixpkgs 默认值 (否则默认值会被丢弃)。
-  trustedPublicKeys = [
-    "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-    "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-    "catppuccin.cachix.org-1:noG/4HkbhJb+lUAdKrph6LaozJvAeEEZj4N732IysmU="
-    "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
-    # noctalia: 官方文档 docs/user/installation.md 原文, 逐字照抄。
-    "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
-  ];
+  substituters =
+    [
+      # 2026-10-11 实测 narinfo: cqupt 0.07s / ustc 0.10s / tuna 0.11s / nju 0.15s /
+      # sjtu 0.18s / cernet 0.23s (302 分发到就近成员站, 联通线路落到 chinanet.ustc)。
+      # 缺的路径在这几个站上都是 0.1s 内 404, 所以镜像放最前面不亏。
+      "https://mirrors.ustc.edu.cn/nix-channels/store?priority=10"
+      "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store?priority=11"
+      "https://mirrors.nju.edu.cn/nix-channels/store?priority=13"
+      "https://mirror.sjtu.edu.cn/nix-channels/store?priority=14"
+      "https://mirrors.cernet.edu.cn/nix-channels/store?priority=15"
+      # iscas 不再列入: 2026-10-11 抽查 fmt / cni-plugins / font-alias / bun 四个来自
+      # 真实 switch 的路径全部 404, 同级镜像全部 200 —— 它 nix-cache-info 还在响应,
+      # 但 store 是空的, 留着只会给每个缺失路径白加一次问询。
+      # bfsu / sustech 也不再列入: 实测 302 跳到 tuna, 等于同一个源多绕一跳。
+      # nju 曾因无响应被移除过, 2026-10-11 复测已恢复 (0.15s), 重新列入。
+      # cqupt 2026-11-23 移除: narinfo 全站 503 (curl 0.15s 就回 503, 是它后端 store 挂了
+      # 而非线路慢), 而 nix 对 503 会按指数退避重试 4 次才踢站, 每个本地未缓存的路径白等
+      # 10-40s 后才落到 ustc/tuna/官方。恢复健康后按 2026-10-11 的测法复测再加回。
+      "https://cache.nixos.org/?priority=20"
+    ]
+    # 第三方垫底: narinfo 比国内镜像慢十几倍, 且 numtide 并发不稳, 只该用于我们自己
+    # 搭不出来的上游产物。列表与公钥由 ./_substituters.nix 统一维护。
+    ++ thirdParty.thirdPartySubstituters;
+
+  # cache.nixos.org-1 必须由这里显式带上: 下面用 mkForce 接管整个列表, 不依赖 nixpkgs 默认值。
+  trustedPublicKeys =
+    [
+      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+    ]
+    ++ thirdParty.thirdPartyTrustedPublicKeys;
 in {
   lossilk.nix.nixos = {
     pkgs,

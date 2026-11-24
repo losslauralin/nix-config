@@ -6,7 +6,9 @@
 # 谁 import 谁声明。这里只留框架 / 自举级 (生成器自己、flake-parts 骨架、den 与
 # 它的 home-manager 集成、给全仓提供包集的 nixpkgs 与 pkgs-by-name)
 # —— 找某个 input 就从它的消费方那边找。
-{inputs, ...}: {
+{inputs, ...}: let
+  thirdParty = import ../nix/_substituters.nix;
+in {
   imports = [
     inputs.flake-file.flakeModules.default
   ];
@@ -36,16 +38,8 @@
   # 注意: 在 direnv 下提问会卡 —— 提示由 direnv 起的 nix 进程打出, 它的 stdin
   # 不是你的 tty。要在自己的终端里回答, 就离开 repo 跑一次 nix flake check <repo 路径>。
   flake-file.nixConfig = {
-    extra-substituters = [
-      "https://nix-community.cachix.org?priority=30"
-      "https://catppuccin.cachix.org?priority=31"
-      "https://cache.numtide.com?priority=32"
-    ];
-    extra-trusted-public-keys = [
-      "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-      "catppuccin.cachix.org-1:noG/4HkbhJb+lUAdKrph6LaozJvAeEEZj4N732IysmU="
-      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
-    ];
+    extra-substituters = thirdParty.thirdPartySubstituters;
+    extra-trusted-public-keys = thirdParty.thirdPartyTrustedPublicKeys;
   };
 
   # follows 策略: 手工维护, 不开工具托管 (auto-follow / allfollow 都不开)。

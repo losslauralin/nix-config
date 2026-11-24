@@ -10,7 +10,6 @@
     url = "github:fufexan/nix-gaming";
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.flake-parts.follows = "flake-parts";
-    inputs.git-hooks.follows = "git-hooks";
   };
 
   lossilk.gaming._.min = {host, ...}: let

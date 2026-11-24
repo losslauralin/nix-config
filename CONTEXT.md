@@ -20,7 +20,7 @@ This is not a product codebase with front-end/back-end layers, product requireme
 - Route-specific coordination belongs in ordinary glue aspects.
 - Prefer ordinary class modules and `den.schema` before reaching for quirks, pipes, or fleet patterns.
 - Most `modules/` directory names are mutable category shelves for discoverability, not stable ownership boundaries or namespace contracts.
-- A flake input is declared under `flake-file.inputs`, which today means `modules/flake-parts/flake-file.nix` — one place for all of them, not a file per input. `docs/flake-file.md` carries the regeneration step.
+- A flake input is declared under `flake-file.inputs` — framework/bootstrap inputs live in `modules/flake-parts/flake-file.nix`, and consumer-specific inputs sit next to the module that imports them. `docs/flake-file.md` carries the regeneration step.
 - The supported desktop route is explicit. Do not infer that compositor, shell, launcher, portal, greeter, search, and IPC bindings are freely swappable unless a verified glue aspect proves that route.
 
 ### Where A File Goes

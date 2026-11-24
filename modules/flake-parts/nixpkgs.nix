@@ -1,8 +1,13 @@
 {
   inputs,
+  lib,
   withSystem,
   ...
-}: {
+}: let
+  byNamePkgs = builtins.attrNames (
+    lib.filterAttrs (_: kind: kind == "directory") (builtins.readDir ../../pkgs/by-name)
+  );
+in {
   systems = ["x86_64-linux"];
 
   imports = [
@@ -36,9 +41,14 @@
   # 才能知道, 而它的第一个参数是查表键必须被强制, 于是要 `final.stdenv`
   # → 又要本 overlay 的形状 → infinite recursion。
   # 所以这里用 `final` (den 文档的写法), 但结构必须是「返回 attrset 字面量」。
+  # 只暴露 pkgs/by-name/* 对应的本地包, 不把 write-flake / mechrevo-installer-iso 等
+  # 仓库内部构建产物泄漏进外部消费者的 pkgs.local 命名空间。
   flake.overlays = {
     default = final: _prev: {
-      local = withSystem final.stdenv.hostPlatform.system ({config, ...}: config.packages);
+      local = withSystem final.stdenv.hostPlatform.system (
+        {config, ...}:
+          lib.filterAttrs (name: _: builtins.elem name byNamePkgs) config.packages
+      );
     };
   };
 }

@@ -5,8 +5,8 @@
 # 这里的切面只能写 homeManager / user 类。写 nixos.* 的切面必须 include 在宿主上:
 # 用户作用域写的 host 类内容现在靠 den 的 transition default 才回流到宿主, 那条默认
 # 2027-01-01 到期 (den #694), 到期后它停在 user 作用域里 —— 而 user 作用域没有 nixos
-# 类, 等于静默失效。system/xdg、dev/lang/rust、hacking 三个混合切面已按这条搬到
-# modules/hosts/mechrevo-nixos-noctalia 的 includes; 它们的 homeManager/user 半边由
+# 类, 等于静默失效。system/xdg、dev/lang/rust、hacking、virt/arion、security/sops 等混合切面
+# 均挂在宿主的 includes (并由 checks.den-invariants 强制检验), 它们的 homeManager/user 半边由
 # 下面的 den.batteries.host-aspects 投回给 loss。
 {
   den,
@@ -64,8 +64,8 @@
       # security / networking
       # 只取 agent 半边 (ssh-agent + GitHub over 443 经 clash 代理)。
       # server 半边是 host 级服务, 当前没有 host 引它 (原 headless VM 已移除)。
+      # security/sops 是混合切面, 由宿主 include 后经 host-aspects 投回 homeManager 半边。
       <lossilk/networking/ssh/agent>
-      <lossilk/security/sops>
       <lossilk/security/bitwarden>
     ];
 

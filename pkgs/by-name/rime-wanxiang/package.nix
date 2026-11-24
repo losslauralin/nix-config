@@ -7,12 +7,12 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "rime-wanxiang";
-  version = "18.2.0";
+  version = "18.2.1";
 
   src = fetchurl {
     # 墨奇辅助码增强版 (Pro) 完整配置包: 含词库/schema/lua, 支持任意双拼挂载.
     url = "https://github.com/amzxyz/rime-wanxiang/releases/download/v${finalAttrs.version}/rime-wanxiang-moqi-fuzhu.zip";
-    hash = "sha256-qcqJXbC/YudNiHcSTkq/eKDUs5XORXXbH4eKzP9YIY0=";
+    hash = "sha256-a2qYH9MMX/52PVjtSZskv4xYG1i7cY5p4Sid8pFm8m0=";
   };
 
   nativeBuildInputs = [unzip];

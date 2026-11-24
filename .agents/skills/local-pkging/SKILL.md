@@ -38,15 +38,15 @@ Choose the route from what upstream ships:
 
    Completion: the user approved the package directory before the file was created.
 
-4. **Write `pkgs/by-name/<name>/package.nix`.** This file is the single source of truth for fetch, unpack, install layout, wrapper deltas, `passthru.updateScript`, and `meta`. Repo style beats the vendored snippets: dependencies as function arguments (`{ lib, fetchurl, ... }:` under `callPackage`), `finalAttrs` rather than `rec`, `meta.mainProgram` when the command is not `pname`, and `passthru.updateScript = nix-update-script {}` for anything with a versioned upstream.
+4. **Write `pkgs/by-name/<name>/package.nix`.** This file is the single source of truth for fetch, unpack, install layout, wrapper deltas, `passthru.updateScript`, and `meta`. Repo style beats the vendored snippets: dependencies as function arguments (`{ lib, fetchurl, ... }:` under `callPackage`), `finalAttrs` rather than `rec`, `meta.mainProgram` when the command is not `pname`, and `passthru.updateScript = nix-update-script {}` for anything with a versioned upstream. For MyGo (Go + GTK3/WebKitGTK non-PIE `ET_EXEC`) desktop repacks, use `callPackage ../../lib/mkMyGoApp.nix {}` (as in `pulse`, `mygo-music`, `axonhub-desktop`) instead of duplicating wrapper/patchelf/icon boilerplate.
 
    The two routes write different bodies, and both carry their own hazard:
    - **Source build** — `fetchFromGitHub` pinned to a `rev`, the language builder and its dependency hash, and the build tags and ldflags taken from upstream's own recipe. `rules/source-builds.md`.
-   - **Binary repack** — one `fetchurl` for the artifact, `autoPatchelfHook`, a `buildInputs` list read off `ldd`, and `meta.sourceProvenance = [lib.sourceTypes.binaryNativeCode]`. Whether the artifact URL is versioned decides what the bump will cost: `rules/version-management.md`.
+   - **Binary repack** — one `fetchurl` for the artifact, `autoPatchelfHook` (or `mkMyGoApp` for non-PIE Go binaries), a `buildInputs` list read off `ldd`, and `meta.sourceProvenance = [lib.sourceTypes.binaryNativeCode]`. Whether the artifact URL is versioned decides what the bump will cost: `rules/version-management.md`.
 
    Completion: no Den aspect or module holds derivation logic, and the file is the only place the upstream URL and hash appear.
 
-5. **Track it before anything evaluates it.** `git add pkgs/by-name/<name>/package.nix` — `pkgs-by-name-for-flake-parts` and import-tree only see tracked files.
+5. **Track it before anything evaluates it.** `git add pkgs/by-name/<name>/package.nix` — `pkgs-by-name-for-flake-parts` and import-tree only see tracked files (`just verify-fast` fails if missed).
 
    Completion: `git status --short` shows the package as `A`, not `??`.
 
@@ -54,7 +54,7 @@ Choose the route from what upstream ships:
 
    Completion: the consumer diff is wiring and configuration only — no packaging, no source-layout fix.
 
-7. **Format and validate.** `just fmt <changed files>`; `NO_NOM=1 just build .#<name>`. `NO_NOM=1 just check` only when the user asks for it.
+7. **Format and validate.** Follow `verify-change`: `just fmt <changed files>`, `just lint <changed files>`, `just verify-fast`, `NO_NOM=1 just nb .#<name>`. `NO_NOM=1 just check` only when the user asks for it.
 
    Completion: validation passed, or the exact failing command and its output are reported — with an external failure (mirror, certificate, network) reported as itself, never worked around by changing package code.
 

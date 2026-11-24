@@ -50,7 +50,7 @@ alone — Umbriel + Noctalia shell + Noctalia Greeter.
 ## Validation
 
 - Prefer `just` recipes over raw `nix`, `nh`, or `nixos-rebuild` commands when a recipe exists.
-- Use `just fmt-check` for formatting and static lint checks.
+- Routine fast gates: `just verify-fast` (~30 ms static guard), `just verify-den` (~2–3 s Den/overlay invariants), `just verify-host <host>` (~4–7 s native NixOS + HM `assertions`), plus `just fmt` / `just lint` on changed files.
 - `just check` / `just check-all` are the full gate: run them when the user asks for one, not after every change.
 - Use targeted builds such as `just build-vm <host>`, `just os-build .#<host>`, or `just diff <host>` when a change has host-specific risk.
 

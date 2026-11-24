@@ -47,7 +47,7 @@ Add or wire one Den aspect by copying the nearest local pattern. Keep the edit n
 
 6. Format and validate.
 
-   Use repo recipes. Prefer `just fmt <changed-files>` for formatting, and targeted host builds when the change is host-specific. `just check` runs when the user asks for it.
+   Use repo recipes (`verify-change`): `just fmt <changed-files>`, `just lint <changed-files>`, `just verify-fast`, `just verify-den`, and `just verify-host <host>` when the change touches a host, user, or desktop aspect. `just check` runs when the user asks for it.
 
    Completion: validation passed, or the exact failing command and failure are reported without using `/nix/store/**` as evidence.
 

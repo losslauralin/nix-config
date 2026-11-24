@@ -55,7 +55,7 @@ paths out of it. None of those is a lookup.
 | `.agents/skills/<name>/SKILL.md` | procedures. Load the matching one before improvising |
 | `docs/` | research, kept but not authoritative until it survives an eval |
 | `modules/` | aspects; `modules/flake-parts/` wires the flake, `modules/den/` holds the namespace |
-| `pkgs/by-name/<name>/` | repo-local packages, all of them |
+| `pkgs/by-name/<name>/` | repo-local packages, all of them (`pkgs/lib/` holds shared builders such as `mkMyGoApp.nix`) |
 | `scripts/` | bodies `just` calls; nothing else invokes them |
 
 Three conventions follow from that table:
@@ -76,6 +76,7 @@ Three conventions follow from that table:
 |---|---|
 | `add-aspect` | creating a `modules/**/*.nix` aspect, wiring one into an include list, or adding a package-backed capability |
 | `local-pkging` | packaging under `pkgs/by-name/`, repackaging an upstream binary, fixing one that fails at runtime, bumping one to a new release |
+| `verify-change` | picking and running the right verification gate for a diff before committing |
 | `nix-eval-recursion` | `infinite recursion encountered`, or an overlay in the `final`-derived form has to be written or reviewed |
 | `gtk-webview-nixos-fix` | a GTK/WebKitGTK app launches but renders small or blank, aborts on a dialog, or ignores scaling |
 | `write-usable-copy` | writing or reviewing prose a human reads — comments, `*.md`, script messages, replies |
@@ -221,22 +222,19 @@ holds regardless of which procedure reaches it.
 - A host aspect and a user aspect are one aspect model opened under different entity roots and contexts — `{ host }` versus `{ host, user }`.
 - **Class** chooses the module system: host walk → `nixos`, user walk → `homeManager` (plus the rest of `user.classes`).
 - **OS, privileged and machine-global** contributions go to host includes (or host glue); **home and user-session** contributions go to user includes.
-- A mixed aspect (`nixos` + `homeManager` in one capability) belongs on the **host** when the OS half is needed; its HM half reaches the user through user includes or opt-in projection, never by assuming a merge.
-- Prefer a host include plus user `host-aspects` over double-including the same mixed aspect on both sides.
+- A mixed aspect (`nixos` + `homeManager` in one capability) belongs on the **host** when the OS half is needed; its HM half reaches the user through `host-aspects`, never by double-including it on both sides (enforced by `just verify-den`).
 - Classify by **scope, privilege, and which eval root must see it** — not by whether a fancy `services.*` option exists. Pure user tools often need only `homeManager` / `home.packages`.
 
 ### Silent failures
 
 A clean evaluation never proves the change took effect.
-Four ways a correct-looking edit contributes nothing while everything stays green:
+Mechanically guarded by `just verify-fast` / `just verify-den`: untracked `modules/**/*.nix` or `pkgs/by-name/**/*.nix` files, host entity metadata written on `den.aspects.<host>`, user-scope `nixos` classes, and double-included mixed aspects.
+Still requires explicit evidence (not covered by automated checks):
 
-- **An untracked `modules/**/*.nix` file.** `import-tree ./modules` walks git-tracked files only, so the file is absent rather than an error. `git add` it before any evaluation or flake-backed formatting.
 - **An aspect with no include site.** Nothing `includes` it, so it is inert. Adding or renaming an aspect means moving the include site in the same commit.
-- **A `den.schema.host.<fact>` written on the generated aspect.** It belongs on the entity, `den.hosts.<system>.<host>.<fact>`; on the aspect it is ignored and the consumer reads the default — an empty display set, for instance.
 - **A battery assumed rather than enabled.** `den.batteries.host-aspects` is user opt-in only, not in `den.default` (`modules/users/loss.nix`); it projects `user.classes` from the current host's aspect tree. `({ user }: …)` on the host tree reaching users without it is an accident of the implementation, not an API.
 
-For each, name the evidence — the include site, the tracking state, the node the
-option sits on — rather than inferring from a green evaluation.
+Name the evidence — the include site and evaluated option — rather than inferring from a green build.
 
 ## Host Specs And Capabilities
 

@@ -127,16 +127,17 @@
       # 也不需要 nvidia_uvm (CUDA 用, 保持 nixpkgs 的 stage-2 softdep 加载)。GSP 固件随 hardware.firmware 进 initrd。
       boot.initrd.kernelModules = ["nvidia" "nvidia_modeset" "nvidia_drm"];
 
-      # 不屏蔽 simpledrm。2026-11-24 加过 initcall_blacklist=simpledrm_platform_driver_init,
-      # 当天撤回: 它既不缩短黑屏, 还多出两秒黑屏 (boot 0 与 -5/-6 对照, journalctl -b -o short-monotonic):
-      #   屏蔽时: 第一个 DRM 设备 4.497 s (nvidia 探测 1.75 s), LUKS 却在 2.701～4.087 s 就解完了 ——
-      #           解锁全程屏幕上没有可画的东西, plymouth 到 4.41 s 才初始化主题。
-      #   不屏蔽: 2.206 s simpledrm 就是 card0, 解锁期间 splash 在场。
-      #   两段黑屏的时间不受它影响: plymouth 退出 → greeter 首帧 5.97 s (屏蔽) vs 5.98 / 5.94 s
-      #   (不屏蔽), 主导项是 greetd 自己的启动 3.9 s + greeter 会话 1.9 s, 与 simpledrm 无关。
-      # 代价仍是那个已知窗口: 2.2～4.5 s plymouth 画在 simpledrm 上, nvidia-drm 一注册 simpledrm
-      # 就被拔掉 (LP #2060268 / #2115451), 画面可能冻一下再重画。greeter 的 compositor 13.6 s 才起,
-      # 不在窗口内, 冻结只落在 splash 上。
+      # 屏蔽固件 simpledrm，防止开机窗口内双 DRM 热拔花屏（2315a94, 2026-11-22）。
+      # early KMS 让 nvidia 在 initrd 加载，但 simpledrm 仍先注册为 card0；plymouth 画在
+      # simpledrm 上，随后 nvidia-drm 注册时把 simpledrm 热拔（LP #2060268 / #2115451）
+      # 导致画面损坏。保留本行时 plymouth 直接画在 nvidia-drm 上，无热拔窗口（本机实测：
+      # /dev/dri 仅 card0、DRIVER=nvidia、fb0/name=nvidia-drmdrmfb、vtcon0=(S) dummy device）。
+      #
+      # 注：2026-11-24 测得 LUKS 解锁后 5.94 s 黑屏（段 A）真因在 `plymouth quit` 关 fd
+      # 触发内核 drm_fb_release 拆掉 scanout FB，与本行无关，由 modules/system/boot/plymouth.nix
+      # 的 deactivate + greeter 首帧后延迟 quit 解决；登录后 0.60 s（段 B）为换 compositor。
+      # 退回一行：删掉下面这行即可。
+      boot.kernelParams = ["initcall_blacklist=simpledrm_platform_driver_init"];
 
       # TPM2 免密解锁的另一半 (crypttab 那半在 ./_disko.nix)。
       # nixpkgs 只在 boot.initrd.systemd.tpm2.enable 为 true 时把 token 插件

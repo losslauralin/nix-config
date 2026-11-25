@@ -21,9 +21,17 @@
 # 数据目录与 host.nix 中的命令行版本共用 ~/.eta。
 # 连接配置单独保存在 ~/.local/share/dev.eta.desktop/stable/connection.json。
 {inputs, ...}: {
-  lossilk.ai._.eta._.desktop.homeManager = {pkgs, ...}: {
-    home.packages = [
-      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.eta-desktop
-    ];
+  lossilk.ai._.eta._.desktop.homeManager = {pkgs, ...}: let
+    eta-desktop = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.eta-desktop;
+  in {
+    home.packages = [eta-desktop];
+
+    # nsh 启动时会读取 /proc/self/exe 并向 $XDG_DATA_HOME/applications/dev.eta.client.desktop 写入带 X-NSH-Generated=true 的入口。
+    # 该入口会把易变的 store hash 固化到可变状态、绕过 bin/eta-desktop wrapper，并遮蔽 profile 中的正式入口。
+    # 用只读 symlink 占位指向包内 .desktop（不含 X-NSH-Generated=true），阻止 nsh 覆写并保持声明式同步。
+    xdg.dataFile."applications/dev.eta.client.desktop" = {
+      source = "${eta-desktop}/share/applications/dev.eta.client.desktop";
+      force = true;
+    };
   };
 }

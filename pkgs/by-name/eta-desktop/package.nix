@@ -83,6 +83,11 @@ stdenv.mkDerivation (finalAttrs: {
     install -Dm755 Eta $app/Eta
     cp -a nsh $app/nsh
 
+    # nsh 启动时把 URL scheme 的入口写到 $XDG_DATA_HOME/applications/dev.eta.client.desktop，
+    # 该入口的 Icon 取自 Eta 同级的 dev.eta.client.png，取不到就不写 Icon 键，启动器只能给通用图标。
+    # 归档里这张 png 与 Eta 同级，重打包后必须留在同一目录，只装到 share/icons 不够。
+    install -Dm444 dev.eta.client.png $app/dev.eta.client.png
+
     # 上游桌面入口写的是裸命令 `Exec=Eta %u`，这里改写为 wrapper 的绝对路径，保留行尾 %u、Icon、StartupWMClass 和 MimeType=x-scheme-handler/eta。
     # 修改前先断言这三个字段未变，防止上游变更格式后静默产出无效入口。
     install -Dm444 dev.eta.client.desktop $out/share/applications/dev.eta.client.desktop

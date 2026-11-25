@@ -296,5 +296,5 @@ done
 
 prefix=
 ((dry_run == 1)) && prefix='dry-run: '
-printf '%s%d 更新 / %d 未变 / %d 失败\n' "$prefix" "${#updated[@]}" "${#unchanged[@]}" "${#failed[@]}"
+printf '%s本地包: %d 更新 / %d 未变 / %d 失败\n' "$prefix" "${#updated[@]}" "${#unchanged[@]}" "${#failed[@]}"
 ((${#failed[@]} == 0)) || exit 1

@@ -14,11 +14,11 @@
 in
   mkMyGoApp (finalAttrs: {
     pname = "mygo-music";
-    version = "0.1.25";
+    version = "0.1.26";
 
     src = fetchurl {
       url = "https://github.com/egoist/mygo-music/releases/download/v${finalAttrs.version}/mygo-music-${finalAttrs.version}-linux-amd64.tar.gz";
-      hash = "sha256-tGiBlasxCErTBvA2g23m5XTE/zPlZ/0mTDX3hB1kdCs=";
+      hash = "sha256-iy7D/U7xhP9vt/RhTdSPGQcap7j3U5LKiD87QpKl2kA=";
     };
 
     # 在 mkMyGoApp 默认依赖之外，应用在运行时通过 dlopen 加载这些库，用于 PulseAudio 音频输出、ALSA 后备输出、插件凭据存储 libsecret 和 Wayland。

@@ -145,9 +145,9 @@ run for minutes or hours. This decides *where* a build runs, never *whether* one
 should — "a build is not routine verification" still comes first.
 
 How a build is handed off depends on the harness, so the mechanisms live in
-`docs/agent-harnesses.md` — Paseo's `create_agent`, eta's unawaited shell call,
-and what each one's peer list covers. A harness not listed there is unknown, not
-exempt; say which one you used.
+`docs/agent-harnesses.md` — eta's unawaited shell call and what each harness's
+peer list covers. A harness not listed there is unknown, not exempt; say which
+one you used.
 
 One build at a time either way. They contend for the same nix daemon and eval
 cache, so a second queues instead of overlapping — and none of this reaches the

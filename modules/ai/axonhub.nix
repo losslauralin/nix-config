@@ -11,7 +11,7 @@
 {inputs, ...}: {
   lossilk.ai._.axonhub._.local.homeManager = {pkgs, ...}: {
     home.packages = [
-      # class module 不接收 inputs，这里的 inputs 来自外层闭包，与 paseo 和 eta 一致。
+      # class module 不接收 inputs，这里的 inputs 来自外层闭包，与 eta 一致。
       inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.axonhub-desktop
     ];
   };

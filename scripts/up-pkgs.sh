@@ -31,7 +31,6 @@ set -euo pipefail
 pkg_table='
 eta-host|0xfe-project/eta|^eta-host-linux-x64$|any|
 eta-desktop|0xfe-project/eta|^eta-desktop-linux-x64[.]tar[.]gz$|any|
-paseo-desktop|getpaseo/paseo|^Paseo-.*-amd64[.]deb$|stable|
 axonhub-desktop|looplj/axonhub|^axonhub-desktop-.*-linux-amd64[.]tar[.]gz$|any|
 mygo-music|egoist/mygo-music|^mygo-music-.*-linux-amd64[.]tar[.]gz$|stable|
 pulse|egoist/pulse-feedback|^pulse-.*-linux-amd64[.]tar[.]gz$|stable|

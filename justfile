@@ -299,11 +299,6 @@ up *names:
       git status --short -- pkgs/by-name >&2
     fi
 
-    # 涉及 paseo 两端任一侧时检查版本是否一致，结果只作提示且不影响退出码。
-    if ((!dry_run)) && (contains nixpkgs "${inputs[@]}" || contains paseo-desktop "${locals[@]}"); then
-      just paseo-check || true
-    fi
-
     ((rc_local == 0)) || { echo "有包没推成, 见上" >&2; exit 1; }
 
 # Update common Nixpkgs inputs when this flake defines them
@@ -320,33 +315,6 @@ override-pkgs hash:
 [group('nix')]
 outdated:
     ./scripts/flake-outdated.sh
-
-# 只读检查本地预编译包 paseo-desktop 与 nixpkgs 的 pkgs.paseo 版本是否一致，不一致时返回非 0。
-# 两端更新来源不同，desktop 走 `just up paseo-desktop`，daemon 随 nixpkgs 更新，版本错位会导致客户端与服务端协议不匹配。
-[group('nix')]
-paseo-check:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    pair=$(nix eval --raw --impure --expr '
-      let
-        f = builtins.getFlake (toString ./.);
-        sys = builtins.currentSystem;
-      in "${f.packages.${sys}.paseo-desktop.version} ${f.inputs.nixpkgs.legacyPackages.${sys}.paseo.version}"
-    ') || {
-      echo "问不到两处版本: eval 失败" >&2
-      exit 2
-    }
-    read -r desktop daemon <<<"$pair"
-    if [[ $desktop == "$daemon" ]]; then
-      echo "ok    paseo 同版: desktop / daemon 都是 $desktop"
-      exit 0
-    fi
-    {
-      echo "错位  desktop $desktop | daemon $daemon"
-      echo "      修法: desktop 落后 → just up paseo-desktop"
-      echo "            daemon 落后 → just up nixpkgs"
-    } >&2
-    exit 1
 
 # 核对 rime-wanxiang 语法模型包快照的本地锁定标签、镜像最新标签，以及上游 LTS 的 hans 资产是否已进入镜像。
 # 仅查询 gh API 的资产 digest，不下载文件也不修改配置，断网时仍以状态 0 退出。

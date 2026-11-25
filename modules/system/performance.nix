@@ -1,4 +1,4 @@
-# 性能调优。具体策略仅通过子切面 opt-in；不声明空 root Aspect。
+# 内核性能调优策略仅通过子切面按需启用，此处不声明空的根切面。
 {lossilk, ...}: {
   lossilk.system._.performance._.responsive = {
     nixos.boot = {

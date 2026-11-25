@@ -10,7 +10,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   version = "18.2.1";
 
   src = fetchurl {
-    # 墨奇辅助码增强版 (Pro) 完整配置包: 含词库/schema/lua, 支持任意双拼挂载.
+    # 墨奇辅助码增强版 Pro 完整配置包，包含词库、schema 和 lua 脚本，支持任意双拼方案。
     url = "https://github.com/amzxyz/rime-wanxiang/releases/download/v${finalAttrs.version}/rime-wanxiang-moqi-fuzhu.zip";
     hash = "sha256-a2qYH9MMX/52PVjtSZskv4xYG1i7cY5p4Sid8pFm8m0=";
   };
@@ -34,14 +34,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  # 升级 = `just up rime-wanxiang`: justfile 把包名交给 scripts/up-pkgs.sh, 它查
-  # `gh api repos/amzxyz/rime-wanxiang/releases/latest`, 把 asset `rime-wanxiang-moqi-fuzhu.zip`
-  # 的 digest 转成 SRI, 写回这里的 version 与 hash —— 只读元数据, 不下载那个 30 MB 的 zip。
-  # 下面的 updateScript 没有 recipe 调它, 是留给手动 `nix-update rime-wanxiang` 用的。
-  # 大模型语法包不在这里, 也不该塞回来: 它的 tag 是上游 asset 的更新时间, 跟
-  # 上游版本号各走各的 (见 pkgs/by-name/rime-wanxiang-gram)。
-  # 升版本之后人工再核一遍 modules/desktop/input/fcitx5-rime-wanxiang.nix 里
-  # 按下标写的 switches/@N/reset: 上游增删开关就会移位。
+  # 升级本包应运行 `just up rime-wanxiang`，由 scripts/up-pkgs.sh 查询 `gh api repos/amzxyz/rime-wanxiang/releases/latest`。
+  # 该脚本将 asset `rime-wanxiang-moqi-fuzhu.zip` 的 digest 转为 SRI 并写回这里的 version 和 hash。
+  # 该过程只读取元数据，不下载 30 MB 的压缩包。
+  # 下方的 updateScript 不被任何 recipe 调用，仅用于手动运行 `nix-update rime-wanxiang`。
+  # 大模型语法包由 pkgs/by-name/rime-wanxiang-gram 单独提供，因为它的 tag 使用上游文件更新时间，与本包版本号相互独立。
+  # 升级后需要人工核对 modules/desktop/input/fcitx5-rime-wanxiang.nix 中按索引编写的 `switches/@N/reset`。
+  # 上游增删开关会改变这些索引位置。
   passthru.updateScript = nix-update-script {};
 
   meta = {

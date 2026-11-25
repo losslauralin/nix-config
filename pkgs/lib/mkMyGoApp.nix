@@ -1,12 +1,12 @@
-# MyGo 桌面应用 (Go + GTK3/WebKitGTK 非 PIE ET_EXEC) 的共享重打包构造器。
-# 放在 pkgs/lib/ (pkgs/by-name/ 之外), 不暴露为 flake package。
+# 本构造器用于重打包基于 Go、GTK3 和 WebKitGTK 的 MyGo 非 PIE ET_EXEC 桌面应用。
+# 该文件位于 pkgs/lib/ 而非 pkgs/by-name/，因此不暴露为 flake package。
 #
-# 集中封装四条跨包反复踩坑的 NixOS 不变量:
-#   1. 裸 soname dlopen 依赖经 lib.getLib 规整进 LD_LIBRARY_PATH (避免 glib-bin/pango-bin 死路径);
-#   2. 只补动态链接器 (patchelf --set-interpreter) 且必须排在 wrapProgram 之后, 绝不写 RPATH
-#      (非 PIE ET_EXEC .dynstr 无余量, 写 RPATH 会把 DYNAMIC 搬进只读首页导致 ld.so SIGSEGV);
-#   3. 1024px 图标同时装到 hicolor/512x512@2/apps 与 512x512/apps (hicolor index.theme 未声明 1024x1024);
-#   4. 构建期断言: desktop Exec/Icon、GSettings schema 目录、GIO gnutls 模块、ELF 解释器存在且启动可自退。
+# 本构造器封装了四条 NixOS 打包不变量：
+#   1. 将裸 soname 的 dlopen 依赖经 lib.getLib 传入 LD_LIBRARY_PATH，避免指向 glib-bin 和 pango-bin 等无效路径。
+#   2. 仅通过 patchelf --set-interpreter 修补动态链接器，且必须在 wrapProgram 之后执行，绝不写入 RPATH。
+#      非 PIE ET_EXEC 的 .dynstr 没有余量，写入 RPATH 会将 DYNAMIC 段移入只读首页，导致 ld.so 触发 SIGSEGV。
+#   3. 将 1024px 图标同时安装到 hicolor/512x512@2/apps 和 512x512/apps，因为 hicolor 的 index.theme 未声明 1024x1024 目录。
+#   4. 在构建期校验 desktop 中的 Exec 和 Icon 字段、GSettings schema 目录、GIO gnutls 模块和 ELF 解释器，并确认程序启动后能够自行退出。
 {
   lib,
   stdenv,
@@ -28,7 +28,7 @@
   pango,
   webkitgtk_4_1,
 }: let
-  # 所有 MyGo GTK3/WebKitGTK 应用共用的运行时 dlopen 库
+  # 所有 MyGo GTK3 和 WebKitGTK 应用共用的运行时 dlopen 库。
   baseLibs = [
     at-spi2-core
     cairo
@@ -96,7 +96,7 @@ in
 
         buildInputs = runtimeLibs;
 
-        # MyGo 发布的 .tar.gz 将文件平铺在顶层, 无单一顶层目录。
+        # MyGo 发布的 .tar.gz 将文件平铺在根目录，没有单一顶层目录。
         sourceRoot = ".";
 
         installPhase = ''
@@ -108,8 +108,8 @@ in
           desktopFile=$out/share/applications/${pname}.desktop
           ${lib.concatMapStringsSep "\n" (line: ''grep -qx ${lib.escapeShellArg line} "$desktopFile"'') desktopAssertions}
 
-          # hicolor index.theme 到 512x512@2/apps (= 1024px) 为止, 不认 1024x1024/apps;
-          # 两档同装以兼容高分屏与普通档消费者。
+          # hicolor 的 index.theme 最高仅声明 512x512@2/apps，对应 1024px，未声明 1024x1024/apps。
+          # 同时安装两个尺寸目录，以兼容高分屏和普通屏幕应用。
           install -Dm444 ${pname}.png $out/share/icons/hicolor/512x512@2/apps/${pname}.png
           install -Dm444 ${pname}.png $out/share/icons/hicolor/512x512/apps/${pname}.png
 
@@ -128,7 +128,7 @@ in
 
           wrapProgram $out/bin/${pname} ${lib.escapeShellArgs wrapArgs}
 
-          # 必须在 wrapProgram 之后: 真二进制已被挪到 .${pname}-wrapped。
+          # 此步骤必须在 wrapProgram 之后执行，此时原二进制文件已被移动到 .${pname}-wrapped。
           patchelf --set-interpreter ${stdenv.cc.bintools.dynamicLinker} $out/bin/.${pname}-wrapped
         '';
 

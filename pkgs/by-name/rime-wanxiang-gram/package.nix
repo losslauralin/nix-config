@@ -1,22 +1,21 @@
-# 万象拼音的大模型语法包 (wanxiang-lts-zh-hans.gram, 约 391 MB), 是必装组件:
-# 所有版本的用户都要把它和方案文件放在一起 ($out/share/rime-data/)。
+# wanxiang-lts-zh-hans.gram 是万象拼音的大模型语法包，体积约 391 MB。
+# 所有版本的用户都必须将它与方案文件放在同一目录 $out/share/rime-data/ 中。
 #
-# 为什么不直连上游 amzxyz/rime-wanxiang-data 的滚动 tag `LTS`: 那个 release
-# 原地重传, 没有版本号也没有历史, 内容一变仓库里的 hash 就烂一次 (2026-10-01、
-# 2026-10-09 各中过一次), 而 nix 要等构建时把 400 MB 下完才报 mismatch。
-# 2026-11-18 上游还把它从 LTS 里删过一次 (仓库同时改名 rime-wanxiang-data) ——
-# 当天又传了回来, 现在 LTS 下 hans asset 在, updated_at 2026-11-18T14:05:43Z,
-# digest 与下面这个快照逐字节相同; 但"删了又传回"这件事本身就说明滚动源连
-# "下次还在"都不保证。
+# 本包不直接拉取上游 amzxyz/rime-wanxiang-data 的滚动 tag `LTS`。
+# 该 release 会原地覆盖文件，既没有版本号也没有历史记录，内容更新后仓库中的 hash 就会失效。
+# 2026-10-01 和 2026-10-09 均发生过 hash 失效，Nix 要在构建时下载完约 400 MB 文件后才报 mismatch。
+# 2026-11-18 上游将仓库改名为 rime-wanxiang-data 时，曾从 LTS 中删除该文件并在当天重新上传。
+# 当前 LTS 中该文件的 updated_at 为 2026-11-18T14:05:43Z，digest 与下方快照逐字节一致。
+# 但此次删除说明滚动源不保证文件持续存在。
 #
-# 所以钉 OrdChaos/RIME-LMDG.snapshot 的快照 release: 每个 tag 是上游 asset 的
-# 更新时间 (GMT+8, YYYYmmddHHMMSS), 内容永不再变, asset digest 由 GitHub 直接
-# 给出 —— 核对 / 重钉都不用下载那 391 MB。代价是镜像自己也得读上游那个 asset,
-# 上游真不恢复就停在这个 tag 上。
+# 因此本包固定使用 OrdChaos/RIME-LMDG.snapshot 的快照 release。
+# 每个 tag 为上游文件的 GMT+8 更新时间，格式为 YYYYmmddHHMMSS，发布后内容不再变动。
+# GitHub 会直接提供 asset digest，核对和更新固定版本都无需下载这 391 MB 文件。
+# 代价是该镜像同样依赖上游文件，如果上游永久下架，本包会停留在当前 tag。
 #
-# 没有 updateScript: 快照 tag 不可变, 也没有"版本号"可跟; 换快照 = 手改下面的
-# version 与 hash (hash 由 gh api 的 asset digest: sha256:<hex> 转 SRI, 不下载)。
-# nix-update 只认带 version 的版本化源, 走不到这里。
+# 本包不提供 updateScript，因为快照 tag 没有常规版本号，nix-update 只支持版本化源。
+# 更换快照时需要手动修改下面的 version 和 hash。
+# 可通过 gh api 获取 `sha256:<hex>` 格式的 asset digest 并转为 SRI，无需下载文件。
 {
   lib,
   fetchurl,

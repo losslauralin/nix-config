@@ -4,7 +4,7 @@
 
     programs.starship = {
       enable = true;
-      # shell 集成由 HM programs 模块默认值处理（enableFishIntegration / enableZshIntegration 默认跟随 enable）。
+      # shell 集成由 Home Manager programs 模块默认值处理，enableFishIntegration 和 enableZshIntegration 默认跟随 enable。
 
       settings = {
         format = "$all";
@@ -15,9 +15,9 @@
         };
 
         shell.disabled = false;
-        jobs.disabled = true; # TODO: atuin 会在 prompt closure 期间创建 job，且 symbol_threshold 选项当前有 bug。
+        jobs.disabled = true; # atuin 会在 prompt closure 期间创建 job，且 symbol_threshold 选项存在 bug，此处暂禁用，待上游修复后恢复。
 
-        # Jujutsu: https://github.com/jj-vcs/jj/wiki/Starship
+        # Jujutsu 配置参考 https://github.com/jj-vcs/jj/wiki/Starship。
         custom.jj = {
           command = ''
             jj log --revisions @ --limit 1 --ignore-working-copy --no-graph --color always  --template '
@@ -48,7 +48,7 @@
         git_metrics.disabled = true;
         git_status.disabled = true;
 
-        # nerd-font-symbols preset
+        # 以下图标来自 nerd-font-symbols 预设。
         aws.symbol = " ";
         buf.symbol = " ";
         bun.symbol = " ";

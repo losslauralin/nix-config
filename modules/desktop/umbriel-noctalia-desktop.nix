@@ -1,12 +1,12 @@
-# lossilk.desktop._.umbriel-noctalia-desktop —— "The Noctalia Family" 桌面路线 glue。
+# lossilk.desktop._.umbriel-noctalia-desktop 是 "The Noctalia Family" 桌面路线的 glue 切面。
 #
-# Umbriel (compositor) + Noctalia (shell) + Noctalia Greeter 三件一起跑。
-# 三件各自是独立能力切面 (compositor._.umbriel / shell._.noctalia / greeter._.noctalia-greeter)。
-# 本 glue 只负责三者配对产生的耦合接线 (CONTEXT.md §Desktop Route Terms):
-#   - Umbriel 启动 Noctalia shell (general.autostart) 与 15 条 Noctalia IPC 键位
-#   - 关闭 catppuccin 对 foot 的静态注入, 改由 Noctalia 模板驱动终端配色
-# BROWSER / TERMINAL / FILE_MANAGER seam 分别由 chrome / foot / file-manager 切面以 lib.getExe 自导出。
-# VM / 硬件 / 磁盘事实留在 host spec。
+# 本路线同时启用 compositor Umbriel、shell Noctalia 和 Noctalia Greeter 三个独立能力切面,
+# 分别对应 compositor._.umbriel、shell._.noctalia 和 greeter._.noctalia-greeter。
+# 按 CONTEXT.md §Desktop Route Terms 的分工, 本 glue 只处理三者配对产生的耦合接线:
+#   - 配置 Umbriel 通过 general.autostart 启动 Noctalia shell, 并绑定 15 条 Noctalia IPC 键位。
+#   - 关闭 catppuccin 对 foot 的静态配色注入, 改由 Noctalia 模板提供终端配色。
+# BROWSER、TERMINAL 和 FILE_MANAGER seam 分别由 chrome、foot 和 file-manager 切面通过 lib.getExe 自行导出。
+# VM、硬件和磁盘等机器事实留在 host spec 中声明。
 {lossilk, ...}: {
   lossilk.desktop._.umbriel-noctalia-desktop = {
     includes = with lossilk; [
@@ -23,21 +23,16 @@
     ];
 
     homeManager = {
-      # 终端 (foot) 的配色改由 Noctalia 的 terminal-sequences 模板提供 (见
-      # desktop/shell/noctalia.nix): 颜色跟随 Noctalia 当前主题 (含 GUI 覆盖)。
-      # 关闭 catppuccin 对 foot 的静态注入, 否则 latte 的浅色会与模板打架, 且终端
-      # 配色会有两个来源。其余 GUI 程序的 catppuccin 主题不受影响 (autoEnable 仍在)。
+      # foot 终端配色改由 desktop/shell/noctalia.nix 中的 terminal-sequences 模板提供，跟随 Noctalia 当前主题及 GUI 覆盖。
+      # 关闭 catppuccin 对 foot 的静态配置，避免 latte 浅色静态主题与动态模板冲突。其余 GUI 程序的 catppuccin 主题仍由 autoEnable 管理。
       catppuccin.foot.enable = false;
 
       programs.umbriel.settings = {
-        # 模板里的 `autostart = []`, 不会拉起 shell —— 没有 Noctalia
-        # 就没有 bar / 壁纸 / launcher, 屏幕上只有空 workspace 的背景色。
+        # 默认模板中 `autostart = []`，不会自动启动 shell，缺少 Noctalia 时屏幕只会显示空白工作区背景。
         general.autostart = ["noctalia"];
 
-        # --- Noctalia shell IPC (上游 examples 一条都没绑) --------------------
-        # 面板 id 以 `noctalia msg panel-open <错 id>` 的报错列表为准:
-        # clipboard, control-center, launcher, polkit, session, setup-wizard,
-        # test, tray-drawer, wallpaper.
+        # 绑定 Noctalia shell IPC 键位，上游示例未包含这些映射。
+        # 可用面板 id 以 `noctalia msg panel-open <invalid>` 的输出列表为准，包括 clipboard、control-center、launcher、polkit、session、setup-wizard、test、tray-drawer 和 wallpaper。
         keybinds = {
           "Mod+S" = {
             action = "spawn noctalia msg panel-toggle control-center";
@@ -51,8 +46,7 @@
             action = "spawn noctalia msg panel-toggle session";
             repeat = false;
           };
-          # Mod+O 保持模板的 column-toggle-tabbed (建/拆 tab 组); 概览改到 Mod+W,
-          # niri 时代专门给 shell 留的键 (见 35f94b2 里的避让注释)。
+          # Mod+O 保留给模板的 column-toggle-tabbed，概览键位改为 Mod+W，沿用提交 35f94b2 的避让约定。
           "Mod+Shift+S" = {
             action = "spawn noctalia msg settings-toggle";
             repeat = false;
@@ -62,7 +56,7 @@
             repeat = false;
           };
 
-          # 截图走 Noctalia (自带选区/标注), 不装 grim/slurp。
+          # 截图使用 Noctalia 内置选区与标注功能，不额外安装 grim 和 slurp。
           "Print" = {
             action = "spawn noctalia msg screenshot-region";
             repeat = false;
@@ -72,10 +66,8 @@
             repeat = false;
           };
 
-          # --- 音量 / 亮度 / 媒体键 --------------------------------------------
-          # 走 Noctalia IPC 而不是文档示例里的 wpctl/brightnessctl/playerctl:
-          # 本机只装了 wpctl, 而且 Noctalia 会顺带画 OSD。
-          # allow_when_locked: 锁屏下仍要能调音量/亮度 (上游 keybinds 文档推荐)。
+          # 音量、亮度和媒体键通过 Noctalia IPC 触发而非 wpctl、brightnessctl 或 playerctl，因为本机仅安装了 wpctl，且 Noctalia 会同时显示 OSD。
+          # 按上游 keybinds 文档建议设置 allow_when_locked，保证锁屏状态下仍可调节音量与亮度。
           "XF86AudioRaiseVolume" = {
             action = "spawn noctalia msg volume-up";
             allow_when_locked = true;

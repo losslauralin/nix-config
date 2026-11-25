@@ -1,24 +1,25 @@
-# lossilk.ai._.eta._.desktop —— eta 的桌面客户端 (连 host, 不跑 host)。
+# lossilk.ai._.eta._.desktop 是 eta 的桌面客户端，只连接 host，不运行 host。
 #
-# **现在没有挂进 includes**(见 default.nix): 入口由 pwa.nix 那条 PWA 桌面条目负责。
-# 保留而不删的理由是成本不对称:
-#   * 上游 desktop-v* 还在发版 (desktop-v0.1.0-rc.10 是最新), 留着这个切面, 想切回
-#     GTK4 客户端只要在 default.nix 的 includes 里把它加回去, 一行。
-#   * 删掉就得重新捡回 pkgs/by-name/eta-desktop 里那套东西: nsh 打包出来的 20 项
-#     目录结构、两个 ELF 的区别 (普通 ELF 要 patchelf, Bun 单文件启动器不能碰)、
-#     上游自带的 dev.eta.client.desktop 不能覆盖成第二份 Eta。那是几小时的活。
-#   * 停装只是"不挂", 不产生任何 store 体积或构建成本: 没人 include, 这个 lambda
-#     不会被求值。
-# 一起停装的还有它的包 (pkgs/by-name/eta-desktop) —— 同样保留, 理由同上。
+# 当前未加入 default.nix 的 includes，桌面入口由 pwa.nix 的 PWA 条目提供。
+# 保留而不删除的原因如下:
+#   * 上游 desktop-v* 仍在发版，最新为 desktop-v0.1.0-rc.10。保留此切面后，在
+#     default.nix 的 includes 中加回一行即可切回 GTK4 客户端。
+#   * 删除后会丢失 pkgs/by-name/eta-desktop 的打包细节，包括 nsh 生成的 20 项目录
+#     结构、普通 ELF 需要 patchelf 而 Bun 单文件启动器不能 patchelf 的差异，以及
+#     不覆盖上游 dev.eta.client.desktop 的处理。
+#   * 未被 include 时，这个 lambda 不会被求值，不产生 store 体积或构建成本。
+# 对应的本地包 pkgs/by-name/eta-desktop 同样未安装但保留，原因相同。
 #
-# 桌面入口不在这里手写: 上游发行自带。eta-desktop-linux-x64.tar.gz 解出来是 App
-# 目录 + dev.eta.client.desktop + dev.eta.client.png (nsh 的 package_linux 打包时
-# 一并写, docs/release.md 的「Desktop app」表也写明是 "App directory and desktop
-# entry"), 由 pkgs/by-name/eta-desktop 装进 $out/share/applications 与
-# $out/share/icons。再手写一个, launcher 里就是两个都叫 Eta 的项。
+# 本切面不额外编写桌面入口，因为上游发行归档已包含入口文件。
+# eta-desktop-linux-x64.tar.gz 解压后包含 App 目录、dev.eta.client.desktop 和
+# dev.eta.client.png，由 nsh 的 package_linux 生成。
+# 上游 docs/release.md 的 "Desktop app" 表注明产物包含 "App directory and desktop
+# entry"，并由 pkgs/by-name/eta-desktop 安装到 $out/share/applications 和
+# $out/share/icons。
+# 若在此再写一条入口，launcher 中会出现两个名为 Eta 的条目。
 #
-# 数据目录与命令行那份共用 ~/.eta (见 host.nix); 连接方式另存于
-# ~/.local/share/dev.eta.desktop/stable/connection.json。
+# 数据目录与 host.nix 中的命令行版本共用 ~/.eta。
+# 连接配置单独保存在 ~/.local/share/dev.eta.desktop/stable/connection.json。
 {inputs, ...}: {
   lossilk.ai._.eta._.desktop.homeManager = {pkgs, ...}: {
     home.packages = [

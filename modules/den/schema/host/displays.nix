@@ -1,5 +1,5 @@
-# Host display metadata schema. Actual display values remain host specs; this file
-# only owns the shared den.schema.host interface consumed by desktop/gaming Aspects.
+# 本文件定义主机显示器元数据的 den.schema.host 共享接口，供 desktop 和 gaming 切面读取。
+# 具体的显示器参数保留在各 host spec 中。
 {lib, ...}: let
   inherit (lib) mkOption types;
 

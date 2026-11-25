@@ -1,6 +1,6 @@
-# AxonHub Desktop —— AI 网关的本地 GUI 应用 (MyGo 框架, GTK3 + WebKitGTK 前端)。
-# 上游: https://github.com/looplj/axonhub (cmd/axonhub-desktop)
-# 通用 MyGo 打包不变量 (purego LD_LIBRARY_PATH、仅改解释器、hicolor 图标、installCheck) 见 pkgs/lib/mkMyGoApp.nix。
+# AxonHub Desktop 是 AI 网关的本地图形界面应用，基于 MyGo 框架，使用 GTK3 和 WebKitGTK 前端。
+# 上游代码位于 https://github.com/looplj/axonhub 的 cmd/axonhub-desktop 目录。
+# purego 的 LD_LIBRARY_PATH、仅修改解释器、hicolor 图标和 installCheck 等通用 MyGo 打包不变量定义在 pkgs/lib/mkMyGoApp.nix。
 {
   lib,
   callPackage,
@@ -21,7 +21,7 @@ in
       hash = "sha256-w2OFMfWJ+zd8YgNLwxbiVbnPjCh70dH0Uy3oIHNZdnM=";
     };
 
-    # 相对基座多出的 dlopen 依赖: 字体、layer-shell、凭据库、Wayland 客户端。
+    # 应用在 mkMyGoApp 默认依赖之外通过 dlopen 加载这些库，用于字体、layer-shell、凭据存储和 Wayland 客户端。
     extraLibs = [
       fontconfig
       gtk-layer-shell
@@ -44,7 +44,7 @@ in
       homepage = "https://github.com/looplj/axonhub";
       downloadPage = "https://github.com/looplj/axonhub/releases";
       changelog = "https://github.com/looplj/axonhub/releases/tag/v${finalAttrs.version}";
-      # 上游整体 Apache-2.0, 类型转换目录 llm/ 是 LGPL-3.0 (上游 NOTICE 第 2 条)。
+      # 上游项目整体采用 Apache-2.0 许可证，类型转换目录 llm/ 采用 LGPL-3.0，依据上游 NOTICE 第 2 条。
       license = [lib.licenses.asl20 lib.licenses.lgpl3];
     };
   })

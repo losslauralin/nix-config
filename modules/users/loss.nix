@@ -1,13 +1,14 @@
-# User "loss" 主切面 —— 仅引跨平台/跨架构通用切面。
-# 平台/host 锁定的切面在对应 host 主切面 includes 里。
-# User entity 由各 host 文件在 den.hosts.<system>.<host>.users.loss 声明。
+# 用户 loss 的主切面仅引入跨平台且跨架构的通用切面。
+# 与具体平台或主机绑定的切面在对应主机的 includes 中引入。
+# 用户实体由各主机文件在 den.hosts.<system>.<host>.users.loss 中声明。
 #
-# 这里的切面只能写 homeManager / user 类。写 nixos.* 的切面必须 include 在宿主上:
-# 用户作用域写的 host 类内容现在靠 den 的 transition default 才回流到宿主, 那条默认
-# 2027-01-01 到期 (den #694), 到期后它停在 user 作用域里 —— 而 user 作用域没有 nixos
-# 类, 等于静默失效。system/xdg、dev/lang/rust、hacking、virt/arion、security/sops 等混合切面
-# 均挂在宿主的 includes (并由 checks.den-invariants 强制检验), 它们的 homeManager/user 半边由
-# 下面的 den.batteries.host-aspects 投回给 loss。
+# 此处引入的切面只能包含 homeManager 和 user 类。包含 nixos 配置的切面必须在宿主上引入。
+# 用户作用域中声明的 host 类配置目前依赖 den 的过渡期默认行为才能传播到宿主。
+# 该过渡行为记录在 den #694 中，将于 2027-01-01 到期。
+# 到期后此类配置会留在 user 作用域中，而 user 作用域不包含 nixos 类，会导致配置静默失效。
+# system/xdg、dev/lang/rust、hacking、virt/arion、security/sops 等混合切面均由宿主的 includes 引入，
+# 并由 checks.den-invariants 强制校验。
+# 它们的 homeManager 和 user 部分通过下方的 den.batteries.host-aspects 投影给 loss。
 {
   den,
   # den angle-bracket syntax needs __findFile in lexical scope.
@@ -18,58 +19,52 @@
   den.aspects.loss = {
     includes = [
       den.provides.primary-user
-      # loss 是个人主用户，显式 opt-in 接收所在 host aspect tree 中的 user classes
-      # (homeManager/hjem 等)。user 自己的 includes 不依赖 host-aspects。
+      # loss 作为主用户显式启用 host-aspects，接收所在宿主切面树中的 homeManager 和 hjem 等用户类模块。
       den.batteries.host-aspects
-      # shell 选择: 切 zsh ↔ fish 只改这个 Selection Variant；root 与 user-shell battery 由 variant 带入。
+      # 切换 zsh 和 fish 只需修改此 Selection Variant，root 与 user-shell battery 会随之引入。
       <lossilk/cli/shell/fish>
 
-      # HM 平台策略 (autoExpire weekly + wget)
+      # Home Manager 平台策略，配置每周自动清理和 wget。
       <lossilk/home-manager>
-      # cli (XDG: Terminal=true, nixpkgs: shells/ + tools/)
-      <lossilk/cli/starship> # 命令行提示符
-      <lossilk/cli/atuin> # shell history
-      <lossilk/cli/utils> # coreutils 替代 + 杂项
-      <lossilk/cli/fzf> # 模糊搜索
-      <lossilk/cli/zoxide> # 智能 cd
+      <lossilk/cli/starship>
+      <lossilk/cli/atuin>
+      <lossilk/cli/utils>
+      <lossilk/cli/fzf>
+      <lossilk/cli/zoxide>
 
-      # dev (nixpkgs: development/)
-      <lossilk/dev/git> # Git 栈 (includes _.gh + _.lazygit)
-      <lossilk/dev/git/jujutsu> # Git-compatible source-control workflow
-      <lossilk/dev/extras> # 杂项开发辅助包
-      <lossilk/dev/workflow/just> # Justfile 命令执行器
-      <lossilk/dev/workflow/direnv> # 自动加载项目环境变量
-      <lossilk/dev/workflow/devenv> # 可复制开发沙盒
-      <lossilk/dev/workflow/hyperfine> # 基准测试工具
-      <lossilk/dev/workflow/herdr> # 进程管理器
-      <lossilk/dev/workflow/ni> # 自动检测包管理器
-      <lossilk/dev/workflow/ansible> # 自动化运维
+      <lossilk/dev/git>
+      <lossilk/dev/git/jujutsu>
+      <lossilk/dev/extras>
+      <lossilk/dev/workflow/just>
+      <lossilk/dev/workflow/direnv>
+      <lossilk/dev/workflow/devenv>
+      <lossilk/dev/workflow/hyperfine>
+      <lossilk/dev/workflow/herdr>
+      <lossilk/dev/workflow/ni>
+      <lossilk/dev/workflow/ansible>
       <lossilk/dev/lang/go>
       <lossilk/dev/lang/python>
       <lossilk/dev/lang/nix>
       <lossilk/dev/lang/javascript>
-      <lossilk/dev/editors/neovim> # 默认编辑器 + EDITOR/VISUAL
-      <lossilk/dev/editors/helix> # Helix 模态编辑器
-      <lossilk/dev/editors/zed> # Zed GUI 编辑器
+      <lossilk/dev/editors/neovim>
+      <lossilk/dev/editors/helix>
+      <lossilk/dev/editors/zed>
 
-      # AI 辅助工具
-      # 这里只放 CLI。paseo 由有桌面的 host 显式 include (ai._.paseo-daemon 是
-      # 服务, ai._.paseo 是 GUI) —— 放进 user 主切面的话,
-      # den.batteries.host-aspects 会把它带到 headless VM 上。
+      # 此处仅引入 AI 命令行工具。
+      # paseo 的服务切面 ai._.paseo-daemon 与桌面客户端 ai._.paseo 由带桌面的宿主显式引入，避免通过 host-aspects 带入无头虚拟机。
       <lossilk/ai/pi>
-      <lossilk/ai/codex> # Codex CLI (OpenAI 官方编码 agent)
-      <lossilk/ai/claude-code> # Claude Code CLI (Anthropic 官方编码 agent)
-      <lossilk/ai/antigravity> # Antigravity CLI (Google 官方编码 agent, 主程序 agy)
+      <lossilk/ai/codex>
+      <lossilk/ai/claude-code>
+      <lossilk/ai/antigravity>
 
-      # security / networking
-      # 只取 agent 半边 (ssh-agent + GitHub over 443 经 clash 代理)。
-      # server 半边是 host 级服务, 当前没有 host 引它 (原 headless VM 已移除)。
-      # security/sops 是混合切面, 由宿主 include 后经 host-aspects 投回 homeManager 半边。
+      # 仅引入 ssh-agent 与经 clash 代理通过 443 端口访问 GitHub 的客户端配置。
+      # SSH 服务端属于宿主级配置，当前没有宿主引入。
+      # security/sops 为混合切面，由宿主引入后经 host-aspects 投影其 homeManager 部分。
       <lossilk/networking/ssh/agent>
       <lossilk/security/bitwarden>
     ];
 
-    # initialPassword 走 user class (den.provides.os-user 自动路由到 users.users.loss.*)
+    # initialPassword 属于 user 类，由 den.provides.os-user 自动路由到 users.users.loss。
     user.initialPassword = "loss";
   };
 }

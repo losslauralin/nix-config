@@ -1,18 +1,18 @@
-# Host: mechrevo-nixos-noctalia —— 真机 (MECHREVO 耀世 16 Pro GM6IX0B),
-# "The Noctalia Family" 桌面: Umbriel compositor + Noctalia shell + Noctalia Greeter。
-# 由原 niri + DankMaterialShell 方案就地改造; 硬件/磁盘事实保持不变:
-#   - ./_disko.nix          声明式分区 (Btrfs-on-LUKS)
-#   - ./facter.json         硬件探测报告 (真机 sudo nixos-facter 生成)
-#   - nixos-hardware.*       机型通用调优
-# Windows NTFS 数据盘 (nvme1n1) 只用 udisks2 按需挂, 不进 disko.
+# 主机 mechrevo-nixos-noctalia 对应真机 MECHREVO 耀世 16 Pro GM6IX0B。
+# 该主机采用 "The Noctalia Family" 桌面，由 Umbriel compositor、Noctalia shell 和 Noctalia Greeter 组成。
+# 配置由原 niri 和 DankMaterialShell 方案就地改造，硬件和磁盘事实保持不变，包含以下来源：
+#   - ./_disko.nix 声明基于 LUKS 的 Btrfs 分区。
+#   - ./facter.json 保存真机运行 sudo nixos-facter 生成的硬件探测报告。
+#   - nixos-hardware 模块提供机型通用调优。
+# Windows NTFS 数据盘 nvme1n1 仅通过 udisks2 按需挂载，不纳入 disko。
 {
   inputs,
   lossilk,
   ...
 }: {
-  # 本机的三个 input: 分区 (./_disko.nix 那份配置由 disko 求值)、硬件探测输出
-  # (./facter.json 的 schema 来自 nixos-facter-modules)、机型通用调优。
-  # mechrevo-installer.nix 只在注释里指过来, 不消费 disko。
+  # disko 用于求值 ./_disko.nix 的分区配置。
+  # nixos-facter-modules 提供 ./facter.json 的 schema，nixos-hardware 提供机型通用调优。
+  # mechrevo-installer.nix 仅在注释中引用此文件，不使用 disko。
   flake-file.inputs.disko = {
     url = "github:nix-community/disko";
     inputs.nixpkgs.follows = "nixpkgs";
@@ -20,20 +20,17 @@
   flake-file.inputs.nixos-facter-modules.url = "github:numtide/nixos-facter-modules";
   flake-file.inputs.nixos-hardware = {
     url = "github:NixOS/nixos-hardware/master";
-    # 它自己的 flake 钉的是 channels.nixos.org 的 nixexprs.tar.xz, 不 follow
-    # 就会在 lock 里多出一整份独立 nixpkgs。它的 modules 不依赖 nixpkgs,
-    # 只有自己的 tests/formatter 用, 所以跟着根走。
+    # 上游 flake 默认锁定 channels.nixos.org 的 nixexprs.tar.xz，不设置 follows 会在 flake.lock 中引入一份独立的 nixpkgs。
+    # 上游模块本身不依赖 nixpkgs，只有上游的测试和 formatter 使用它，因此这里跟随根 flake 的 nixpkgs。
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  # den.schema.host.displays 是 host entity 的 schema option: 必须声明在 entity 上
-  # (`den.hosts...`), 写在生成切面 (`den.aspects...`) 上会被静默忽略, 消费方
-  # (compositor outputs / gaming Display）会拿到空值。
+  # den.schema.host.displays 是 host entity 的 schema option，必须声明在 den.hosts 实体上。
+  # 如果将其写入 den.aspects 生成切面，求值会静默忽略该值，导致 compositor outputs 和 gaming Display 消费方读到空值。
   den.hosts.x86_64-linux.mechrevo-nixos-noctalia = {
     users.loss = {};
-    # 本机唯一 GPU 是 NVIDIA (RTX 4060, 无 iGPU), 所以 VA-API 只有
-    # nvidia-vaapi-driver 一条路可走。消费方见 lossilk.desktop._.browsers._.chrome:
-    # Chromium 对 nvidia-drm 设备默认跳过 VA-API, 得靠这个事实给 chrome 补开关。
+    # 本机只有一块 NVIDIA RTX 4060 显卡且无核显，因此 VA-API 只能使用 nvidia-vaapi-driver。
+    # Chromium 默认对 nvidia-drm 设备跳过 VA-API，lossilk.desktop._.browsers._.chrome 会读取此事实并为 Chrome 添加启用参数。
     gpu.vaapi = "nvidia";
     displays.eDP-1 = {
       primary = true;
@@ -49,82 +46,79 @@
       system
       nix
       networking
-      # ── 混合切面的机器半边 ──────────────────────────────────────────────
-      # 下面同时写 nixos.* 与 homeManager/user 类的混合切面按 den #694 终态统一 include
-      # 在宿主上 (由 checks.den-invariants 强制校验):
-      #   system/xdg       nixos.xdg.terminal-exec.enable
-      #   dev/lang/rust    nixos.nixpkgs.overlays (rust-overlay)
-      #   hacking          nixos.programs.wireshark.enable + environment.etc.hosts.mode
-      #   virt/arion       nixos.virtualisation.podman.{dockerSocket,dns} + podman 组
-      #   security/sops    nixos/homeManager sops.age.sshKeyPaths (见下方 security._.sops)
-      # 它们的 homeManager/user 半边由 loss 的 den.batteries.host-aspects 投回给用户 ——
-      # 混合切面挂宿主, 不要两边各 include 一份。
+      # 同时包含 nixos 和 homeManager 或 user 类的混合切面按 den #694 约定统一包含在宿主上，由 checks.den-invariants 校验。
+      # 这些混合切面各自包含以下 nixos 级配置：
+      #   - system/xdg 启用 nixos.xdg.terminal-exec.enable。
+      #   - dev/lang/rust 通过 nixos.nixpkgs.overlays 注入 rust-overlay。
+      #   - hacking 启用 nixos.programs.wireshark.enable 并设置 environment.etc.hosts.mode。
+      #   - virt/arion 配置 nixos.virtualisation.podman.{dockerSocket,dns} 和 podman 组。
+      #   - security/sops 在 nixos 和 homeManager 两侧配置 sops.age.sshKeyPaths，见下方 security._.sops。
+      # 它们的 homeManager 和 user 配置由 loss 的 den.batteries.host-aspects 投影到用户侧，不要在宿主和用户两边重复包含。
       system._.xdg
       dev._.lang._.rust
       hacking
-      virt._.arion # compose 的 Nix 前端, 只作交互式 CLI (原先替 axonhub 起容器)
+      virt._.arion # 作为 compose 的 Nix 交互式 CLI，原先用于启动 axonhub 容器。
       desktop._.umbriel-noctalia-desktop
-      nix._.nh # 周期性回收: systemd 跑 `nh clean all` (系统 + 所有用户 profile + gcroots)
+      nix._.nh # 通过 systemd 定期执行 nh clean all，清理系统、全部用户 profile 和 gcroots。
       ai._.axonhub._.local
-      ai._.paseo-daemon # Paseo daemon: host 级常驻服务, 跑在 loss 用户下
-      ai._.paseo # Paseo 桌面客户端: GUI 应用, 只上有桌面的机器
-      ai._.eta # eta: host 常驻 user service + 桌面客户端 (本地 by-name 包)
+      ai._.paseo-daemon # 在 loss 用户下运行主机级常驻 Paseo daemon 服务。
+      ai._.paseo # 提供 Paseo GUI 客户端，仅在桌面主机上启用。
+      ai._.eta # 启用本地 by-name 打包的 eta 常驻用户服务和桌面客户端。
       desktop._.gui
-      desktop._.platform._.gstreamer # WebKitGTK 媒体 element: 缺了会让 Tauri 应用白屏/卡加载
-      desktop._.apps._.pulse # 系统活动监视器 (MyGo GUI; 本地 by-name 包重打包上游 .tar.gz)
-      desktop._.apps._.mygo-music # 本地文件 + 插件曲库的音乐播放器 (MyGo GUI; 同上)
-      desktop._.apps._.file-manager # GUI 文件管理器 (luciole): 真机有 GUI + udisks2
+      desktop._.platform._.gstreamer # 提供 WebKitGTK 媒体组件，缺少时会导致 Tauri 应用白屏或卡在加载阶段。
+      desktop._.apps._.pulse # 提供本地 by-name 重打包上游 .tar.gz 的 MyGo GUI 系统活动监视器。
+      desktop._.apps._.mygo-music # 提供支持本地文件和插件曲库的 MyGo GUI 音乐播放器，同样由本地 by-name 包重打包上游 .tar.gz。
+      desktop._.apps._.file-manager # 启用 luciole GUI 文件管理器，配合真机桌面环境和 udisks2 使用。
       desktop._.apps._.obsidian
-      desktop._.apps._.prismlauncher # Minecraft Java 版启动器
-      desktop._.apps._.hmcl # Minecraft Java 版启动器: LittleSkin 外置登录走这条
-      desktop._.apps._.obs-studio # OBS Studio: 游戏录像/回放 + 直播推流
-      desktop._.social._.piliplus # B 站第三方客户端 (Flutter; 上游最新版源码构建需更新的 Flutter)
+      desktop._.apps._.prismlauncher # 提供 Minecraft Java 版启动器。
+      desktop._.apps._.hmcl # 提供支持 LittleSkin 外置登录的 Minecraft Java 版启动器。
+      desktop._.apps._.obs-studio # 用于游戏录像、回放和直播推流。
+      desktop._.social._.piliplus # 提供 Flutter 编写的 B 站第三方客户端，上游最新版源码构建需要更新的 Flutter 版本。
       desktop._.social._.qq
       desktop._.social._.telegram
       desktop._.social._.wechat
       desktop._.localsend
       gaming._.max
       security._.sops
-      system._.boot._.quiet # 静默启动，不启用 Plymouth
-      system._.filesystems._.ntfs # Windows 数据盘按需挂载支持
-      system._.nix-ld # 通用 Linux 二进制 (npm/bun 全局装的 CLI) 的运行垫片
-      system._.peripherals._.bluetooth # 真机蓝牙外设支持
-      system._.power-mgmt # 笔记本电源模式 / thermal / upower
-      networking._.clash-verge # Clash Verge Rev GUI: TUN 走 root 特权服务 (非 setuid)
-      networking._.tailscale # tailnet 组网: 远程访问 + exit node
+      system._.boot._.quiet # 启用静默启动且不启用 Plymouth。
+      system._.filesystems._.ntfs # 提供 Windows 数据盘按需挂载支持。
+      system._.nix-ld # 为 npm 和 bun 全局安装的通用 Linux 二进制 CLI 提供动态链接兼容层。
+      system._.peripherals._.bluetooth # 启用真机蓝牙外设支持。
+      system._.power-mgmt # 配置笔记本电源模式、温控和 upower。
+      networking._.clash-verge # 启用 Clash Verge Rev GUI，其 TUN 模式通过 root 特权服务而非 setuid 运行。
+      networking._.tailscale # 接入 tailnet 以支持远程访问和 exit node。
     ];
 
     nixos = _: {
       imports = [
-        ./_disko.nix # 磁盘布局 (本目录单独文件; import-tree 按 /_ 忽略, 只经此 imports 引入)
+        ./_disko.nix # 声明磁盘布局，因文件名以 _ 开头而被 import-tree 忽略，只通过此处 imports 引入。
         inputs.disko.nixosModules.disko
         inputs.nixos-facter-modules.nixosModules.facter
-        inputs.nixos-hardware.nixosModules.common-cpu-intel # microcode + kvm-intel + vaapi
-        inputs.nixos-hardware.nixosModules.common-gpu-nvidia-nonprime # videoDrivers=["nvidia"]; 单卡无 iGPU 用 nonprime (common-gpu-nvidia=prime 变体要 busId)
-        inputs.nixos-hardware.nixosModules.common-pc-laptop # 电源/acpi
-        inputs.nixos-hardware.nixosModules.common-pc-laptop-ssd # fstrim
+        inputs.nixos-hardware.nixosModules.common-cpu-intel # 启用 Intel microcode、kvm-intel 和 VA-API。
+        inputs.nixos-hardware.nixosModules.common-gpu-nvidia-nonprime # 设置 videoDrivers 为 nvidia，单卡无核显机型选用 nonprime，避免 prime 变体要求填写 busId。
+        inputs.nixos-hardware.nixosModules.common-pc-laptop # 启用笔记本电源和 ACPI 调优。
+        inputs.nixos-hardware.nixosModules.common-pc-laptop-ssd # 启用 SSD 定时 fstrim。
       ];
 
-      # facter 硬件报告: i7-14650HX / Intel Wi-Fi / Motorcomm YT6801 / NVIDIA AD107M 等。
+      # 该硬件报告记录了 i7-14650HX、Intel Wi-Fi、Motorcomm YT6801 和 NVIDIA AD107M 等设备。
       hardware.facter.reportPath = ./facter.json;
 
-      # 单卡 NVIDIA RTX 4060 (Ada); facter 探测到卡但不启用驱动, 故手写:
-      # (闭源放行: den.default 里 nixpkgs.config.allowUnfree = true, 项目级, 不在本文件)
+      # 本机为单卡 NVIDIA RTX 4060 Ada 架构，facter 能探测到显卡但不会自动启用驱动，因此需要显式配置。
+      # 闭源软件许可已在项目级的 den.default 中通过 nixpkgs.config.allowUnfree = true 全局启用，不在此文件重复声明。
       hardware.graphics.enable = true;
       hardware.nvidia = {
         modesetting.enable = true;
-        open = true; # Ada 用 open 内核模块
+        open = true; # Ada 架构使用开源内核模块。
       };
 
-      # Early KMS: 把 nvidia KMS 栈提前到 initrd 加载。
-      # 本机是 Wayland-only (greetd), services.xserver.enable=false, 所以 nixpkgs 里那段
-      # `boot.kernelModules = [nvidia nvidia_modeset nvidia_drm]` (被 xserver.enable 门控) 不生效。
-      # modeset/fbdev 不在这里重复写: 驱动在 modeset 未被显式禁用时默认就开 fbdev (NVIDIA README
-      # 595.112.07 commonproblems 原文), 本机也确实没有任何显式禁用 —— kernelParams 上没有
-      # nvidia-drm.*; stage-2 的 /etc/modprobe.d/nixos.conf 里那行
-      # `options nvidia-drm fbdev=1 modeset=1` 由 hardware.nvidia.modesetting.enable (default.nix:118)
-      # 生成, 实测 fbcon 切到 nvidia-drmdrmfb。再写一遍只是噪音。
-      # 也不需要 nvidia_uvm (CUDA 用, 保持 nixpkgs 的 stage-2 softdep 加载)。GSP 固件随 hardware.firmware 进 initrd。
+      # 将 nvidia KMS 驱动栈提前到 initrd 阶段加载以启用 Early KMS。
+      # 本机仅使用 Wayland 和 greetd，且 services.xserver.enable 为 false，因此 nixpkgs 中受 xserver.enable 控制的 boot.kernelModules 不会生效。
+      # 此处不重复配置 modeset 和 fbdev 参数。
+      # NVIDIA 595.112.07 README 的 commonproblems 章节说明，只要未显式禁用 modeset，驱动就默认开启 fbdev。
+      # 本机的 boot.kernelParams 中没有 nvidia-drm.* 参数，stage-2 的 /etc/modprobe.d/nixos.conf 已由上方 hardware.nvidia.modesetting.enable 生成 `options nvidia-drm fbdev=1 modeset=1`。
+      # 实测 fbcon 已切换到 nvidia-drmdrmfb。
+      # 此处不加入用于 CUDA 的 nvidia_uvm，保持 nixpkgs 在 stage-2 通过 softdep 按需加载。
+      # GSP 固件会随 hardware.firmware 一同打包进 initrd。
       boot.initrd.kernelModules = ["nvidia" "nvidia_modeset" "nvidia_drm"];
 
       # 禁用固件 simpledrm，避免它在 nvidia-drm 初始化时被热拔出导致花屏。
@@ -132,93 +126,78 @@
       # 参考提交 2315a94 以及 Launchpad 缺陷 2060268 和 2115451。
       boot.kernelParams = ["initcall_blacklist=simpledrm_platform_driver_init"];
 
-      # TPM2 免密解锁的另一半 (crypttab 那半在 ./_disko.nix)。
-      # nixpkgs 只在 boot.initrd.systemd.tpm2.enable 为 true 时把 token 插件
-      # libcryptsetup-token-systemd-tpm2.so 放进 initrd (luksroot.nix 的 storePaths);
-      # 少了它, crypttab 里的 tpm2-device=auto 无从执行, 开机照样弹密码。
-      # systemd 版 stage 1 在这个 nixpkgs 里已是默认 (boot.initrd.systemd.enable = true),
-      # 所以这里只差插件和 tpm 驱动 (tpm-tis / tpm-crb 由该选项自己加进 initrd)。
+      # 启用 initrd 中的 TPM2 支持，与 ./_disko.nix 中的 crypttab 配置配合实现免密解锁。
+      # nixpkgs 仅在 boot.initrd.systemd.tpm2.enable 为 true 时，通过 luksroot.nix 的 storePaths 将 libcryptsetup-token-systemd-tpm2.so 打包进 initrd。
+      # 缺少该插件时，crypttab 中的 tpm2-device=auto 无法生效，开机仍会要求输入密码。
+      # 当前 nixpkgs 默认将 boot.initrd.systemd.enable 设为 true，因此此处只需补齐该插件以及由此选项自动加入 initrd 的 tpm-tis 和 tpm-crb 驱动。
       #
-      # 封印 (每台机器一次, 要密码, 不由 rebuild 完成):
+      # 每台机器需手动执行一次以下命令将密钥绑定到 TPM2，该步骤需要输入密码，不会随 rebuild 自动执行：
       #   sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/nvme0n1p2
-      # 换过封印策略要重做时加 --wipe-slot=tpm2。密码槽不动, 它还是 TPM 失配时的退路:
-      # PCR7 随 Secure Boot 开关、固件/dbx 更新 (本机开了 fwupd) 变化, 变了 token 就失效,
-      # 开机退回输密码, 重跑上面那条命令即可。
+      # 更改绑定策略并重新写入时追加 --wipe-slot=tpm2，保留原密码槽作为 TPM 校验失败时的备用解锁方式。
+      # PCR7 会随 Secure Boot 状态、固件和 dbx 更新而变化，本机已启用 fwupd。
+      # 当 PCR7 变化导致 token 失效时，开机将回退到密码输入，登录系统后重新执行上述命令即可。
       #
-      # 前提把话说清楚: 本机 Secure Boot 现在是关的 (bootctl: "Secure Boot: disabled"),
-      # 这时 PCR7 只是「SB 关着」这一个常数, token 对**任何**引导都成立 —— 拿到机器的人
-      # 用 U 盘启自己的系统就能让 TPM 交钥匙。即: TPM2 只挡住「把盘拆走换机器读」,
-      # 挡不住「就地启别的系统」。要恢复这个防护得补 Secure Boot (lanzaboote + sbctl),
-      # 再重封一次 token, PCR7 才会真正随引导链走。
+      # 本机当前关闭了 Secure Boot，bootctl 输出为 "Secure Boot: disabled"。
+      # 在此状态下 PCR7 只记录 Secure Boot 关闭这一常量，任意引导环境都能通过校验，物理接触机器的人使用 U 盘启动其他系统即可从 TPM 读取密钥。
+      # 因此当前 TPM2 配置只能防止拆下硬盘在其他机器上读取，不能防止在本机启动其他系统。
+      # 若要补齐该防护，需先通过 lanzaboote 和 sbctl 启用 Secure Boot，再重新绑定 token，使 PCR7 随引导链度量值变化。
       boot.initrd.systemd.tpm2.enable = true;
 
       boot.loader.systemd-boot.enable = true;
       boot.loader.efi.canTouchEfiVariables = true;
       zramSwap.enable = true;
 
-      # WebKitGTK + NVIDIA 专有驱动在 Wayland 下的既有缺陷 (tauri-apps/tauri#9394,
-      # 官方文档 https://v2.tauri.app/develop/debug/linux-graphics/ 收录):
-      # WebKitGTK 的 DMA-BUF 渲染器会向 NVIDIA 驱动要它不提供的 buffer 格式,
-      # 导致 Tauri 应用启动即崩:
+      # 此变量用于缓解 WebKitGTK 与 NVIDIA 专有驱动在 Wayland 下的缺陷，详见 tauri-apps/tauri#9394 和 https://v2.tauri.app/develop/debug/linux-graphics/。
+      # WebKitGTK 的 DMA-BUF 渲染器会向 NVIDIA 驱动请求其不支持的 buffer 格式，导致 Tauri 应用启动即崩溃并输出以下错误：
       #   Gdk-Message: Error 71 (协议错误) dispatching to Wayland display.
       #
-      # 官方四级缓解措施里, 这是第 2 级 —— 关掉 explicit sync 后 NVIDIA 回退到
-      # implicit sync, 官方说法是 "often fixes the Wayland Error 71 crash without
-      # a performance cost", 即**保留硬件加速**。本机已实测: 单加这个变量就不再
-      # 崩溃 (完整跑完, 后端 200 OK, 前端 JS 执行)。
+      # 在官方四级缓解方案中，此变量属于第 2 级。
+      # 关闭 explicit sync 后 NVIDIA 会回退到 implicit sync，官方文档说明该方案 "often fixes the Wayland Error 71 crash without a performance cost"，能够保留硬件加速。
+      # 本机实测仅设置该变量即可避免崩溃，后端返回 200 OK 且前端 JS 正常执行。
       #
-      # 为什么不一起加第 3 级 WEBKIT_DISABLE_DMABUF_RENDERER=1:
-      # 那一级是第 2 级不管用时才用的, 代价是关掉一条更快的渲染路径。本机这个
-      # 变量从未被隔离验证过 —— 当时它和别的变量混在一起测, 而真正让 GLib
-      # CRITICAL / 白屏消失的是 GStreamer 插件 (见 desktop/platform/gstreamer.nix,
-      # 那才是白屏的真因)。所以这里不加, 除非将来实测证明非加不可。
+      # 此处不启用第 3 级 WEBKIT_DISABLE_DMABUF_RENDERER=1，因为该方案会关闭更快的渲染路径，仅在第 2 级无效时才需要使用。
+      # 该变量在本机从未经过隔离验证，先前测试中真正消除 GLib CRITICAL 日志和白屏问题的是 desktop/platform/gstreamer.nix 提供的 GStreamer 插件。
       #
-      # 为什么写在这里 (host 而非某个应用的切面): "这台机器有 NVIDIA" 是机器事实,
-      # 而变量跟着机器走才成立 —— VM host 没有 GPU, 把变量塞进应用包会让它白白
-      # 降级渲染。这里也不写 `if host.gpu == ...`: host spec 只写值。
+      # 该变量声明在主机配置而非单个应用切面中，因为配备 NVIDIA 显卡属于本机硬件事实，写入应用切面会使无 GPU 的虚拟机主机也降级渲染。
+      # 主机规格文件只声明具体值，因此此处不编写条件判断。
       #
-      # 曾经这里还叠过 WEBKIT_SKIA_ENABLE_CPU_RENDERING=1, 理由是 SkiaGPUWorker
-      # 线程在 libnvidia-eglcore 析构期段错误 (WebKitWebProcess SIGSEGV,
-      # GrDirectContextD1Ev <- SkiaGLContext strongDeref <- __call_tls_dtors)。
-      # 已实测隔离: 那个崩溃的**真正触发条件是关掉上面这个 implicit sync**,
-      # 不是缺 CPU 渲染。三层对照 (同一个 WebKitGTK 应用, 打开一次弹窗):
-      #   保留 L2 + 保留 CPU_RENDERING -> 正常 (旧配置)
-      #   保留 L2 + 去掉 CPU_RENDERING -> 正常  <- 证明 CPU_RENDERING 冗余
-      #   去掉 L2 + 去掉 CPU_RENDERING -> SIGSEGV, 栈与上面记录一致
-      # 即: 只要 __NV_DISABLE_EXPLICIT_SYNC=1 在, SkiaGPUWorker 就不会踩到那个
-      # 析构路径, 无需放弃 GPU 绘制。曾把该崩溃误判为独立缺陷, 是因为当时它和
-      # 缺 GSettings schema (缩放错乱, 会放大异常渲染路径) 混在一起观察。
-      # 故**不再**设 CPU_RENDERING, 保留硬件加速。
-      # 若将来 NVIDIA 修掉 explicit sync 下的这个崩溃, 可再删掉这一行回到完全默认。
+      # 此前此处还配置过 WEBKIT_SKIA_ENABLE_CPU_RENDERING=1，用于规避 SkiaGPUWorker 线程在 libnvidia-eglcore 析构期间引发的 WebKitWebProcess SIGSEGV。
+      # 崩溃调用栈从 __call_tls_dtors 调用 SkiaGLContext strongDeref 再进入 GrDirectContextD1Ev。
+      # 隔离测试表明该崩溃的真正触发条件是移除了 __NV_DISABLE_EXPLICIT_SYNC=1，而非缺少 CPU 渲染。
+      # 在同一 WebKitGTK 应用中打开一次弹窗的三组对照结果如下：
+      #   - 保留第 2 级变量并保留 CPU_RENDERING 时运行正常，对应旧配置。
+      #   - 保留第 2 级变量并移除 CPU_RENDERING 时运行正常，证明 CPU_RENDERING 冗余。
+      #   - 同时移除第 2 级变量和 CPU_RENDERING 时复现上述调用栈的 SIGSEGV。
+      # 只要启用 __NV_DISABLE_EXPLICIT_SYNC=1，SkiaGPUWorker 就不会触发该析构崩溃，无需放弃 GPU 绘制。
+      # 先前将该崩溃误判为独立缺陷，是因为测试时混入了缺少 GSettings schema 导致的缩放异常。
+      # 因此此处不再设置 WEBKIT_SKIA_ENABLE_CPU_RENDERING，若未来 NVIDIA 修复 explicit sync 下的该崩溃，可移除此行恢复默认设置。
       environment.sessionVariables = {
         __NV_DISABLE_EXPLICIT_SYNC = "1";
-        # nvidia-vaapi-driver 只提供 nvidia_drv_video.so, 其自述(README)写明 libva
-        # 2.20+ 必须点名才会加载它 —— libva 不会按 GPU 厂商自动挑。写在这里而不是
-        # chrome 切面: "这台机器是 NVIDIA" 是机器事实, 且 libva 的消费者不止 chrome
-        # (mpv 等同样读这个变量), 而 GUI 程序的 env 来自 greetd 会话 (pam_env),
-        # 不吃 HM 的 home.sessionVariables。
+        # nvidia-vaapi-driver 仅提供 nvidia_drv_video.so，其 README 说明 libva 2.20 及以上版本不会按 GPU 厂商自动选择驱动，必须显式指定名称才会加载。
+        # 此变量声明在主机层而非 Chrome 切面中，因为使用 NVIDIA 显卡属于主机事实，且 mpv 等其他 libva 消费者也会读取该变量。
+        # GUI 程序的环境变量来自 greetd 会话的 pam_env，不会读取 Home Manager 的 home.sessionVariables。
         LIBVA_DRIVER_NAME = "nvidia";
       };
 
-      # Windows NTFS 数据盘 (nvme1n1p1, label 数据): 绝不分区/格式化 → 不进 disko;
-      # 开机 rw 挂到 /mnt/win_d. nofail: 盘不在也不阻塞开机.
-      # 注意: Windows 侧保持快速启动/休眠关闭, 否则脏卷会让 ntfs3 降级只读挂载.
+      # Windows NTFS 数据盘位于 nvme1n1p1，卷标为 "数据"，不执行分区或格式化，因此不纳入 disko。
+      # 该分区开机时以读写模式挂载到 /mnt/win_d，nofail 选项可避免硬盘缺失时阻塞启动。
+      # Windows 侧必须关闭快速启动和休眠，否则脏卷会导致 ntfs3 降级为只读挂载。
       fileSystems."/mnt/win_d" = {
         device = "/dev/disk/by-uuid/CEEB00109B98B771";
         fsType = "ntfs3";
         options = ["rw" "uid=1000" "gid=100" "iocharset=utf8" "nofail" "x-systemd.device-timeout=10"];
       };
 
-      # 其余移动盘/临时盘仍由 udisks2 按需挂 (文件管理器点击 / udisksctl).
+      # 其余移动盘和临时盘由 udisks2 通过文件管理器或 udisksctl 按需挂载。
       services.udisks2.enable = true;
 
-      services.fwupd.enable = true; # 固件更新 (真机)
+      services.fwupd.enable = true; # 为真机启用固件更新服务。
 
       nixpkgs.hostPlatform = "x86_64-linux";
-      # Noctalia Greeter 负责 greetd 登录界面与用户会话选择.
+      # Noctalia Greeter 负责 greetd 登录界面与用户会话选择。
     };
 
-    # user class 路由到 users.users.loss.extraGroups
+    # user 类配置会路由到 users.users.loss.extraGroups。
     user.extraGroups = ["video" "input"];
   };
 }

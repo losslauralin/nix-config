@@ -5,24 +5,24 @@
     ...
   }: {
     home.packages = [
-      pkgs.aria2 # 多协议下载 (HTTP/FTP/BitTorrent)
-      pkgs.choose # cut/awk 替代，人类友好的字段选择
-      pkgs.dua # 磁盘用量分析 (交互式)
-      pkgs.dust # du 替代，可视化磁盘占用
-      pkgs.edir # 用 $EDITOR 批量重命名/删除文件
-      pkgs.file # 文件类型检测
-      pkgs.glow # 终端 Markdown 渲染
-      pkgs.isd # 交互式 systemd 服务浏览器
-      pkgs.ouch # 通用压缩/解压 (zip/tar/zstd/...)
-      pkgs.procs # ps 替代，彩色进程列表
-      pkgs.psmisc # pstree / killall / fuser
-      pkgs.psutils # PDF 操作工具集
-      pkgs.rclone # 云存储同步 (S3/GDrive/OneDrive/...)
-      pkgs.ripgrep-all # ripgrep 包装器，可搜 PDF/压缩包/数据库
-      pkgs.rsync # 增量文件同步
-      pkgs.sd # sed 替代，直观的查找替换
-      pkgs.wget # HTTP 下载
-      pkgs.wl-clipboard # Wayland 剪贴板命令行 (wl-copy/wl-paste)
+      pkgs.aria2 # 支持 HTTP、FTP 和 BitTorrent 的多协议下载工具
+      pkgs.choose # 替代 cut 和 awk，用于按字段切分文本
+      pkgs.dua # 提供交互式磁盘空间分析
+      pkgs.dust # 替代 du，可视化展示磁盘占用
+      pkgs.edir # 通过 $EDITOR 批量重命名或删除文件
+      pkgs.file # 检测文件类型
+      pkgs.glow # 在终端中渲染 Markdown
+      pkgs.isd # 提供交互式 systemd 服务浏览界面
+      pkgs.ouch # 统一压缩和解压 zip、tar、zstd 等格式
+      pkgs.procs # 替代 ps，彩色输出进程列表
+      pkgs.psmisc # 提供 pstree、killall 和 fuser 命令
+      pkgs.psutils # 提供 PDF 处理工具集
+      pkgs.rclone # 同步 S3、GDrive、OneDrive 等云存储
+      pkgs.ripgrep-all # 封装 ripgrep，支持搜索 PDF、压缩包和数据库
+      pkgs.rsync # 执行增量文件同步
+      pkgs.sd # 替代 sed，执行文本查找和替换
+      pkgs.wget # 执行 HTTP 下载
+      pkgs.wl-clipboard # 提供 Wayland 剪贴板命令 wl-copy 和 wl-paste
     ];
 
     programs = {
@@ -49,12 +49,12 @@
         ];
       };
 
-      bottom.enable = true; # btop 替代，TUI 进程/系统监控
+      bottom.enable = true; # 替代 btop，在终端监控进程和系统资源
       tealdeer = {
-        enable = true; # tldr 客户端，简化版 man pages
+        enable = true; # 提供 tldr 客户端，查询精简版 man pages
         settings.updates.auto_update = true;
       };
-      zellij.enable = true; # tmux 替代，终端复用器
+      zellij.enable = true; # 替代 tmux，提供终端复用功能
     };
   };
 }

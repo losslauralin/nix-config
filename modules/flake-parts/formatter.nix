@@ -16,7 +16,7 @@
         alejandra.enable = true;
         deadnix = {
           enable = true;
-          # 忽略 _ 开头的参数 (den 的 __findFile 等)
+          # 忽略以下划线开头的参数，例如 den 使用的 __findFile。
           no-underscore = true;
         };
         statix.enable = true;
@@ -46,11 +46,9 @@
         excludes = [
           "*.md"
           "LICENSE"
-          # Vendored third-party skills (e.g. Anthropic's skill-creator) are
-          # upstream artifacts, not repo source. Running ruff/deadnix over them
-          # would rewrite code we do not own and break the content hash that
-          # skills-lock.json records for reproducible reinstall. Same reason
-          # *.md and LICENSE are excluded.
+          # 引入的第三方 skill，例如 Anthropic 的 skill-creator，属于上游产物，不是本仓库源码。
+          # 对它们运行 ruff 或 deadnix 会改写外部代码，并破坏 skills-lock.json 为可复现重装记录的内容哈希。
+          # 排除 *.md 和 LICENSE 也是出于同样原因。
           ".agents/skills/**"
           ".pi-dev-output/**"
           ".ralph/**"

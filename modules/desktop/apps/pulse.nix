@@ -1,16 +1,17 @@
-# lossilk.desktop._.apps._.pulse —— Pulse: 系统活动监视器 (MyGo / WebKitGTK GUI)。
+# Pulse 是基于 MyGo 和 WebKitGTK 构建的系统活动监视器图形应用。
 #
-# 包本身是仓库本地 by-name 包 (pkgs/by-name/pulse), 从上游 release 的 .tar.gz
-# 重打包 —— 上游源码私有, 只发二进制。自更新由 "包管理器安装" 这个事实接管,
-# 证据写在那个 derivation 的开头; 这里只做布线。
+# 该包位于仓库本地的 pkgs/by-name/pulse，通过重新打包上游发布的 .tar.gz 构建。
+# 上游源码不公开，仅发布二进制产物。
+# 应用自更新由包管理器安装方式替代，具体依据记录在该 derivation 文件开头。本文件只负责接入该包。
 #
-# `inputs` 取在外层: den 的 class module (homeManager) 只注入 pkgs/lib 等, 不注入
-# inputs —— 写进 class module 的函数签名会在求值时炸。消费本地包的既定形态是显式取
-# `inputs.self.packages.${system}.pulse`, 而不是 `pkgs.pulse`:
-# 后者会把 "这是本地包还是 nixpkgs 包" 藏起来。
+# 外层函数负责接收 inputs。den 的 homeManager class module 只注入 pkgs 和 lib 等参数，不注入 inputs，
+# 将其写入 class module 函数签名会在求值时报错。
+# 本仓库引用本地包时显式使用 `inputs.self.packages.${system}.pulse`，不使用 `pkgs.pulse`。
+# 使用 `pkgs.pulse` 会隐藏该包来自本地仓库还是 nixpkgs。
 #
-# 只装包, 不写配置: Pulse 的状态 (窗口设置、跳过哪个版本) 由应用自己在 XDG 目录里
-# 维护, 不是 Nix 该生成的文件 —— 同 obsidian.nix 里「settings 交给应用自己维护」的理由。
+# 本模块只安装包，不生成配置文件。
+# Pulse 将窗口设置和跳过的版本等状态保存在 XDG 目录中并自行维护，不由 Nix 生成，
+# 这与 obsidian.nix 的配置策略一致。
 {inputs, ...}: {
   lossilk.desktop._.apps._.pulse.homeManager = {pkgs, ...}: {
     home.packages = [

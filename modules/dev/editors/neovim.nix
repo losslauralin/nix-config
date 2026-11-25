@@ -1,4 +1,4 @@
-# EDITOR/VISUAL 环境变量在此声明 (系统级编辑器选择).
+# 在此切面声明全局编辑器选择对应的 EDITOR 和 VISUAL 环境变量。
 {
   lossilk.dev._.editors._.neovim.homeManager = {
     programs.neovim = {

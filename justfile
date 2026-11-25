@@ -8,20 +8,21 @@ default: check
 help:
     just -l
 
-# flake inputs 的更新提醒特意不在这里, 那是 `just outdated` 的事: flake-outdated.sh 要对每个
-# input 各跑一次 `nix flake update`, github: 那批全落到 GitHub API 上, 并发一多就吃限流,
-# 卡在切换前既慢又不可靠。
-# NH NixOS switch workflow [args]  (e.g. just os-switch .#mechrevo-nixos-noctalia --ask)
+# 这里不检查 flake inputs 更新，该功能由 just outdated 负责。
+# flake-outdated.sh 会对每个 input 执行一次 nix flake update，github: 来源的请求都会访问 GitHub API。
+# 并发请求过多会触发限流，放在切换系统之前既耗时又不可靠。
+# Example: just os-switch .#mechrevo-nixos-noctalia --ask
+# Switch the NixOS configuration with nh
 [group('nix')]
 os-switch *args:
     nh os switch {{ args }}
 
-# NH NixOS build workflow [args]
+# Build the NixOS configuration with nh
 [group('nix')]
 os-build *args:
     nh os build {{ args }}
 
-# Generic nix build wrapped with nom progress (NO_NOM=1 or non-tty disables).
+# Run nix build through nom, disabled when NO_NOM=1 or stdout is not a tty
 [group('nix')]
 build *args:
     #!/usr/bin/env bash
@@ -36,8 +37,9 @@ build *args:
       nix build --log-format internal-json -v {{ args }} |& "$nom_out/bin/nom" --json
     fi
 
-# nix build <host>'s VM image to /tmp/result-<host>/  (e.g. just build-vm mechrevo-nixos-noctalia)
-# Wrapped with nom (NO_NOM=1 or non-tty disables).
+# Uses nom when stdout is a tty and NO_NOM is unset.
+# Example: just build-vm mechrevo-nixos-noctalia
+# Build a host VM image to /tmp/result-<host>/
 [group('nix')]
 build-vm host *args:
     #!/usr/bin/env bash
@@ -58,8 +60,8 @@ build-vm host *args:
           -o /tmp/result-{{ host }} {{ args }} |& "$nom_out/bin/nom" --json
     fi
 
-# nix flake check — runs through nom by default for nicer build progress.
-# Falls back to plain output when stdout is not a tty (CI, pipes) or NO_NOM=1.
+# Falls back to plain output when NO_NOM=1 or stdout is not a tty, such as in CI or pipes.
+# Run nix flake check through nom
 [group('nix')]
 check *args:
     #!/usr/bin/env bash
@@ -74,15 +76,16 @@ check *args:
       nix flake check --log-format internal-json -v {{ args }} |& "$nom_out/bin/nom" --json
     fi
 
-# 重新生成 flake.nix。flake.nix 是产物 —— 要加/改 input 请改 modules/flake-parts/flake-file.nix。
-# 内容没变就不落文件也不报错 (write-flake 内部有 cmp -s 守卫), 所以"跑了没输出"= 没变化。
-# 忘了跑它的后果不是静默的: 生成物与模块不一致时, `just check` 的 check-flake-file 会红。
+# flake.nix 是生成产物，新增或修改 input 请编辑 modules/flake-parts/flake-file.nix。
+# write-flake 内部用 cmp -s 比对内容，没有变化时不会写盘也不会输出日志。
+# 如果忘记运行，生成文件与模块声明不一致时，just check 中的 check-flake-file 会失败。
+# 从 flake-file 模块重新生成 flake.nix
 [group('nix')]
 write-flake:
     nix run .#write-flake
 
-# Generic nix build with --no-link, wrapped with nom progress (NO_NOM=1 or non-tty disables).
 # Example: just nb .#nixosConfigurations.mechrevo-nixos-noctalia.config.system.build.toplevel
+# Run nix build with --no-link through nom, disabled when NO_NOM=1 or stdout is not a tty
 [group('nix')]
 nb *args:
     #!/usr/bin/env bash
@@ -97,33 +100,33 @@ nb *args:
       nix build --no-link --log-format internal-json -v {{ args }} |& "$nom_out/bin/nom" --json
     fi
 
-# build-vm <host> 后 boot
+# 为指定主机执行 build-vm 并启动虚拟机
 [group('nix')]
 test-vm host: (build-vm host) (run-vm host)
 
-# Format only (alejandra, shfmt, rustfmt, black, gofmt, biome, yamlfmt, jsonfmt, etc.)
-# Skips linters (deadnix, statix, shellcheck, ruff-check)
+# Skips linters including deadnix, statix, shellcheck, and ruff-check.
+# Format files with treefmt formatters without running linters
 [group('common')]
 fmt *args:
     nix fmt -- --formatters alejandra,shfmt,rustfmt,black,ruff-format,gofmt,gofumpt,biome,just,yamlfmt,jsonfmt {{ args }}
 
-# Lint only (deadnix, statix, shellcheck, ruff-check)
-# Exits non-zero on findings
+# Exits with a nonzero status when any linter reports an issue.
+# Run deadnix, statix, shellcheck, and ruff-check linters
 [group('common')]
 lint *args:
     nix fmt -- --fail-on-change --formatters deadnix,statix,shellcheck,ruff-check {{ args }}
 
-# 毫秒级静态守卫 (零 Nix 求值): 检查未 git add 的 .nix、up-pkgs.sh 对账、空 hash、高危模式
+# 运行毫秒级静态检查，不执行 Nix 求值，检查未暂存的 .nix、up-pkgs.sh 清单、空 hash 和高危模式
 [group('common')]
 verify-fast *args:
     ./scripts/repo-guard.py {{ args }}
 
-# 秒级纯 Nix Den 图不变量检查 (零系统构建): den #694、混合切面重复、entity 泄漏、overlay 回归
+# 运行纯 Nix 的 Den 图不变量检查而不构建系统，覆盖 den #694、混合切面重复、entity 泄漏和 overlay 回归
 [group('nix')]
 verify-den:
     nix build --no-link .#checks.x86_64-linux.den-invariants
 
-# 泛化评估指定宿主的全部原生 NixOS + Home Manager assertions (不硬编码任何切面/程序)
+# 评估指定宿主的全部原生 NixOS 和 Home Manager assertions，不硬编码具体切面或程序
 [group('nix')]
 verify-host host:
     #!/usr/bin/env bash
@@ -148,7 +151,7 @@ verify-host host:
     fi
     echo "verify-host ok ({{ host }}: NixOS + HM assertions 全部通过)"
 
-# boot /tmp/result-<host>/bin/run-<host>-vm (build first: `just build-vm <host>`)
+# Boot /tmp/result-<host>/bin/run-<host>-vm after building with just build-vm
 [group('nix')]
 run-vm host *args:
     #!/usr/bin/env bash
@@ -157,18 +160,15 @@ run-vm host *args:
     [[ -x $runner ]] || { echo "missing $runner — run: just build-vm {{ host }}" >&2; exit 1; }
     exec "$runner" {{ args }}
 
-# 更新指定的 flake input 和/或本地包, 名字自动分辨
-# (input -> nix flake update, 本地包 -> scripts/up-pkgs.sh)
+# flake input 调用 nix flake update 更新，本地包调用 scripts/up-pkgs.sh 更新。
+# 自动按名称识别并更新指定的 flake input 或本地包
 [group('nix')]
 up *names:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    # 空参数故意什么都不做: 那等于全部 input 一起动 + 一串提交, 手滑的代价太大, 所以全量
-    # 必须写成 `just up all`。
-    #
-    # 参数只从插值来: shebang recipe 拿不到 $@ (just 不传位置参数), 所以先把它还原成位置
-    # 参数, 后面按名字分发才写得了。`just up` 无参时这行就是 `set --`, $# 还是 0。
+    # 空参数不执行任何操作，避免误触发全部 input 更新与批量提交。全量更新需显式执行 `just up all`。
+    # shebang recipe 无法直接获取 $@，这里通过模板插值恢复位置参数，无参时为 `set --` 且 $# 等于 0。
     set -- {{ names }}
 
     dry_run=0
@@ -191,18 +191,15 @@ up *names:
       exit 1
     fi
 
-    # GitHub API 未认证只有 60 次/小时, 而 `up all` 要对每个 github: input 各问一次
-    # api.github.com (解析那个 input 的 HEAD), 这台机器 27 个 input 就逼近上限 —— 跑第二遍
-    # 全 403。凭据从 gh 的登录态现取 (不落盘、不进仓库, 只在这个进程里), 两条通道都补上:
-    # github/gitlab fetcher 认 access-tokens, 而 flake input 里 type="file" 那种只认 netrc。
-    # 详见那个 helper 的注释; 它导出 $gh_netrc, 用完在这里删。
+    # GitHub API 未认证限额为每小时 60 次，执行 `up all` 会逐个查询本仓库 27 个 github input，第二遍即触发 403。
+    # 这里从当前 gh 登录态读取凭据并仅作用于当前进程，同时配置 access-tokens 和 netrc 两条认证通道。
+    # 原因见 helper 脚本注释，脚本导出 $gh_netrc 并在退出时删除。
     trap 'rm -f "${gh_netrc:-}"' EXIT
     . ./scripts/gh-auth-env.sh
 
-    # 两类名单都问机器, 不靠前缀约定:
-    #   - input 取自 flake.lock 里 root inputs 的键 (跳过 follows 那种数组值);
-    #   - 本地包取自 scripts/up-pkgs.sh 的包表 —— 那张表也是推版本的唯一实现, 名单和实现
-    #     放在一起, 不会出现"名单里有、实现推不动"的包。
+    # 两类名单均从权威来源动态读取:
+    #   - input 名单取自 flake.lock 中 root.inputs 的字符串键值，跳过 follows 数组。
+    #   - 本地包名单取自 scripts/up-pkgs.sh 的包表，名单与更新逻辑集中维护，避免不一致。
     mapfile -t input_names < <(
       jq -r '. as $l | $l.nodes.root.inputs | to_entries[]
              | select(.value | type == "string") | .key' flake.lock
@@ -231,7 +228,7 @@ up *names:
     locals=()
     unknown=()
     for n in "${names[@]}"; do
-      # 一个名字同时落进两类 = 怎么推都有一半是猜的, 直接停 (input 与包表撞名)。
+      # 若名称同时出现在 input 名单和本地包表中，立即中止以避免歧义。
       classes=0
       contains "$n" "${input_names[@]}" && classes=$((classes + 1))
       contains "$n" "${local_pkgs[@]}" && classes=$((classes + 1))
@@ -249,7 +246,7 @@ up *names:
       fi
     done
 
-    # 不认识的直接停, 后面一步都不做 —— 打错字不能变成"什么都没发生"。
+    # 遇到未知名称时立即中止，避免拼写错误被静默忽略。
     if ((${#unknown[@]})); then
       {
         echo "不认识: ${unknown[*]}"
@@ -260,15 +257,11 @@ up *names:
       exit 1
     fi
 
-    # up 跑完不该留脏东西: flake.lock 一个提交, 每个被推的包各一个提交 —— 分类提交,
-    # 不是全塞进一个。
-    #
-    # 例外是**开跑前就脏**的包文件: git 是按文件提交的, 提交一个本来就带在途改动的
-    # package.nix 会把那些改动一起卷进去, 所以只留在工作区并打印 (末尾那条 status 就是
-    # 给它们留的)。
+    # 每次更新按类别分别提交，flake.lock 单独一次提交，每个本地包各自一次提交。
+    # 如果某个 package.nix 在运行前已有未提交改动，则不自动提交，保留在工作区并在结束时列出，避免混入无关改动。
     mapfile -t dirty_before < <(git status --porcelain -- pkgs/by-name | cut -c4-)
 
-    commit_pkg() {  # <包名>, 路径按 by-name 约定推出来
+    commit_pkg() {  # 按 by-name 目录约定推导 package.nix 路径并提交
       local name=$1 path="pkgs/by-name/$1/package.nix"
       if contains "$path" "${dirty_before[@]}"; then
         echo "$path 开跑前就有未提交改动, 不替它提交" >&2
@@ -288,11 +281,8 @@ up *names:
       fi
     fi
 
-    # 本地包的版本与 hash 由 scripts/up-pkgs.sh 推, 它只读 GitHub release 的元数据
-    # (asset 的 digest 就是 fetchurl 要的 hash), 一个字节的 asset 都不下 —— 版本没变的包
-    # 连文件都不碰。以前这里是 nix-update + 无 .git 的临时副本: 它对 hash 只有"下下来重算"
-    # 一条路, --version=skip 也照重算, 6 个包一轮约 595 MB。为什么不用它、digest 怎么变成
-    # SRI, 都写在脚本头部。
+    # 本地包版本和 hash 由 scripts/up-pkgs.sh 通过读取 GitHub release 元数据更新，不下载安装包。
+    # 版本未变的包不修改文件。原方案使用 nix-update 会下载安装包重算 hash，6 个包一轮约 595 MB，原因与 SRI 转换逻辑见脚本头部注释。
     rc_local=0
     if ((${#locals[@]})); then
       if ((dry_run)); then
@@ -303,13 +293,13 @@ up *names:
       fi
     fi
 
-    # 剩下的脏 = 开跑前就脏、up 没动的那些, 明说一句, 免得"up 完了工作区还有东西"看着像漏了。
+    # 打印运行前就存在且未被提交的改动，便于确认工作区状态。
     if ((!dry_run)) && [[ -n $(git status --porcelain -- pkgs/by-name) ]]; then
       echo "仍留在工作区 (开跑前就脏, 未提交):" >&2
       git status --short -- pkgs/by-name >&2
     fi
 
-    # 涉及 paseo 双端之一时顺带提醒是否错位 (只提示, 不影响 up 退出码)。
+    # 涉及 paseo 两端任一侧时检查版本是否一致，结果只作提示且不影响退出码。
     if ((!dry_run)) && (contains nixpkgs "${inputs[@]}" || contains paseo-desktop "${locals[@]}"); then
       just paseo-check || true
     fi
@@ -326,15 +316,13 @@ up-nix:
 override-pkgs hash:
     nix flake update --commit-lock-file nixpkgs --override-input nixpkgs github:NixOS/nixpkgs/{{ hash }}
 
-# 列出 flake inputs 里相对上游有新版的项目 (只读, 不写 flake.lock; 需联网)
+# 联网列出相对上游有新版的 flake inputs，只读不修改 flake.lock
 [group('nix')]
 outdated:
     ./scripts/flake-outdated.sh
 
-# 检查 paseo 两处版本是否一致 (只读, 不同版非 0 退出): desktop (本地预编译包) 与
-# daemon (nixpkgs 的 pkgs.paseo)。两者各有各的驱动 —— desktop 靠
-# `just up paseo-desktop`, daemon 靠 nixpkgs 自己走 —— 所以错位是常态, 而错位只会
-# 表现为客户端/服务端协议对不上。
+# 只读检查本地预编译包 paseo-desktop 与 nixpkgs 的 pkgs.paseo 版本是否一致，不一致时返回非 0。
+# 两端更新来源不同，desktop 走 `just up paseo-desktop`，daemon 随 nixpkgs 更新，版本错位会导致客户端与服务端协议不匹配。
 [group('nix')]
 paseo-check:
     #!/usr/bin/env bash
@@ -360,10 +348,9 @@ paseo-check:
     } >&2
     exit 1
 
-# 核对 rime-wanxiang 的大模型语法包 (gram) 快照三件事: 本仓钉的 tag、镜像最新 tag、上游 LTS
-# 当前的 hans asset 是否已被镜像收录。只问 gh API 的元数据 (asset digest), 不下载 asset、
-# 不写文件、不改 pin; 取不到网络也照报并退 0 —— 它只回答"要不要人工升一次", 不拦人。
-# rime-wanxiang gram 快照核对 (只读, 只报告)
+# 核对 rime-wanxiang 语法模型包快照的本地锁定标签、镜像最新标签，以及上游 LTS 的 hans 资产是否已进入镜像。
+# 仅查询 gh API 的资产 digest，不下载文件也不修改配置，断网时仍以状态 0 退出。
+# 只读核对 rime-wanxiang 语法模型包快照状态
 [group('nix')]
 gram:
     #!/usr/bin/env bash
@@ -376,8 +363,7 @@ gram:
     upstream_repo=amzxyz/rime-wanxiang-data
     asset=wanxiang-lts-zh-hans.gram
 
-    # 拆包合入之前那个 tag 还叫主包里的 gramSnapshot, 所以两个位置都看: 快照 tag 是定宽的
-    # 14 位时间戳, 认形状比认变量名稳。
+    # 拆包合并前该标签曾位于主包的 gramSnapshot 中，这里通过匹配 14 位数字时间戳依次检查两个文件。
     pinned=""
     for f in pkgs/by-name/rime-wanxiang-gram/package.nix pkgs/by-name/rime-wanxiang/package.nix; do
       [[ -f $f ]] || continue
@@ -399,7 +385,7 @@ gram:
       printf '镜像最新 %s  (仓库钉的是 %s, 镜像有更新的快照)\n' "$latest" "${pinned:-?}"
     fi
 
-    digest_of() { # <repo> <tag> -> asset 的 sha256 digest, 取不到就是空
+    digest_of() { # 查询指定仓库和标签下目标资产的 sha256 digest，查不到时输出空串
       gh api "repos/$1/releases/tags/$2" \
         --jq ".assets[] | select(.name == \"$asset\") | .digest" 2>/dev/null
     }
@@ -451,19 +437,16 @@ verify-store:
 repair-store *paths:
     nix store repair {{ paths }}
 
-# Check formatting (exits non-zero if unformatted)
+# Check formatting and exit non-zero on diffs
 [group('common')]
 fmt-check:
     nix fmt -- --fail-on-change
 
-# Run all checks: formatting + flake check
+# Run formatting check and flake check
 [group('common')]
 check-all: fmt-check check
 
-# ─── Change-impact tools ──────────────────────────────────────────────────
-# Build <host>'s system and diff against the currently running system.
-# Useful before `just os-switch` to preview package/version changes.
-# Build step wrapped with nom; nvd diff prints itself afterwards.
+# Build <host>'s system and diff it against the currently running system before os-switch.
 # Example: just diff mechrevo-nixos-noctalia
 [group('nix')]
 diff host *args:
@@ -556,7 +539,7 @@ tree host:
 repl *args:
     nix repl . {{ args }}
 
-# List available disk image variants for a host  (e.g. just list-image-variants mechrevo-nixos-noctalia)
+# List available disk image variants for a host, for example just list-image-variants mechrevo-nixos-noctalia
 [group('nix')]
 list-image-variants host:
     #!/usr/bin/env bash
@@ -567,11 +550,9 @@ list-image-variants host:
       nix eval .#nixosConfigurations.{{ host }}.config.system.build.images --apply 'builtins.attrNames' --json 2>/dev/null | nix run nixpkgs#jq -- -r '.[]'
     fi
 
-# Build a platform-specific disk image. Requires explicit host AND variant — no defaults.
-# Usage: just build-image <host> <variant> [extra nixos-rebuild flags]
-# Example: just build-image mechrevo-nixos-noctalia amazon
-# WARNING: images can be multiple GB. Run `just list-image-variants <host>` first.
-# Wrapped with nom in passthrough mode (nixos-rebuild doesn't speak internal-json).
+# Build a platform-specific disk image with explicit host and variant.
+# Images can be multiple GB. Run `just list-image-variants <host>` first.
+# Wrapped with nom in passthrough mode because nixos-rebuild does not emit internal-json.
 [group('nix')]
 build-image host variant *args:
     #!/usr/bin/env bash
@@ -590,8 +571,8 @@ build-image host variant *args:
       nixos-rebuild build-image --flake .#{{ host }} --image-variant {{ variant }} {{ args }} |& "$nom_out/bin/nom"
     fi
 
-# Benchmark eval speed: HEAD vs base branch (requires hyperfine)
-# Note: NOT wrapped with nom — pure evaluation, and nom would skew timings.
+# Benchmark eval speed between HEAD and base branch using hyperfine.
+# Skips nom so pure evaluation timings are not skewed.
 [group('nix')]
 bench base="refs/remotes/origin/master" *args:
     hyperfine -w 2 {{ args }} \

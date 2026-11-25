@@ -1,21 +1,15 @@
-# PiliPlus —— B 站第三方客户端 (Flutter), 从上游 release 的 .deb 打包。
+# PiliPlus 是基于 Flutter 的 B 站第三方客户端，本包直接重打包上游 release 的 .deb。
 #
-# 为什么走 .deb 而不是照 nixpkgs 那样源码构建:
-# nixpkgs (连 nixos-unstable) 最高只有 flutter347 = 3.47.4, 而上游从 2.1.1 起把
-# material 库换成 pub.dev 上的 `material_ui` fork (497 个文件 import 它), 该 fork
-# 引用的 Flutter 框架内部符号 (StandardBottomSheetState / TabBarState /
-# IndicatorPainter / horizontalDragGestureRecognizer 参数 等) 在 3.47.4 里不存在,
-# 于是 2.1.1 及以后的任何版本在这个 Flutter 上都编不过 (实测 2.1.4 和 2.1.6.1
-# 各报约 100 个 `Error: Type 'X' not found` / `No named parameter`), 而 nixpkgs
-# 自己那份 2.1.0 (还没有 material_ui) 能正常构建。
-# 所以这不是取舍, 是当前输入下源码构建走不通; 解包 .deb + autoPatchelf + 装 XDG
-# 文件本身就是 nixpkgs 里标准的打包方式。
-# 等 nixpkgs 的 flutter347 追到上游 .fvmrc 钉的版本之上, 就能换成源码构建。
+# 本包不使用源码构建，因为 nixpkgs 和 nixos-unstable 最高只提供 flutter347 3.47.4。
+# 上游从 2.1.1 起将 material 库替换为 pub.dev 上的 material_ui fork，共有 497 个文件导入该 fork。
+# 该 fork 引用了 StandardBottomSheetState、TabBarState、IndicatorPainter 和 horizontalDragGestureRecognizer 参数等内部符号，这些符号在 3.47.4 中不存在。
+# 实测 2.1.4 和 2.1.6.1 在 3.47.4 上各报约 100 个 `Error: Type 'X' not found` 和 `No named parameter` 错误。
+# nixpkgs 中的 2.1.0 尚未引入 material_ui，可以正常构建。
+# 等 nixpkgs 的 flutter347 高于上游 .fvmrc 指定的版本后，可以改为源码构建。
 #
-# 上游 .deb 自带 flutter engine (lib/libflutter_linux_gtk.so) 和全部插件 .so,
-# 依赖只有系统库 (gtk3 / webkit2gtk-4.1 / libsoup3 / alsa 等), 所以
-# autoPatchelfHook 能直接修 interpreter 和 rpath。选 .deb 而不是 AppImage:
-# .deb 用 ar+tar 就能解, AppImage 需要 FUSE 和 FHS 布局。
+# 上游 .deb 自带 Flutter engine 文件 lib/libflutter_linux_gtk.so 和全部插件 .so。
+# 这些文件仅依赖 gtk3、webkit2gtk-4.1、libsoup3、alsa 等系统库，因此 autoPatchelfHook 可以直接修补 interpreter 和 rpath。
+# 本包选用 .deb 而非 AppImage，因为 .deb 只需要 ar 和 tar 解包，而 AppImage 需要 FUSE 和 FHS 布局。
 {
   lib,
   stdenv,
@@ -47,32 +41,31 @@ stdenv.mkDerivation (finalAttrs: {
   pname = "piliplus";
   version = "2.2.1";
 
-  # asset 文件名是独立字段, 推不出来: 版本段后面跟 `+<构建号>`, 构建号每次 release 递增,
-  # 而版本段本身也不保证等于 tag —— 加这个包时 tag 是 2.1.6.2, 文件名写的是 `2.1.6+5472`。
-  # 所以 version 和 assetName 必须一起改: 只改 version 会 404 (实测 2.2.1 配旧文件名 = 404)。
-  # 也正因如此 `nix-update` 对它无效 —— 它只会把 `${version}` 跟着 tag 改, 改不到这一串。
-  # 升版本时先查 release 列表挑 asset, `digest` 是 `sha256:<hex>`, 转成 `sha256-<base64>`
-  # 就是下面的 hash, 不用把包下下来重算:
+  # asset 文件名无法从 version 推导，版本号后带有 `+<构建号>` 且构建号每次 release 递增。
+  # 文件名中的版本段也不保证等于 tag，初次打包时 tag 为 2.1.6.2，文件名却是 `2.1.6+5472`。
+  # 升级时必须同时修改 version 和 assetName，实测仅改 version 到 2.2.1 而保留旧文件名会返回 404。
+  # nix-update 只会根据 tag 更新 version，无法更新 assetName，因此对本包无效。
+  # 升级时先用下面的命令查询 release asset，再把 `sha256:<hex>` 格式的 digest 转为 `sha256-<base64>` 填入 hash，无需下载安装包：
   #   curl -s https://api.github.com/repos/bggRGjQaUbCoE/PiliPlus/releases/latest \
   #     | jq -r '.assets[] | select(.name|test("linux.*amd64\\.deb$")) | "\(.name) \(.size) \(.digest)"'
   assetName = "PiliPlus_linux_2.2.1+5655_amd64.deb";
 
   src = fetchurl {
-    # `%2B` 是文件名里 `+` 的 URL 编码。
+    # `%2B` 是文件名中 `+` 的 URL 编码。
     url = "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/download/${finalAttrs.version}/${lib.replaceStrings ["+"] ["%2B"] finalAttrs.assetName}";
     hash = "sha256-j1208T7vDge4/4UElKFjzugUt+uGI7X94+zmgNDwJ+0=";
   };
 
   nativeBuildInputs = [
-    # dpkg-deb 处理 .deb 的 control/data 归档, 且不预设压缩格式 —— 比手写
-    # `ar x` + `tar --zstd` 稳 (后者写死了 zstd, 上游换成 data.tar.xz 就挂)。
+    # dpkg-deb 可以解包 .deb 中的 control 和 data 归档，且不预设压缩格式。
+    # 手写 `ar x` 和 `tar --zstd` 会写死 zstd，上游改用 data.tar.xz 时会失败。
     dpkg
     autoPatchelfHook
     makeWrapper
   ];
 
-  # 只列 ELF 真正 NEEDED 到的库 (readelf -d 逐个查过) 加上运行时 dlopen 的库。
-  # 开 autoPatchelf 后缺一个就直接构建失败, 所以这里是「够用且不虚胖」的集合。
+  # 此列表只包含经 readelf -d 确认的 ELF NEEDED 依赖库和运行时 dlopen 的库。
+  # 启用 autoPatchelfHook 后缺少任意依赖都会导致构建失败。
   buildInputs = [
     alsa-lib
     at-spi2-core
@@ -88,8 +81,8 @@ stdenv.mkDerivation (finalAttrs: {
     libpulseaudio
     libx11
     libxi
-    # libmedia_kit_native_event_loop.so / libmedia_kit_video_plugin.so 链到
-    # libmpv.so.2 —— 由 mpv-unwrapped 提供 (mpv 包本身不再暴露这个 soname)。
+    # libmedia_kit_native_event_loop.so 和 libmedia_kit_video_plugin.so 依赖 libmpv.so.2。
+    # 该 soname 由 mpv-unwrapped 提供，mpv 包本身不再暴露该文件。
     mpv-unwrapped
     pango
     sqlite
@@ -97,16 +90,16 @@ stdenv.mkDerivation (finalAttrs: {
     zlib
   ];
 
-  # dpkg-deb 直接解出 payload, 不依赖 data.tar.<压缩> 的具体后缀。
+  # dpkg-deb 直接解包 payload，不依赖 data.tar 归档的具体压缩后缀。
   unpackPhase = ''
     runHook preUnpack
     dpkg-deb --extract $src .
     runHook postUnpack
   '';
 
-  # `lib/libdartjni.so` 链到 libjvm.so, 那是 Android 端的 JNI 桥, Linux 上不会被
-  # 加载 (Flutter Linux embedder 不碰它), 且 nixpkgs 没有 libjvm 可按需引入 ——
-  # 交给 autoPatchelf 忽略即可, 不用删文件。
+  # lib/libdartjni.so 依赖 libjvm.so，这是 Android 端的 JNI 桥。
+  # Flutter Linux embedder 在 Linux 上不会加载该库，nixpkgs 也没有可按需引入的 libjvm。
+  # 因此将其加入 autoPatchelfIgnoreMissingDeps 忽略，无需删除文件。
   autoPatchelfIgnoreMissingDeps = ["libjvm.so"];
 
   installPhase = ''
@@ -115,24 +108,22 @@ stdenv.mkDerivation (finalAttrs: {
     mkdir -p $out/opt/piliplus $out/bin
     cp -r opt/PiliPlus/. $out/opt/piliplus/
 
-    # 桌面文件与图标按 XDG 标准落到 $out/share, 上游把它们塞在 /usr/share。
+    # 上游将桌面文件和图标放在 /usr/share，这里按 XDG 标准复制到 $out/share。
     mkdir -p $out/share/applications $out/share/icons
     cp -r usr/share/applications/. $out/share/applications/
     cp -r usr/share/icons/. $out/share/icons/
 
-    # 上游 .desktop 已经写的是 `Exec=piliplus` / `Icon=piliplus` (不是绝对路径),
-    # 正好对上 $out/bin/piliplus; `StartupWMClass=com.example.piliplus` 与应用
-    # 自己的 app id 一致 (运行中实例的 SNI Id / Title 就是它), 也是 Flutter Linux
-    # 模板的 application_id。所以整份照搬。
-    # 不要"顺手"把 StartupWMClass 改成 `piliplus`: 那是猜的值, 会让窗口/托盘
-    # 找不到这份 desktop 条目。断言这两行是为了上游哪天改了在构建时就报错, 而不是
-    # 静默装出一份错的。
+    # 上游 .desktop 已使用相对命令 `Exec=piliplus %u` 和 `Icon=piliplus`，可直接匹配 $out/bin/piliplus。
+    # `StartupWMClass=com.example.piliplus` 与应用的 application_id、运行实例的 SNI Id 和 Title 一致。
+    # 该值也是 Flutter Linux 模板的默认标识，因此保留原文件。
+    # 不要将 StartupWMClass 改为 piliplus，否则窗口管理器和托盘将无法匹配该 desktop 条目。
+    # 下面的断言用于在上游修改这两行时于构建期报错，避免安装失效的 desktop 文件。
     desktopFile=$out/share/applications/com.example.piliplus.desktop
     grep -qx 'Exec=piliplus %u' "$desktopFile"
     grep -qx 'StartupWMClass=com.example.piliplus' "$desktopFile"
 
-    # flutter engine 与插件 .so 都在 $out/opt/piliplus/lib, 二进制不设 rpath
-    # 找不到它们; 用 wrapper 补 LD_LIBRARY_PATH。
+    # Flutter engine 和插件 .so 位于 $out/opt/piliplus/lib，二进制文件本身未设置对应的 rpath。
+    # 通过 wrapper 将该目录加入 LD_LIBRARY_PATH。
     makeWrapper $out/opt/piliplus/piliplus $out/bin/piliplus \
       --prefix LD_LIBRARY_PATH : "$out/opt/piliplus/lib"
 
@@ -145,7 +136,7 @@ stdenv.mkDerivation (finalAttrs: {
     downloadPage = "https://github.com/bggRGjQaUbCoE/PiliPlus/releases";
     changelog = "https://github.com/bggRGjQaUbCoE/PiliPlus/releases/tag/${finalAttrs.version}";
     license = lib.licenses.gpl3Plus;
-    # 上游只发预编译产物, 没有可从源码重建的构建入口, 按惯例标注。
+    # 上游仅发布预编译产物且当前无法从源码构建，按惯例标注二进制来源。
     sourceProvenance = [lib.sourceTypes.binaryNativeCode];
     maintainers = [];
     platforms = ["x86_64-linux"];

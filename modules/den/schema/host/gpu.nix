@@ -1,5 +1,5 @@
-# Host GPU metadata schema. Actual GPU values remain host specs; this file
-# only owns the shared den.schema.host interface consumed by desktop/media Aspects.
+# 本文件定义主机 GPU 元数据的 den.schema.host 共享接口，供 desktop 和 media 切面读取。
+# 具体的 GPU 参数保留在各 host spec 中。
 {lib, ...}: let
   inherit (lib) mkOption types;
 in {

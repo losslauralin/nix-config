@@ -1,18 +1,18 @@
-# 纯 Nix 架构不变量检查 (秒级、零系统构建), 挂入 checks.<system>.den-invariants。
+# 本模块在 checks.<system>.den-invariants 下定义纯 Nix 架构不变量检查，运行只需数秒，不构建系统。
 #
-# 覆盖 5 条曾导致静默失效或递归回归的结构契约:
-#   1. den #694: 用户根切面 (如 den.aspects.loss) 传递 includes 中禁止出现 nixos 类模块
-#   2. 混合切面不双重 include: 同一混合切面 (nixos + homeManager/user) 不得同时出现在宿主与用户 includes
-#   3. entity/aspect 分层: host 元数据键 (displays/gpu/storage/primaryDisplay) 不得误写在 den.aspects.<host>
-#   4. 宿主注册完备: modules/hosts/<dir>/default.nix 必须在 den.hosts 中注册
-#   5. overlay 递归与命名空间边界: overlays.default.local 无无限递归且只导出 pkgs/by-name/*
+# 检查覆盖 5 条曾导致静默失效或递归回归的结构契约:
+#   1. 规避 den #694，用户根切面例如 den.aspects.loss 的传递 includes 中禁止出现 nixos 类模块。
+#   2. 同时包含 nixos 和 homeManager 或 user 类的混合切面，不得同时出现在宿主与用户的 includes 中。
+#   3. 保持 entity 与 aspect 分层，host 元数据键 displays、gpu、storage、primaryDisplay 不得写在 den.aspects.<host> 上。
+#   4. 所有 modules/hosts/<dir>/default.nix 都必须在 den.hosts 中注册。
+#   5. overlays.default.local 求值时不能触发无限递归，并且只导出 pkgs/by-name/*。
 {
   inputs,
   config,
   lib,
   ...
 }: let
-  # 递归收集切面树中满足谓词的节点名称
+  # 递归收集切面树中满足谓词的节点名称。
   walkIncludes = depth: pred: asp:
     if depth > 12 || !(builtins.isAttrs asp)
     then []
@@ -28,7 +28,7 @@
 
   isMixed = asp: (asp ? nixos) && ((asp ? homeManager) || (asp ? user));
 
-  # 从 den.hosts 提取全部 (hostName, userNames)
+  # 从 den.hosts 提取全部宿主名称与对应的用户列表。
   hostEntries = lib.concatLists (
     lib.mapAttrsToList (
       _sys: hosts:
@@ -46,7 +46,7 @@
   registeredHostNames = map (h: h.hostName) hostEntries;
   registeredUserNames = lib.unique (lib.concatLists (map (h: h.users) hostEntries));
 
-  # 1. 用户根切面不得传递包含 nixos 类 (den #694, 2027-01-01 到期)
+  # 1. 用户根切面不得传递包含 nixos 类，用于规避 den #694，有效期至 2027-01-01。
   userNixosLeaks = lib.concatLists (
     map (
       uname: let
@@ -57,7 +57,7 @@
     registeredUserNames
   );
 
-  # 2. 同一混合切面不得在宿主与用户两侧同时 include
+  # 2. 同一混合切面不得在宿主与用户两侧同时 include。
   doubleIncludedMixed = lib.concatLists (
     map (
       h: let
@@ -78,7 +78,7 @@
     hostEntries
   );
 
-  # 3. host entity 元数据键不得误写在 den.aspects.<host> 上 (会被静默忽略)
+  # 3. host entity 元数据键不得写在 den.aspects.<host> 上，否则会被静默忽略。
   entityOnlyKeys = ["displays" "gpu" "storage" "primaryDisplay"];
   aspectEntityLeaks = lib.concatLists (
     map (
@@ -90,7 +90,7 @@
     registeredHostNames
   );
 
-  # 4. modules/hosts/<dir>/default.nix 必须对应 den.hosts 中的注册项
+  # 4. 每个 modules/hosts/<dir>/default.nix 都必须对应 den.hosts 中的注册项。
   hostDirs = builtins.attrNames (
     lib.filterAttrs (
       name: kind:
@@ -99,7 +99,7 @@
   );
   unregisteredHosts = builtins.filter (d: !(builtins.elem d registeredHostNames)) hostDirs;
 
-  # 5. pkgs/by-name/* 期望名单
+  # 5. 读取 pkgs/by-name 下的全部目录名作为期望的本地包列表。
   byNamePkgs = lib.sort builtins.lessThan (
     builtins.attrNames (
       lib.filterAttrs (_: kind: kind == "directory") (builtins.readDir ../../pkgs/by-name)
@@ -111,7 +111,7 @@ in {
     system,
     ...
   }: let
-    # 验证 overlays.default 不触发无限递归, 且 .local 精确等于 pkgs/by-name/*
+    # 验证 overlays.default 不触发无限递归，且 overlays.default.local 的属性集与 pkgs/by-name/* 完全一致。
     overlayLocalNames = lib.sort builtins.lessThan (
       builtins.attrNames
       (import inputs.nixpkgs {

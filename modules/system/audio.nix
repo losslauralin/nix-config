@@ -1,5 +1,5 @@
-# lossilk.audio —— 声音服务: pipewire + rtkit, 用户进 sound/audio 组。
-# 由 desktop 的 glue 切面 include (它随桌面路线走), 无桌面机器要声音时可直接 include。
+# lossilk.audio 配置 PipeWire 音频服务与 rtkit，并将用户加入 sound 和 audio 组。
+# 桌面环境由 desktop 的 glue 切面引入此模块，无桌面主机需要音频时可直接引入。
 {
   lossilk.audio = {
     nixos = {

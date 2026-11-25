@@ -10,17 +10,17 @@
   };
 
   lossilk.dev._.lang._.nix.homeManager = {pkgs, ...}:
-  # nix-alien 来自上游 flake, 它用自己实例化的 nixpkgs (只带它自己的 overlay),
-  # 消费方的 nixpkgs.overlays 进不去。所以在这里把 python3 换成我们这份, 只为了
-  # 带上下面的 deal 修复。
+  # nix-alien 来自上游 flake, 使用自身实例化且仅含自有 overlay 的 nixpkgs,
+  # 消费方的 nixpkgs.overlays 不会对其生效。
+  # 因此在此将 python3 替换为下方包含 deal 修复的版本。
   #
-  # 为什么要修 deal: tests/test_linter/test_extractors/test_exceptions.py 在
-  # 模块级调用 get_docstring_parser_tests(), 把 docstring_parser 包内的 tests/
-  # 目录当数据源; 而 docstring-parser 0.18.0 的 wheel 不带 tests/, nixpkgs 也
-  # 不装。pytest 在 collection 阶段就 FileNotFoundError, 整个 pytestCheckPhase
-  # 中止。这是上游测试对分发形态的假设, 不是我们的用法问题, 所以只跳过那个
-  # 文件; nixpkgs 把它加进 disabledTestPaths、或上游改成内联数据后, 这段就删。
-  # deal 经 icontract → pylddwrap 被 nix-alien 传递依赖, 并不直接安装。
+  # deal 的 tests/test_linter/test_extractors/test_exceptions.py 在模块级调用
+  # get_docstring_parser_tests(), 将 docstring_parser 包内的 tests/ 目录作为数据源。
+  # docstring-parser 0.18.0 的 wheel 不包含 tests/ 目录, nixpkgs 也没有安装该目录。
+  # pytest 在 collection 阶段就会抛出 FileNotFoundError, 导致整个 pytestCheckPhase 中止。
+  # 这源于上游测试对分发形态的假设而非本地用法问题, 因此只跳过该测试文件。
+  # 待 nixpkgs 将其加入 disabledTestPaths 或上游改为内联数据后, 即可删除这段覆盖。
+  # deal 经由 icontract 和 pylddwrap 被 nix-alien 传递依赖, 并不直接安装。
   let
     python3 = pkgs.python3.override {
       packageOverrides = _pyFinal: pyPrev: {

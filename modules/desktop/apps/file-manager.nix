@@ -1,32 +1,29 @@
-# lossilk.desktop._.apps._.file-manager —— GUI 文件管理器 (luciole)。
+# lossilk.desktop._.apps._.file-manager 配置 luciole 作为 GUI 文件管理器。
 #
-# luciole 是 Wayland 原生的文件管理器 (libwayland + EGL/OpenGL ES, C++/meson):
-# 预览 / 标签页 / 分栏 / Miller 列都是自绘, 不带 GTK 或 Qt 控件库依赖, 也不依赖
-# Noctalia shell 或 Umbriel。换掉原先的 Nautilus (GTK4/libadwaita) 是因为同一条
-# 路线上它更重, 而 luciole 与本机 compositor 栈直接对齐。
+# luciole 是基于 libwayland、EGL 和 OpenGL ES 的 Wayland 原生文件管理器，使用 C++ 和 meson 构建。
+# luciole 自行绘制预览、标签页、分栏和 Miller 列，不依赖 GTK、Qt、Noctalia shell 或 Umbriel。
+# 本仓库使用 luciole 替代原先基于 GTK4 和 libadwaita 的 Nautilus，减少图形库依赖。
 #
-# 移动盘挂载不在本切面: 那是 host 事实, 由 host spec 的 services.udisks2 提供。
+# 移动盘挂载属于主机配置，由主机规格中的 services.udisks2 提供，不在此切面配置。
 #
-# `FILE_MANAGER` 由本切面导出, 供 desktop/compositor/umbriel.nix 的 `Mod+E` 消费。
-# 消费侧只做 `spawn $FILE_MANAGER`, 值是一条可执行文件路径 (见下面 homeManager 半边):
-# luciole 不带参数启动就打开 Home (见 `luciole --help`), 不需要 `%U` 之类的占位符。
+# 本切面导出 FILE_MANAGER 环境变量，供 desktop/compositor/umbriel.nix 的 Mod+E 快捷键调用。
+# 调用侧只执行 `spawn $FILE_MANAGER`，因此下方的 homeManager 配置将该变量设为可执行文件路径。
+# 根据 `luciole --help`，无参数启动 luciole 会直接打开用户主目录，不需要 `%U` 等占位符。
 {inputs, ...}: {
-  # luciole 不在 nixpkgs (2026-11 核过 nixos-unstable 与本机 pin), 上游自带 flake。
+  # 2026 年 11 月检查 nixos-unstable 和本机锁定版本时，nixpkgs 未收录 luciole，因此直接使用上游 flake。
   #
-  # 钉 `cachix` 分支而不是 `main`: 上游 docs/user/installation.md 的 "Binary
-  # cache" 一节说跟 main 可能拉到 CI 还没缓存的 commit, 而 cachix 分支永远指向
-  # 最后一个已缓存的 commit。
+  # 本配置跟踪 cachix 分支而非 main 分支。
+  # 上游 docs/user/installation.md 的 "Binary cache" 一节说明，跟踪 main 可能获取到 CI 尚未缓存的提交，而 cachix 分支始终指向最新已缓存的提交。
   #
-  # 这里也**故意不写** `inputs.nixpkgs.follows`: 覆盖它的任何一个 input 都会改变
-  # 派生哈希、造成缓存不命中, 于是只能本地编 C++/meson 整套。两种 miss 是同一件
-  # 事的两面 (follows 改哈希, main 拉未缓存的 commit), 都会让 modules/nix/default.nix
-  # 里那个 noctalia substituter 白挂。代价: lock 里多一个 luciole 自己的 nixpkgs 节点。
+  # 此处不设置 `inputs.nixpkgs.follows`。
+  # 覆盖上游的任意 input 都会改变 derivation 哈希，导致缓存未命中，系统只能在本地编译 C++ 和 meson 源码。
+  # 跟踪 main 或设置 follows 都会使 modules/nix/default.nix 中的 noctalia substituter 无法命中。
+  # 这一选择的代价是 flake.lock 中会保留 luciole 自己的 nixpkgs 节点。
   flake-file.inputs.luciole.url = "github:noctalia-dev/luciole/cachix";
 
   lossilk.desktop._.apps._.file-manager = {
-    # 走官方 NixOS 模块: 它把包系统级装好, 包里带 desktop entry 与
-    # xdg-desktop-portal 后端。官方模块只有 package/enable 两个选项, 与本仓库的
-    # 切面形态不冲突, 所以不必退回 overlay + 自己装包。
+    # 本切面使用官方 NixOS 模块进行系统级安装，该软件包内置了 desktop entry 和 xdg-desktop-portal 后端。
+    # 官方模块只提供 package 和 enable 两个选项，与本仓库的切面结构兼容，因此无需通过 overlay 手动安装包。
     nixos = {
       config,
       lib,
@@ -36,7 +33,7 @@
 
       programs.luciole.enable = true;
 
-      # 原生 NixOS 断言: Umbriel 会话下 luciole 必须同时在 extraPortals 与 FileChooser 偏好中生效。
+      # 以下原生 NixOS 断言确保 Umbriel 会话下 luciole 同时注册在 extraPortals 和 FileChooser 偏好中。
       assertions = [
         {
           assertion = builtins.elem config.programs.luciole.package config.xdg.portal.extraPortals;
@@ -55,43 +52,41 @@
         }
       ];
 
-      # 文件选择器: 后端进 extraPortals 才算注册, 但注册不等于被选中 —— 选谁由会话的
-      # portals.conf 决定, 上游 installation.md 明写 "Luciole's modules do not select the
-      # file picker automatically"。
-      # 本机 umbriel 会话生效的是 /etc/xdg/xdg-desktop-portal/umbriel-portals.conf, 由
-      # inputs.umbriel 的 nixos 模块写 (只有 default=umbriel;gtk); umbriel 包自带的
-      # share/xdg-desktop-portal/umbriel-portals.conf 里那行 FileChooser=luciole;gtk 被它
-      # 整块盖掉 —— /etc/xdg 优先级更高, 桌面专属文件只取首个存在的、不与包内那份合并
-      # (同一机制见 compositor/umbriel.nix 顶部的 config.toml 说明)。所以这里补上那一个
-      # 键, 跟 umbriel 模块写的 attrset 合并进同一个文件, 而不是另写一份 config。
-      # luciole 排首位、gtk 兜底: luciole 缺失或起不来时对话框仍然有。
-      # 取 config.programs.luciole.package 而不是 flake 里那个默认包: 注册的后端要与
-      # 实际装的包同源, 有人覆盖 programs.luciole.package 时两者不会分叉。
-      # 注意: xdg.portal 会把 extraPortals 也塞进 systemPackages, 所以 luciole 在
-      # 那里面出现两次 —— 两份是同一条 store path, buildEnv 折叠, 不是重复安装。
+      # 将后端加入 extraPortals 仅完成注册，具体由哪个后端提供文件选择器取决于会话的 portals.conf。
+      # 上游 installation.md 明确说明 "Luciole's modules do not select the file picker automatically"。
+      # 本机 umbriel 会话读取 /etc/xdg/xdg-desktop-portal/umbriel-portals.conf，该文件由 inputs.umbriel 的 NixOS 模块生成，其中只包含 `default=umbriel;gtk`。
+      # /etc/xdg 的优先级高于软件包内置目录，桌面专属配置只读取首个存在的文件，不会与包内文件合并。
+      # 因此该文件完全覆盖了 umbriel 包内置 share/xdg-desktop-portal/umbriel-portals.conf 中的 `FileChooser=luciole;gtk`。
+      # 相同的覆盖机制见 compositor/umbriel.nix 顶部的 config.toml 说明。
+      # 因此此处补全 FileChooser 键，与 umbriel 模块生成的属性集合并到同一个配置文件中，而不是创建新文件。
+      # 偏好列表中 luciole 排在首位，gtk 作为后备，以便在 luciole 缺失或启动失败时仍能打开对话框。
+      # extraPortals 引用 config.programs.luciole.package 而非 flake 默认包，确保在覆盖 programs.luciole.package 时后端与已安装包保持一致。
+      # xdg.portal 会将 extraPortals 中的包自动加入 environment.systemPackages，导致 luciole 出现两次。
+      # 这两项指向同一个 store path，buildEnv 会自动合并去重，不会造成重复安装。
       xdg.portal.extraPortals = [config.programs.luciole.package];
       xdg.portal.config.umbriel."org.freedesktop.impl.portal.FileChooser" = ["luciole" "gtk"];
 
-      # gvfs 提供 `trash://` 和网络位置的 GIO 模块; 缺它时回收站报"不支持该操作",
-      # 远程目录也列不出来 —— luciole 走的就是 GIO, 官方文档也要求单独开它。
+      # gvfs 为 GIO 提供 `trash://` 和网络位置支持。
+      # 缺少 gvfs 时，回收站会报错 "不支持该操作"，且无法列出远程目录。
+      # luciole 依赖 GIO，官方文档要求单独启用 services.gvfs。
       services.gvfs.enable = true;
     };
 
-    # 包由上面的 nixos 半边系统级安装, homeManager 只导出 seam。
+    # 软件包已在 nixos 模块中完成系统级安装，homeManager 模块仅导出环境变量。
     homeManager = {
       lib,
       osConfig,
       ...
     }: {
-      # 值是绝对路径而不是裸命令名 (BROWSER/TERMINAL 那种): 消费侧只做 spawn, 不靠
-      # PATH 更稳, 且跟着 programs.luciole.package 走 —— 上游改二进制名也不用动这里。
-      # mkDefault: 别的 host 想换文件管理器时可在自己的 include 里覆盖。
+      # 此处写入可执行文件的绝对路径，而不是像 BROWSER 或 TERMINAL 那样使用裸命令名。
+      # 调用侧直接执行 spawn，使用绝对路径不依赖 PATH 查找，且通过 lib.getExe 自动读取 programs.luciole.package 的二进制名称。
+      # 使用 lib.mkDefault 允许其他主机在各自的 include 中覆盖默认文件管理器。
       home.sessionVariables.FILE_MANAGER = lib.mkDefault (lib.getExe osConfig.programs.luciole.package);
 
-      # 不设 xdg.mimeApps: `~/.config/mimeapps.list` 是运行时状态, 文件管理器自己
-      # 也会重写它, HM 接管后激活会以 "Existing file would be clobbered" 失败。
-      # 代价: `inode/directory` 默认关联要在 GUI 里点一次"设为默认文件管理器"
-      # (官方文档也说明安装本身不会把 luciole 设成默认文件管理器)。
+      # 此处不配置 xdg.mimeApps，因为 `~/.config/mimeapps.list` 属于运行时状态文件，文件管理器自身会重写它。
+      # 由 Home Manager 管理该文件会导致激活时报错 "Existing file would be clobbered"。
+      # 因此需要在界面中手动点击一次 "设为默认文件管理器" 来关联 `inode/directory`。
+      # 官方文档也说明，仅安装软件包不会自动将 luciole 设为默认文件管理器。
     };
   };
 }

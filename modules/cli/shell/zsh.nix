@@ -37,7 +37,7 @@
         };
 
         envExtra = ''
-          # Private env config sourcing (zsh 用 POSIX set -a + source; fish 端等价需 babelfish/fenv)
+          # 加载私有环境变量文件，zsh 使用 POSIX set -a 配合 source，fish 端则需要 babelfish 或 fenv。
           PRIVATE_ENV_CONFIG="''${XDG_CONFIG_HOME:-$HOME/.config}/private/env"
           if [ -r "$PRIVATE_ENV_CONFIG" ] && [ -f "$PRIVATE_ENV_CONFIG" ]; then
             set -a

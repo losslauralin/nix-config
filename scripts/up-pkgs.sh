@@ -1,30 +1,33 @@
 #!/usr/bin/env bash
-# 按包表把本地包推到上游最新 release —— 只用 GitHub release 的元数据, 不下载任何 asset。
+# 按包表把本地包更新到上游最新 release。脚本只查询 GitHub release 元数据，不下载 asset。
 #
-# 为什么不用 nix-update 算 hash: 它对 hash 只有"下下来重算"一条路。`--version=skip` 只跳过
-# 版本查询, 源码里 update_hash 仍为 True, 于是每个包每轮都把 release asset 整个拉一遍
-# —— 版本根本没变的也照拉, 6 个包一轮约 595 MB, 一小时。
-# GitHub 的 release asset 自带 `digest: sha256:<hex>`, 它就是 fetchurl 要的那个 hash 的十六
-# 进制形式, 转成 SRI 逐字节相同 (已实测)。所以版本和 hash 都能由一次元数据查询写出来:
-# 换掉的是"算 hash 的方式", 判据一个字没改。
+# 本脚本不用 nix-update 计算 hash。nix-update 只能下载 asset 后重算 hash。即使传入
+# `--version=skip`，它也只跳过版本查询，源码里的 update_hash 仍为 True。因此每轮更新都会
+# 重新下载全部 release asset，版本未变的包也会重新下载。6 个包每轮约需下载 595 MB，耗时
+# 一小时。
+# GitHub 的 release asset 在 digest 字段提供 `sha256:<hex>`。它就是 fetchurl 所需 hash 的
+# 十六进制形式，已实测转为 SRI 后逐字节相同。单次元数据查询即可同时获得版本号和 hash。
+# 脚本只替换计算 hash 的方式，不改变更新判据。
 #
 # 用法:
 #   up-pkgs.sh [--dry-run] [--names] <包名>...
-#     --names     只打印表里能推的包, 一行一个 (justfile 用它当名单)
-#     --dry-run   只说会改什么, 不落文件 (DRY_RUN=1 同效)
+#     --names     只打印包表中可更新的包名，每行一个，供 justfile 读取名单。
+#     --dry-run   只输出计划变更，不写入文件。设置 DRY_RUN=1 效果相同。
 #
-# 失败隔离: 某个包取不到 release / asset 名对不上 / 上游没给 digest, 只记一笔并继续下一个;
-# 末尾汇总 `更新 N / 未变 M / 失败 K`, 有失败则退出码 1。
+# 单个包失败不会中断后续更新。若某个包获取不到 release、无法匹配 asset 名称或上游未提供
+# digest，脚本记录失败并继续处理下一个包。脚本末尾汇总更新、未变和失败的数量。只要存在失败，
+# 脚本就返回退出码 1。
 set -euo pipefail
 
-# 包表, 一行一个包, 五个字段用 | 分隔:
-#   包名 | GitHub 仓库 | asset 名正则 | 通道 | asset 名属性
-# 通道: stable = 只看 /releases/latest; any = 连预发布一起看 (axonhub 只发 rc, eta 两个
-#   rc)。同一个 repo 里可能还挂着别的产品的发布 —— eta 的 v* 没有
-#   eta-desktop-linux-x64.tar.gz, 而 desktop-v* 没有 eta-host-linux-x64 —— 所以 any 通道不是
-#   "取列表第一条", 而是跳过 asset 名一条都对不上的 release。
-# asset 名属性: 有值的包, 选中的 asset 文件名也写进那个属性 —— piliplus 的 URL 带构建号
-# (`+5655`), 从版本推不出来, 只能照抄上游文件名。正则都锚定结尾, 免得把 .sha256/.sig 挑进来。
+# 包表每行定义一个包，五个字段以 | 分隔:
+#   包名 | GitHub 仓库 | asset 名称正则 | 通道 | asset 名称属性
+# 通道字段支持 stable 和 any。stable 通道只查询 /releases/latest。any 通道会包含预发布版本，
+# 因为 axonhub 只发布 rc，eta 的两个包也发布 rc。同一个仓库可能包含其他产品的发布。例如 eta
+# 的 v* 发布不含 eta-desktop-linux-x64.tar.gz，desktop-v* 发布不含 eta-host-linux-x64。因此
+# any 通道会跳过不含匹配 asset 的 release，不直接取列表第一条。
+# 若包定义了 asset 名称属性，脚本会把选中的 asset 文件名写入该属性。例如 piliplus 的下载地址
+# 包含构建号 `+5655`，无法从版本号推导，只能直接写入上游文件名。所有 asset 正则均锚定行尾，
+# 避免匹配 .sha256 或 .sig 文件。
 pkg_table='
 eta-host|0xfe-project/eta|^eta-host-linux-x64$|any|
 eta-desktop|0xfe-project/eta|^eta-desktop-linux-x64[.]tar[.]gz$|any|
@@ -50,7 +53,7 @@ while (($#)); do
 	shift
 done
 
-row_for() { # <包名> -> 表里那一行
+row_for() { # 按包名返回包表中对应的行。
 	local needle=$1 line
 	for line in $pkg_table; do
 		if [[ ${line%%|*} == "$needle" ]]; then
@@ -77,13 +80,14 @@ fi
 
 pkg_file() { printf 'pkgs/by-name/%s/package.nix' "$1"; }
 
-# 包文件里的三个字段: version 取顶层第一个; src 的 hash 必须从 `src = fetchurl` 之后找 ——
-# eta 这种还有第二个 fetchurl (logo), 直接抓文件里第一个 hash 会抓错。
+# package.nix 中需要读写 version、src 的 hash 和可选的 asset 名称属性。version 取顶层第一处
+# 定义。src 的 hash 必须从 `src = fetchurl` 之后开始查找。例如 eta 的 package.nix 包含用于
+# logo 的第二个 fetchurl，直接查找全文件第一个 hash 会匹配错误。
 read_version() {
 	sed -n 's/^[[:space:]]*version = "\(.*\)";$/\1/p' "$1" | head -n1
 }
 
-src_hash_line() { # 输出 "<行号><TAB><hash>"
+src_hash_line() { # 输出 src 的 hash 行，格式为行号、制表符和 hash 值。
 	awk '
 		/src = fetchurl/ { in_src = 1 }
 		in_src && !hit && /^[[:space:]]*hash = "/ {
@@ -96,25 +100,25 @@ src_hash_line() { # 输出 "<行号><TAB><hash>"
 	' "$1"
 }
 
-read_attr() { # <文件> <属性名>
+read_attr() { # 参数为文件路径和属性名，读取该属性的第一个值。
 	local file=$1 attr=$2
 	sed -n 's/^[[:space:]]*'"$attr"' = "\(.*\)";$/\1/p' "$file" | head -n1
 }
 
-set_attr_line() { # <文件> <行号> <新值>
+set_attr_line() { # 参数为文件路径、行号和新值，替换该行等号后的字符串值。
 	local esc=${3//&/\\&}
 	sed -i "${2}s|= \"[^\"]*\";|= \"$esc\";|" "$1"
 }
 
-set_attr_value() { # <文件> <属性> <新值>: 改 version / assetName 这种单行属性
+set_attr_value() { # 参数为文件路径、属性名和新值，修改 version 或 assetName 等单行属性。
 	local lineno
 	lineno=$(grep -nE "^[[:space:]]*$2 = \"" "$1" | head -n1 | cut -d: -f1)
 	[[ -n $lineno ]] || return 1
 	set_attr_line "$1" "$lineno" "$3"
 }
 
-# sha256 十六进制 -> SRI。顺手证明 digest 就是 fetchurl 的那个 hash: 同一串字节换个编码。
-# 不用 xxd (这台机器没装), 用 bash 自己的 \xNN 转义凑出字节再交给 base64。
+# 将 sha256 十六进制字符串转为 SRI 格式。GitHub 的 digest 与 fetchurl 所需 hash 字节相同，
+# 仅编码不同。本机未安装 xxd，脚本使用 bash 的 \xNN 转义还原原始字节，再通过 base64 编码。
 sri_from_hex() {
 	local hex=$1 esc='' i
 	[[ $hex =~ ^[0-9a-f]{64}$ ]] || return 1
@@ -122,11 +126,11 @@ sri_from_hex() {
 	printf 'sha256-%s' "$(printf '%b' "$esc" | base64 -w0)"
 }
 
-# 一次元数据查询: 只取每个 release 的 tag 和 asset 名与 digest, 不含下载地址。
-#
-# 两种通道都回一个列表: stable 是 /releases/latest 那一条, any 是连预发布的那批 (GitHub 的
-# 顺序, 最新在前)。挑哪一条由调用方按 asset 正则决定 —— 见 update_one 里的候选挑选。
-release_meta() { # <repo> <通道>
+# 单次元数据查询只获取每个 release 的 tag、asset 名称和 digest，不获取下载地址。
+# 两种通道均返回列表。stable 通道只包含 /releases/latest 返回的那一条记录。any 通道返回包含
+# 预发布在内的多条记录，保留 GitHub 默认的最新在前顺序。最终选择哪一条由调用方 update_one
+# 根据 asset 名称正则决定。
+release_meta() { # 参数为仓库名和通道名，查询并返回 release 元数据列表。
 	local repo=$1 channel=$2
 	if [[ $channel == any ]]; then
 		gh api "repos/$repo/releases?per_page=20" \
@@ -143,16 +147,15 @@ failed=()
 kind=
 detail=
 
-update_one() { # <包名>; 结论写进 kind / detail
+update_one() { # 更新单个包，将结果状态和说明写入全局变量 kind 和 detail。
 	local name=$1 row repo asset_re channel asset_attr
 	local file tag version meta asset digest sri backup
 	local cur_ver hash_line cur_hash cur_asset new_hash_line
 	kind=failed
 
 	row=$(row_for "$name") || {
-		# 拆过的包 (eta -> eta-host + eta-desktop) 还按老名字给时, 表里查不到 —— 把前缀
-		# 对得上的名字报出来, 比一句"不在表里"有用。判据是"表里有以 <名字>- 开头的行",
-		# 不写死任何包名。
+		# 已拆分的包如果仍按旧名称传入，包表中无法查到。例如 eta 已拆分为 eta-host 和
+		# eta-desktop。脚本会查找包表中以传入名称加连字符开头的包名并提示，不硬编码具体包名。
 		local near
 		near=$(table_names | awk -v p="$name-" 'index($0, p) == 1' | paste -sd ' ' -)
 		if [[ -n $near ]]; then
@@ -174,16 +177,18 @@ update_one() { # <包名>; 结论写进 kind / detail
 		return 0
 	fi
 
-	# 挑候选。stable 通道只问 /releases/latest, 那一条就是唯一候选, 它匹配不上照旧由下面的
-	# asset 个数报错。any 通道里同一个 repo 可能还挂着别的产品的发布 (eta 的 desktop-v* 就没有
-	# eta-host-linux-x64), 那些一条 asset 都对不上的直接跳过, 取第一条真能匹配的。顺序用 GitHub
-	# 给的, 不按版本号自己排; 一条都匹配不上就报出扫了几条, 不静默退到列表第一条。
+	# 选择候选 release。stable 通道只查询 /releases/latest，返回的记录就是唯一候选。如果该
+	# 记录无法匹配，后续 asset 数量校验会报错。any 通道中同一仓库可能包含其他产品的发布。
+	# 例如 eta 的 desktop-v* 不含 eta-host-linux-x64。脚本跳过不含匹配 asset 的 release，按
+	# GitHub 返回顺序取第一条匹配的记录，不按版本号重新排序。若全部未匹配，脚本报告已扫描的
+	# release 数量，不回退到列表第一条。
 	local rel_idx=0 scanned=1 i rel_assets
 	if [[ $channel == any ]]; then
 		rel_idx=-1
 		scanned=$(jq -r 'length' <<<"$meta")
 		for ((i = 0; i < scanned; i++)); do
-			# 先整份取出来再 grep: grep -q 会提前关管道, 配合 pipefail 能把"匹配上了"读成失败。
+			# 先将 asset 名称列表完整读入变量，再执行 grep。grep -q 匹配后会提前关闭管道，配合
+			# pipefail 会使管道整体返回失败状态，导致匹配成功被误判为失败。
 			rel_assets=$(jq -r ".[$i].assets[]?.name" <<<"$meta")
 			if grep -qE "$asset_re" <<<"$rel_assets"; then
 				rel_idx=$i
@@ -200,10 +205,11 @@ update_one() { # <包名>; 结论写进 kind / detail
 		detail="$repo 没有可用的 release (通道 $channel)"
 		return 0
 	}
-	# tag 到版本号: 剥到最后一个 `v` 后面的数字段 —— host 是 `v0.5.0-rc.5`, 桌面是
-	# `desktop-v0.1.0-rc.9` (发布种类的前缀在 tag 里, 见上游 docs/release.md)。
-	# `${tag#v}` 对后者原样不动, `##*v` 又会把 `v1.0.0-dev` 的 v 当分隔符, 所以按
-	# "v 后面跟数字" 找; 全不匹配 (上游改用别的 tag 形状) 时原样保留, 交给下面的比较去报。
+	# 从 tag 提取版本号时，脚本取最后一个 `v` 后紧跟数字的片段。例如 host 的 tag 为
+	# `v0.5.0-rc.5`，桌面端的 tag 为 `desktop-v0.1.0-rc.9`。发布类型前缀位于 tag 中，详见上游
+	# docs/release.md。`${tag#v}` 无法去除桌面端的前缀。`${tag##*v}` 又会把 `v1.0.0-dev` 末尾的
+	# v 当作分隔符。因此脚本按 v 后紧跟数字的模式提取版本号。若上游改用其他 tag 格式导致无法
+	# 匹配，脚本保留原始 tag，交由后续比较逻辑处理。
 	version=$(sed -E 's/.*v([0-9].*)$/\1/' <<<"$tag")
 	meta=$(jq -c ".[$rel_idx]" <<<"$meta")
 
@@ -230,8 +236,8 @@ update_one() { # <包名>; 结论写进 kind / detail
 	cur_asset=
 	[[ -n $asset_attr ]] && cur_asset=$(read_attr "$file" "$asset_attr")
 
-	# asset 名只有表里点名了属性的包才比 (piliplus 的 URL 里带构建号); 其余包的名字是
-	# 由版本推出来的, 比它等于把"版本没变"判成"变了"。
+	# 只有包表中指定了 asset 名称属性的包才比较 asset 名称。例如 piliplus 的下载地址包含构建号。
+	# 其余包的 asset 名称由版本号推导而来，比较该字段会把版本未变的包误判为已变更。
 	local asset_same=1
 	if [[ -n $asset_attr && $cur_asset != "$asset" ]]; then asset_same=0; fi
 	if [[ $cur_ver == "$version" && $cur_hash == "$sri" && $asset_same == 1 ]]; then
@@ -246,7 +252,7 @@ update_one() { # <包名>; 结论写进 kind / detail
 		return 0
 	fi
 
-	# 先备份: 写坏了就整份恢复, 不留半成品给人提交。
+	# 修改前先备份原文件。若写入失败或语法校验不通过，脚本恢复原文件，避免留下不完整的修改。
 	backup=$(mktemp)
 	cp --preserve=mode -- "$file" "$backup"
 	local rc=0

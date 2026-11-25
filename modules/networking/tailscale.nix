@@ -1,23 +1,21 @@
-# tailnet 接入的最低一层: 加入 tailnet, 并允许 tailnet 内访问本机。
-# serve / funnel / exit node 路由属于上层, 不在这里。
+# 提供基础的 tailnet 接入能力，使本机加入 tailnet 并允许 tailnet 内其他设备访问本机。
+# serve、funnel 和 exit node 路由属于上层配置，不在此切面声明。
 {
   lossilk.networking._.tailscale.nixos = {config, ...}: {
     services.tailscale = {
       enable = true;
 
-      # 只加 networking.firewall.allowedUDPPorts = [41641], 让对端能直连;
-      # 一个入站服务端口都不放 (nixpkgs nixos/modules/services/networking/
-      # tailscale.nix 的 openFirewall 就这一句)。
+      # nixpkgs 中 nixos/modules/services/networking/tailscale.nix 的 openFirewall 仅添加 networking.firewall.allowedUDPPorts = [41641] 以允许对端直连。
+      # 该选项不会开放任何入站服务端口。
       openFirewall = true;
     };
 
-    # openFirewall 不碰 trustedInterfaces。nixos-fw 默认拒绝一切新入站连接, 只
-    # 按 -i 放行 trustedInterfaces、按 dport 放行 allowedTCP/UDPPorts
-    # (nixpkgs nixos/modules/services/networking/firewall-iptables.nix)。
-    # 少了这一行, 手机在 tailnet 上只能 ping 通本机 (allowPing 默认开): 100.x
-    # 地址上的任何端口都连不上, serve 的 443 也一样。
-    # 代价是 tailnet 内任何设备都能连本机任意端口; 想收窄就删掉这行, 改为按端口
-    # 写 networking.firewall.allowedTCPPorts。
+    # openFirewall 不会修改 trustedInterfaces。
+    # 根据 nixpkgs 中 nixos/modules/services/networking/firewall-iptables.nix 的规则，nixos-fw 默认拒绝所有新入站连接。
+    # 它仅按入站接口放行 trustedInterfaces，按目标端口放行 allowedTCPPorts 和 allowedUDPPorts。
+    # 如果不将 tailscale 网卡加入 trustedInterfaces，手机在 tailnet 中因 allowPing 默认开启而只能 ping 通本机，无法连接 100.x 地址上的任何端口，包括 serve 监听的 443 端口。
+    # 该设置的代价是 tailnet 内的所有设备都能访问本机任意端口。
+    # 若需收窄权限，可删除此行，改用 networking.firewall.allowedTCPPorts 按端口放行。
     networking.firewall.trustedInterfaces = [config.services.tailscale.interfaceName];
   };
 }

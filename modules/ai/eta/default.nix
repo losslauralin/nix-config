@@ -1,11 +1,12 @@
-# lossilk.ai._.eta —— eta 一整套: host 服务 + 客户端入口。
+# lossilk.ai._.eta 组合了 eta 的 host 服务和 PWA 桌面入口。
 #
-# 挂 ai._.eta 就 host + PWA 入口 (pwa.nix 的桌面条目) 都上; 没有 enable 开关, 想只
-# 要一半就单独 include 子切面。这里只做挂接, 逻辑在 host.nix / pwa.nix。
+# 引入这个切面会同时启用 host 服务和 pwa.nix 定义的桌面条目。
+# 这里不提供 enable 开关，只需要其中一部分时可以直接 include 对应的子切面。
+# 具体实现分别在 host.nix 和 pwa.nix 中。
 #
-# 不再挂 ._.desktop (eta-desktop, GTK4/nsh 那个客户端): 入口换成 PWA 之后它只是
-# 第二个同样连 8787 的窗口, launcher 里还会和 PWA 那条抢同一个名字。切面文件与
-# pkgs/by-name/eta-desktop 都留着 —— 为什么不删写在 desktop.nix 的文件头。
+# 这里不再包含 ._.desktop，即基于 GTK4 和 nsh 的 eta-desktop 客户端。
+# 改用 PWA 入口后，它只是另一个连接 8787 端口的窗口，还会在应用启动器中与 PWA 条目重名。
+# 切面文件和 pkgs/by-name/eta-desktop 暂时保留，原因见 desktop.nix 头部注释。
 {lossilk, ...}: {
   lossilk.ai._.eta.includes = [
     lossilk.ai._.eta._.host

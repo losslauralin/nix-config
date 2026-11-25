@@ -1,78 +1,67 @@
-# lossilk.desktop._.apps._.obs-studio —— OBS Studio (游戏录像 + 直播推流)。
+# lossilk.desktop._.apps._.obs-studio 配置用于游戏录像和直播推流的 OBS Studio。
 #
-# 走 NixOS 的 `programs.obs-studio`, 而不是像 apps._.pulse / _.prismlauncher 那样只写
-# homeManager: 该模块做的不是"装一个包", 而是把 `plugins` 过一遍 `pkgs.wrapOBS`
-# —— obs-studio 与插件的 symlinkJoin, 并写死 OBS_PLUGINS_PATH / OBS_PLUGINS_DATA_PATH。
-# 裸装 pkgs.obs-studio 时插件对 OBS 不可见; join 后的 $out/bin 同时带出插件的可执行
-# 文件, `obs-gamecapture` 就是这么上 PATH 的。手搓 wrapOBS 能等价, 但那是在复制上游模块。
+# 本切面使用 NixOS 的 `programs.obs-studio` 模块，而不像 apps._.pulse 和 apps._.prismlauncher 那样仅使用 homeManager。
+# 该模块会调用 `pkgs.wrapOBS` 将 obs-studio 与 `plugins` 通过 symlinkJoin 合并，并设置 OBS_PLUGINS_PATH 和 OBS_PLUGINS_DATA_PATH 环境变量。
+# 直接安装 pkgs.obs-studio 会导致 OBS 无法加载插件。
+# 合并后的 $out/bin 还会导出插件的可执行文件，使 `obs-gamecapture` 进入 PATH。
+# 手动调用 wrapOBS 虽然等价，但会重复上游模块的实现。
 #
-# 采集路径 (OBS 在 Wayland 下只有这几条, 前提不在本文件):
-#   - 屏幕 / 窗口采集 = xdg-desktop-portal 的 ScreenCast。后端由
-#     `desktop._.platform._.portal` + Umbriel 的 programs.umbriel 接线提供:
-#     /etc/xdg/xdg-desktop-portal/umbriel-portals.conf 是 `default=umbriel;gtk`,
-#     而桌面专属配置优先于通用 portals.conf (那份 `default=gtk` 对 umbriel 会话不生效)。
-#     实测 (会话 XDG_CURRENT_DESKTOP=umbriel): portal 导出 ScreenCast,
-#     AvailableSourceTypes=3 (显示器+窗口), AvailableCursorModes=7。
-#   - 游戏本身走 obs-vkcapture: 以 Vulkan/OpenGL implicit layer 直接注入游戏进程,
-#     不经合成器、少一次 readback, 单张 RTX 4060 上比屏幕采集划算。
-#     用法: Steam 启动项 `obs-gamecapture %command%`, 或 `OBS_VKCAPTURE=1 <游戏>`。
-#     它同时带 32 位 Vulkan layer (obs-vkcapture32), 32 位 Wine 游戏也能抓。
+# OBS 在 Wayland 下使用以下两种采集路径，相关前置服务在其他切面配置：
+#   - 屏幕和窗口采集通过 xdg-desktop-portal 的 ScreenCast 接口完成。
+#     后端由 `desktop._.platform._.portal` 和 Umbriel 的 programs.umbriel 配置提供。
+#     /etc/xdg/xdg-desktop-portal/umbriel-portals.conf 内容为 `default=umbriel;gtk`，桌面专属配置优先于通用的 portals.conf，因此通用的 `default=gtk` 对 umbriel 会话不生效。
+#     在 `XDG_CURRENT_DESKTOP=umbriel` 会话中实测，portal 导出了 ScreenCast 接口，AvailableSourceTypes 为 3，支持显示器和窗口，AvailableCursorModes 为 7。
+#   - 游戏画面直接通过 obs-vkcapture 采集，以 Vulkan 和 OpenGL implicit layer 方式注入游戏进程。
+#     该方式不经过合成器，减少一次 readback，在单张 RTX 4060 上开销低于屏幕采集。
+#     在 Steam 启动项中使用 `obs-gamecapture %command%`，或在命令行运行 `OBS_VKCAPTURE=1 <游戏>`。
+#     该插件同时包含 32 位 Vulkan layer 即 obs-vkcapture32，支持采集 32 位 Wine 游戏。
 #
-# 编码: nixpkgs 的 obs-studio 已链入 nv-codec-headers-12 (NVENC)、PipeWire
-# (ENABLE_PIPEWIRE) 和 wayland/qtwayland, 并默认开浏览器源 (ENABLE_BROWSER, CEF) ——
-# 弹幕/网页叠加可用的原因, 代价是闭包不小。本机驱动 595.99.02, 满足 NVENC 要求。
+# nixpkgs 的 obs-studio 已链接支持 NVENC 的 nv-codec-headers-12、启用 ENABLE_PIPEWIRE 的 PipeWire、wayland 和 qtwayland。
+# 它还默认开启基于 CEF 的浏览器源 ENABLE_BROWSER，以支持弹幕和网页叠加层，代价是闭包体积较大。
+# 本机 NVIDIA 驱动版本为 595.99.02，满足 NVENC 要求。
 #
-# ---------------------------------------------------------------------------
-# cudaSupport = true: 否则 NVENC 整个不出现 (编码器列表只剩 x264)
-# ---------------------------------------------------------------------------
-# 症状: 日志里
+# 必须设置 `cudaSupport = true`，否则编码器列表中不会出现 NVENC，只剩下 x264。
+# 未开启该选项时，日志会输出以下错误：
 #     [NVENC] Test process failed: nvenc_lib
 #     NVENC not supported
 #     Failed to initialize module 'obs-nvenc.so'
-# 即有能力检测失败, 于是只能拿 CPU 编码。
+# 这表示 NVENC 能力检测失败，OBS 只能使用 CPU 编码。
 #
-# 原因: OBS 把 NVENC 能力检测放到**独立子进程**里做
-# (plugins/obs-nvenc/nvenc-helpers.c: os_get_executable_path_ptr("obs-nvenc-test")),
-# 那个 $out/bin 下的二进制 dlopen("libnvidia-encode.so.1")。而 nixpkgs 的 postFixup
-# 只用 addDriverRunpath 处理了 `$out/lib/lib*.so` 与 `$out/lib/obs-plugins/*.so`,
-# 两个 glob 都够不着 $out/bin; NixOS 又没有全局 ldconfig 提供驱动目录, 所以子进程
-# 找不到 /run/opengl-driver/lib。实测 (直接跑系统里那个二进制): 现状报
-# "Cannot load libnvidia-encode.so.1", 手工补上 LD_LIBRARY_PATH 就得到
-# driver_ver=595.99.02 nvenc_ver=13.0 Ada nvenc_supported=true —— 硬件驱动都正常。
+# OBS 在独立子进程中执行 NVENC 能力检测，对应代码位于 plugins/obs-nvenc/nvenc-helpers.c 中的 `os_get_executable_path_ptr("obs-nvenc-test")`。
+# 位于 $out/bin 下的该二进制会调用 `dlopen("libnvidia-encode.so.1")`。
+# nixpkgs 的 postFixup 仅对 `$out/lib/lib*.so` 和 `$out/lib/obs-plugins/*.so` 调用了 addDriverRunpath，未覆盖 $out/bin。
+# NixOS 没有全局 ldconfig 提供驱动目录，因此子进程无法找到 /run/opengl-driver/lib。
+# 直接运行系统中的该二进制，实测报错 "Cannot load libnvidia-encode.so.1"。
+# 手动设置 LD_LIBRARY_PATH 后输出 `driver_ver=595.99.02 nvenc_ver=13.0 Ada nvenc_supported=true`，说明硬件与驱动均正常。
 #
-# 为什么是 cudaSupport 而不是别的: 该包的 nativeBuildInputs 里有一句
-# `optional cudaSupport autoAddDriverRunpath`, 开了它就会给包内**所有** ELF 补上
-# 驱动 runpath (包括 bin/obs-nvenc-test)。这是 NixOS Wiki 与论坛给出的标准做法。
-# 注意这个开关在本包里**只**影响那一行 —— 不拉 CUDA 工具链,cudaSupport 在
-# default.nix 里只出现在参数声明和第 127 行。
-# 代价: 改了构建参数就不在官方 cache 里, obs-studio 要本地编译一次, 且每次
-# nixpkgs 更新后会再编一次。上游把 postFixup 的 glob 覆盖到 bin/ 之后 (检查过
-# master 仍未改), 这一行就可以删。
-# 不要改成手焊 symlinkJoin + patchelf 只补那一个二进制 —— 看着省一次重编, 但比
-# 上游开关更难懂、更容易坏 (可执行位、安装位置、env 与 runpath 的差别都要自己担),
-# 而且上游一改安装布局就静默失效。要绕也绕在那个开关上, 不要绕在包上。
+# 选择 `cudaSupport = true` 是因为该包的 nativeBuildInputs 包含 `optional cudaSupport autoAddDriverRunpath`。
+# 开启该选项会为包内所有 ELF 文件补充驱动 runpath，包括 bin/obs-nvenc-test，这也是 NixOS Wiki 与 NixOS 论坛给出的标准做法。
+# 该开关在此包中不会引入 CUDA 工具链，因为 cudaSupport 在 default.nix 中仅出现在参数声明和第 127 行。
+# 这一做法的代价是修改构建参数后会无法命中官方二进制缓存，obs-studio 需要本地编译，且每次更新 nixpkgs 后都要重新编译。
+# 检查过上游 master 尚未修改 postFixup 的 glob，待上游覆盖 bin/ 后即可删除此覆盖项。
+# 不要改用 symlinkJoin 和 patchelf 手动修补单个二进制。
+# 手动修补需要自行维护可执行位、安装位置以及环境变量与 runpath 的差异，且上游调整安装布局后会静默失效。
+# 应使用上游构建开关而非外部修补。
 #
-# 直播: OBS 里用「自定义流媒体服务器」填平台给的 rtmp(s) 地址 + 串流密钥, 不需要额外包。
+# 直播时在 OBS 中选择 "自定义流媒体服务器"，填写平台提供的 rtmp 或 rtmps 地址和串流密钥即可，无需额外软件包。
 #
-# 刻意不做的两件事:
-#   - enableVirtualCamera 保持默认关: 那是"把 OBS 画面当摄像头喂给其它程序", 要
-#     v4l2loopback 内核模块 + modprobe 参数 (+ polkit), 与录屏/推流无关。
-#   - OBS 自身的全局热键在本机不可用: portal 没导出 GlobalShortcuts 接口 (实测接口列表
-#     里没有), 热键只在 OBS 窗口聚焦时生效。"全局一键开始/停止"若要, 得走 obs-websocket
-#     加 CLI, 那是另一件事, 未做。
+# 以下两项功能刻意不启用：
+#   - enableVirtualCamera 保持默认关闭。
+#     该功能用于将 OBS 画面作为虚拟摄像头提供给其他程序，需要 v4l2loopback 内核模块、modprobe 参数以及 polkit，与录屏和推流无关。
+#   - OBS 自身的全局热键在本机不可用，因为实测 portal 接口列表未导出 GlobalShortcuts 接口，热键仅在 OBS 窗口聚焦时生效。
+#     如需全局一键开始或停止录制，需要另行通过 obs-websocket 和 CLI 实现，此处未配置。
 _: {
   lossilk.desktop._.apps._.obs-studio.nixos = {pkgs, ...}: {
     programs.obs-studio = {
       enable = true;
-      # 见文件头「cudaSupport」: 这一句是 NVENC 能不能出现在编码器列表里的开关。
+      # 开启 cudaSupport 以启用 NVENC 硬件编码器，原因见文件顶部说明。
       package = pkgs.obs-studio.override {cudaSupport = true;};
       plugins = [
         pkgs.obs-studio-plugins.obs-vkcapture
-        # B 站直播插件。菜单栏「Bilibili直播」→ 扫码登录 / 更新直播间信息 /
-        # 开始直播 → 弹窗给 RTMP 地址 + 推流码。
-        # 2026-10-20 起它在 nixpkgs 的 obs-studio-plugins 集合里 (PR #574725,
-        # 维护者仍是 Kihara777); nixkits 的自建包和 overlay 行 2026-10-21 删除,
-        # 所以不再经 inputs.nixkits 进来。
+        # B 站直播插件，支持在菜单栏的 "Bilibili直播" 中扫码登录、更新直播间信息并开始直播。
+        # 开播后会弹窗显示 RTMP 地址和推流码。
+        # 自 2026 年 10 月 20 日起，该插件通过 PR #574725 收录到 nixpkgs 的 obs-studio-plugins 集合，维护者仍为 Kihara777。
+        # nixkits 中的自建包和 overlay 已于 2026 年 10 月 21 日删除，因此不再通过 inputs.nixkits 引入。
         pkgs.obs-studio-plugins.obs-bilibili-stream
       ];
     };

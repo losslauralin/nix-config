@@ -21,7 +21,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 
-# 明确不走 scripts/up-pkgs.sh 的本地包 (原因见各自 package.nix 文件头)
+# 不通过 scripts/up-pkgs.sh 更新的本地包，各自原因见对应 package.nix 文件头。
 MANUAL_PKGS = {
     "gf",
     "rime-wanxiang-gram",
@@ -64,7 +64,7 @@ def main() -> int:
         else:
             warnings.append(f"[WARN ] ({rule}) {loc}: {msg}")
 
-    # 1. 未 git add 的 .nix 文件
+    # 检查尚未 git add 的 .nix 文件。
     untracked = subprocess.check_output(
         [
             "git",
@@ -87,7 +87,7 @@ def main() -> int:
                 "未 git add，import-tree / pkgs-by-name 会静默忽略；请先 git add",
             )
 
-    # 2-4. pkgs/by-name/* 规则与 up-pkgs.sh 对账
+    # 检查 pkgs/by-name/* 的包结构、hash 和图标规则，并与 scripts/up-pkgs.sh 的包表核对。
     up_table = load_up_pkgs_table()
     by_name_dir = REPO / "pkgs" / "by-name"
     actual_pkgs: set[str] = set()
@@ -135,7 +135,7 @@ def main() -> int:
             f"包表包含已不存在的包 `{stale}`，请从 pkg_table 移除",
         )
 
-    # 5. 禁止/高危模式扫描
+    # 扫描 modules 和 pkgs 中的禁止选项与高危配置。
     for root_name in ("modules", "pkgs"):
         root = REPO / root_name
         if not root.exists():

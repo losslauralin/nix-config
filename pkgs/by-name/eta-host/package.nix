@@ -1,21 +1,16 @@
-# eta host —— 单个 Bun 进程: Web 应用 + SQLite + agent 运行时 + LLM 网关。
-# 上游: https://github.com/0xfe-project/eta
+# eta host 是单个 Bun 进程，整合 Web 应用、SQLite 存储、agent 运行时和 LLM 网关。
+# 上游仓库位于 https://github.com/0xfe-project/eta。
 #
-# 上游只发编译好的单文件 (eta-host-linux-x64 / -darwin-arm64 / -windows-x64.exe),
-# 源码构建要 bun install 43 个 workspace 包 + 内嵌 web + CLIProxyAPI 的平台包,
-# 不是一个 fetchFromGitHub 能重放的东西 —— 所以是重打包 (同 piliplus / pulse),
-# 不是从源码构建。
+# 上游只发布预编译单文件 eta-host-linux-x64、eta-host-darwin-arm64 和 eta-host-windows-x64.exe。
+# 从源码构建需要 bun install 安装 43 个 workspace 包、内嵌前端和 CLIProxyAPI 平台包，无法通过单个 fetchFromGitHub 复现，因此本包采用二进制重打包。
 #
-# 不 patchelf —— 实测: 复制一份后 `patchelf --set-interpreter <nix 的 ld-linux>`
-# 再跑 `--version`, 直接段错误 (rc=139)。Bun 的单文件可执行把 payload 追加在 ELF
-# 之后, 靠头部记录的偏移自定位, patchelf 重写头就把它拆了。所以整个文件原样
-# install, 运行时由 host 的 programs.nix-ld 供给 ld-linux (本仓库
-# modules/system/nix-ld.nix, 已在本机 host 的 includes 里)。
+# 此处不能执行 patchelf。实测对副本运行 `patchelf --set-interpreter` 后再执行 `--version` 会直接段错误退出，返回码 139。
+# Bun 单文件可执行程序把 payload 追加在 ELF 数据之后，通过文件头记录的偏移自定位，patchelf 重写 ELF 头会破坏偏移。
+# 因此程序原样安装，运行时由宿主通过 modules/system/nix-ld.nix 的 programs.nix-ld 提供 ld-linux。
 #
-# 自更新: `eta-host upgrade` 和 Settings → Update 都是先下载、校验, 再 rename
-# 覆盖正在跑的那个可执行 (apps/eta/src/upgrade/upgrade.ts 的 swapIn(execPath)),
-# store 路径只读 → 必然停在那一步, 数据库不动。升级 = 改 version + hash 重 build。
-# 同理别用 `install-service`: 它自己写 systemd user unit, 服务由切面声明。
+# 自更新功能 `eta-host upgrade` 与界面中的 Settings Update 都会在下载校验后调用 apps/eta/src/upgrade/upgrade.ts 中的 swapIn 覆盖当前可执行文件。
+# 由于 Nix store 路径只读，自更新必然在该步中止且不影响数据库，升级需修改 version 与 hash 后重新构建。
+# 同理不要运行 `install-service`，systemd user unit 由配置切面声明。
 {
   lib,
   stdenv,
@@ -36,8 +31,8 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-dXxxO1ScnP9vrKwcMhe7GyaQ1yoSkyXdBA3XBHnZ8PU=";
   };
 
-  # 图标按固定 tag 取, 不跟 version 走: 它是装饰, 而 `nix-update` 只重算 src 的
-  # hash —— 图标 URL 跟着 version 变的话, 升一次版本就留一个旧 hash 把构建打坏。
+  # 图标固定在 tag v0.1.7，不随 version 变动。
+  # `nix-update` 只会重算 src 的 hash，若图标 URL 随 version 变化，升级版本后会留下过期 hash 导致构建失败。
   logo = fetchurl {
     url = "https://raw.githubusercontent.com/0xfe-project/eta/v0.1.7/apps/web/public/Eta-Logo.png";
     hash = "sha256-I2lGa5EL/kAEAtp49HA/1aRgBCtRlIPVZRLObp8imsM=";
@@ -46,34 +41,28 @@ stdenv.mkDerivation (finalAttrs: {
   dontUnpack = true;
   nativeBuildInputs = [makeWrapper];
 
-  # 不引 autoPatchelfHook (理由见文件头)。顺手关掉, 免得将来有人加上 hook 再踩一遍。
+  # 显式关闭 autoPatchelf，防止后续引入 autoPatchelfHook 时破坏 Bun 单文件偏移，原因见文件头部说明。
   dontAutoPatchelf = true;
 
-  # 同理别让 fixup 阶段 strip: Bun 的单文件可执行靠文件内的偏移自定位 payload,
-  # strip 改写那些偏移, 它当场退化成裸 bun —— 把 `--host 127.0.0.1` 的地址当成要
-  # 运行的脚本路径, 报 `File not found "127.0.0.1"` 然后退出 (0.3.0 实测: 上游
-  # 397518816 字节, strip 后 397517360)。上面那句 "整个文件原样 install" 靠这行
-  # 成立, 不是靠 install 本身。
+  # 禁止 fixup 阶段执行 strip。Bun 单文件可执行程序依赖文件内偏移定位 payload，strip 改写偏移后会使其退化为裸 bun，把 `--host 127.0.0.1` 误当作脚本路径并报错 `File not found "127.0.0.1"`。
+  # 0.3.0 版本实测原文件为 397518816 字节，strip 后变为 397517360 字节。
   dontStrip = true;
 
   installPhase = ''
     install -Dm755 $src $out/libexec/eta/eta-host
-    # hicolor index.theme 到 512x512@2/apps (= 1024px) 为止, 不认 1024x1024/apps;
-    # 两档同装, 保证 Eta PWA (icon = "eta") 在 launcher 里正常显示图标。
+    # hicolor index.theme 最高支持 512x512@2/apps，不识别 1024x1024/apps。
+    # 同时安装两档尺寸，确保 Eta PWA 图标 eta 在启动器中正常显示。
     install -Dm644 $logo $out/share/icons/hicolor/512x512@2/apps/eta.png
     install -Dm644 $logo $out/share/icons/hicolor/512x512/apps/eta.png
 
-    # agent 的 bash / git / gh 从 PATH 找: host 把这份 PATH 记进它拉起的东西
-    # (会话的工具、daemon 的环境), 缺了就是会话里跑不了 git。
+    # agent 子进程通过 PATH 查找 bash、git、gh 和 curl，host 会把当前 PATH 传递进会话与守护进程环境。
     makeWrapper $out/libexec/eta/eta-host $out/bin/eta-host \
       --suffix PATH : ${lib.makeBinPath [bash git gh curl]}
   '';
 
-  # `just up eta-host` 推这个包: 走 scripts/up-pkgs.sh —— 拿 release 元数据里的
-  # `digest: sha256:` 换 hash, 不下载 asset。asset 名不带版本号 (`eta-host-linux-x64`),
-  # 由 any 通道在 v* 里挑带它的那条 release (同一 repo 还挂着 desktop-v* 的发布)。
-  # 图标钉在固定 tag (见上), 所以它不用跟着动。注意它推的是当时最新的 release ——
-  # 想把 eta 钉在某个 rc 期间就别跑它。
+  # 运行 `just up eta-host` 时由 scripts/up-pkgs.sh 从 release 元数据的 `digest: sha256:` 计算 hash，不下载安装包。
+  # 资产文件名 eta-host-linux-x64 不含版本号，由 any 通道在 v* 标签中筛选含该文件的发布，以区分同仓库的 desktop-v* 发布。
+  # 图标固定在旧 tag，升级时不需要改动。该脚本始终推进到最新 release，若需固定在特定 rc 版本请勿运行。
   passthru.updateScript = nix-update-script {};
 
   meta = {

@@ -1,15 +1,14 @@
-# gf —— tomnomnom 的 grep 包装器 (modules/hacking/default.nix 里那组工具之一)。
+# gf 是 tomnomnom 编写的 grep 包装器，用于 modules/hacking/default.nix 中的工具集。
 #
-# rev 钉死在 2020-06-18 不是没维护, 是上游就停在那天: master 的 HEAD 至今还是
-# dcd4c361 (2024 年那次 `pushed_at` 更新来自别的 ref, 默认分支没动), 0 个 tag、
-# 0 个 release。所以只能手改 rev + hash, 也接不了 updateScript —— nix-update 靠
-# tag 找版本, 这里一个 tag 都没有。
+# rev 固定在 2020-06-18 是因为上游默认分支停留在这一天。
+# master 的 HEAD 仍为 dcd4c361，2024 年的 pushed_at 更新来自其他 ref，仓库有 0 个 tag 和 0 个 release。
+# 由于仓库没有任何 tag，nix-update 无法自动检测版本，不能接入 updateScript，只能手动修改 rev 和 hash。
 #
-# 别拿 nixpkgs 的 `pkgs.gf` 跟它换: 那是 nakst/gf, 一个 GDB 前端, 同名不同物。
-# nixpkgs 里没有这个 gf, 这个包删不掉。
+# 不要用 nixpkgs 中的 pkgs.gf 替代本包，nixpkgs 的 pkgs.gf 是 GDB 前端 nakst/gf，只是同名。
+# nixpkgs 没有收录 tomnomnom/gf，因此保留此本地包。
 #
-# 上游连 go.mod 都没有, 所以 postPatch 里现造一个, vendorHash 才是 null (无依赖);
-# 三份补全在上游是真实文件 (gf-completion.{bash,fish,zsh}), 直接按发行版惯例装。
+# 上游仓库缺少 go.mod，postPatch 在构建前初始化模块文件，且项目没有第三方依赖，因此 vendorHash 为 null。
+# 上游提供 gf-completion.bash、gf-completion.fish 和 gf-completion.zsh 三份补全脚本，postInstall 按标准目录安装。
 {
   fetchFromGitHub,
   lib,

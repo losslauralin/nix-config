@@ -1,13 +1,13 @@
-# 第三方二进制缓存的单一真源。
-# 同时被 modules/nix/default.nix (系统级 /etc/nix/nix.conf) 与
-# modules/flake-parts/flake-file.nix (flake.nix 的 nixConfig) 引用, 避免两处漂移。
-# 前缀 `_` 使 import-tree 忽略此文件, 仅作为普通 Nix 数据文件 import。
+# 此文件是第三方二进制缓存的唯一声明来源。
+# modules/nix/default.nix 引用此文件生成系统级 /etc/nix/nix.conf，modules/flake-parts/flake-file.nix 引用此文件生成 flake.nix 的 nixConfig。
+# 集中声明可避免两处缓存配置不一致。
+# 文件名前缀 _ 使 import-tree 忽略此文件，仅作为普通 Nix 数据文件被 import。
 #
-# 第三方排在 30-33, 低于国内镜像 (10-15) 与 cache.nixos.org (20), 不抢 nixpkgs 路径:
-#   - nix-community: https://nix-community.org/cache/
-#   - catppuccin:    上游 `catppuccin.cache.enable` 选项 (modules/desktop/appearance/catppuccin.nix)
-#   - numtide:       https://cache.numtide.com (已从 cachix 迁移, 不再是 numtide.cachix.org)
-#   - noctalia:      只用于 luciole 的 C++/meson 产物; 与 file-manager 切面不写 follows 成对
+# 第三方缓存优先级设为 30 至 33，排在国内镜像的 10 至 15 和 cache.nixos.org 的 20 之后，避免优先匹配 nixpkgs 路径，各缓存来源如下：
+#   - nix-community 对应 https://nix-community.org/cache/。
+#   - catppuccin 对应上游 catppuccin.cache.enable 选项，见 modules/desktop/appearance/catppuccin.nix。
+#   - numtide 对应 https://cache.numtide.com，该缓存已从 cachix 迁移，不再使用 numtide.cachix.org。
+#   - noctalia 仅提供 luciole 的 C++ 和 meson 构建产物，与 file-manager 切面不写 follows 的配置配套使用。
 {
   thirdPartySubstituters = [
     "https://nix-community.cachix.org?priority=30"

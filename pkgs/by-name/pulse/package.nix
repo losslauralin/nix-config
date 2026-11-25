@@ -1,6 +1,6 @@
-# Pulse —— 系统活动监视器 (进程 / CPU / 内存 / GPU / 磁盘 / 网络 / 能耗 / 温度; MyGo 框架)。
-# 上游源码私有, 只在 egoist/pulse-feedback 发布预编译产物。
-# 通用 MyGo 打包不变量 (purego LD_LIBRARY_PATH、仅改解释器、hicolor 图标、installCheck) 见 pkgs/lib/mkMyGoApp.nix。
+# Pulse 是基于 MyGo 框架的系统活动监视器，用于查看进程、CPU、内存、GPU、磁盘、网络、能耗和温度。
+# 上游源码未公开，只在 egoist/pulse-feedback 发布预编译产物。
+# 通用的 MyGo 打包不变量见 pkgs/lib/mkMyGoApp.nix，涵盖 purego 的 LD_LIBRARY_PATH、仅修补解释器、hicolor 图标和 installCheck。
 {
   lib,
   callPackage,
@@ -18,10 +18,10 @@ in
       hash = "sha256-KIxQ4ZQLzf1ZvQWbTrfWkZrEuAPoaZ6Eoo/iANBn4hA=";
     };
 
-    # test hooks 用 libXtst.so.6。
+    # test hooks 使用 libXtst.so.6。
     extraLibs = [libxtst];
 
-    # GPU 面板经裸 soname `libnvidia-ml.so.1` dlopen NVML, 仅存在于 /run/opengl-driver/lib。
+    # GPU 面板通过裸 soname `libnvidia-ml.so.1` dlopen NVML，该库仅存在于 /run/opengl-driver/lib。
     withDriverLink = true;
 
     meta = {

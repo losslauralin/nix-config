@@ -15,8 +15,8 @@
           setSessionVariables = true;
           desktop = null;
           templates = null;
-          # 显式给出音乐目录: 留 null 时 XDG_MUSIC_DIR 不存在, `xdg-user-dir MUSIC`
-          # 会退回 $HOME, 音乐播放器就会把整个家目录当成音乐库。
+          # 显式指定音乐目录。设为 null 时 XDG_MUSIC_DIR 不会被定义，`xdg-user-dir MUSIC`
+          # 会回退到 $HOME，导致音乐播放器将整个家目录扫描为音乐库。
           music = "${config.home.homeDirectory}/Music";
           publicShare = null;
           projects = "${config.home.homeDirectory}/projects";
@@ -44,13 +44,13 @@
         OCTAVE_HISTFILE = "${config.xdg.cacheHome}/octave-hsts";
         OCTAVE_SITE_INITFILE = "${config.xdg.configHome}/octave/octaverc";
         STACK_ROOT = "${config.xdg.dataHome}/stack";
-        # Pi 的 agent 目录**故意不归置**: 保持上游默认的 ~/.pi/agent。
-        # 曾经这里设过 PI_CODING_AGENT_DIR = ~/.config/pi/agent, 但那是
-        # home.sessionVariables —— 只进登录会话, 不进 systemd 系统服务。
-        # Paseo daemon 拉起的 pi 子进程拿不到它, 就回退到默认目录, 于是
-        # 读不到这里的 auth.json (axonhub key), 扩展静默不注册 provider,
-        # 界面里 custom models 全部消失。skills 同理: 文档规定
-        # <agent-dir>/skills/, 归置后就和实际读取位置对不上。
+        # 此处不迁移 Pi 的 agent 目录，保留上游默认路径 ~/.pi/agent。
+        # 此前曾通过 home.sessionVariables 设置 PI_CODING_AGENT_DIR = ~/.config/pi/agent，
+        # 但该变量仅作用于登录会话，不会传入 systemd 系统服务。
+        # Paseo daemon 启动的 pi 子进程无法获取该环境变量，会回退到默认目录。
+        # 这导致子进程无法读取存放 axonhub key 的 auth.json，扩展不注册 provider，
+        # 界面中的 custom models 全部丢失。
+        # skills 目录同理。上游文档要求路径为 <agent-dir>/skills/，迁移后会与实际读取位置不一致。
         PYTHON_HISTORY = "${config.xdg.configHome}/python/history";
         WINEPREFIX = "${config.xdg.dataHome}/wine";
         XCOMPOSECACHE = "${config.xdg.cacheHome}/X11/xcompose";

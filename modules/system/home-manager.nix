@@ -1,5 +1,5 @@
-# lossilk.home-manager —— Home Manager 这一层本身 (不是某个 home 内容):
-# 每周自动过期旧 generation, 避免 generations 无限增长撑爆 /nix/store。
+# lossilk.home-manager 负责 Home Manager 自身的基础策略，而非具体用户应用配置。
+# 每周自动清理旧 generation，防止其持续累积占满 /nix/store。
 {
   lossilk.home-manager.homeManager = {pkgs, ...}: {
     services.home-manager.autoExpire = {

@@ -43,10 +43,11 @@
               renames = true;
               algorithm = "histogram";
               colorMoved = "plain";
-              # 不开 mnemonicPrefix (= git 默认): 它会把 diff 头的路径前缀从 a/ b/
-              # 改成按比较对象取名 (i/ 索引, w/ 工作区, c/ 提交), 而只认 a/ b/ 的
-              # 工具就解析不出路径 —— Paseo 的「更改」面板因此只列文件名、内容空白
-              # (packages/server/src/server/utils/diff-highlighter.ts 只剥 a/ b/ 这一对)。
+              # 保持 git 默认关闭 mnemonicPrefix。
+              # 启用该选项会把 diff 头的路径前缀从 a/ 和 b/ 改为按比较对象命名的 i/ 索引、w/ 工作区或 c/ 提交前缀,
+              # 导致只识别 a/ 和 b/ 的工具无法解析路径。
+              # Paseo 的 packages/server/src/server/utils/diff-highlighter.ts 只剥离 a/ 和 b/ 前缀,
+              # 启用后 "更改" 面板会只列出文件名而内容空白。
             };
             push = {
               followTags = true;

@@ -1,32 +1,32 @@
-# QQ (Linux 原生 NT 客户端): 本仓库的 override + 上游 Wayland 修复包。
+# 本切面配置 Linux 原生 NT 客户端 QQ, 组合使用本仓库的包 override 和上游 Wayland 修复模块。
 #
-# 本体。nixpkgs 的 wrapper 只在 `NIXOS_OZONE_WL` 与 `WAYLAND_DISPLAY` 都非空时才追加
-# `--ozone-platform=wayland --enable-features=WaylandWindowDecorations --enable-wayland-ime=true
-# --wayland-text-input-version=3` (pkgs/by-name/qq/qq 的 makeShellWrapper; `commandLineArgs` 默认空串)。
-# `NIXOS_OZONE_WL` 全局开会把所有 Chromium/Electron 程序一起切到 Wayland 并改掉它们的输入法
-# 路径, 所以这组标志由每个包自己的 `commandLineArgs` 显式补。fcitx5 的 Wayland frontend
-# 依赖 text-input-v3 才能进 Electron 正文。
+# nixpkgs 的 pkgs/by-name/qq/qq 通过 makeShellWrapper 包装启动脚本, 其 commandLineArgs 默认为空串,
+# 只在 NIXOS_OZONE_WL 与 WAYLAND_DISPLAY 同时非空时才追加
+# --ozone-platform=wayland --enable-features=WaylandWindowDecorations --enable-wayland-ime=true --wayland-text-input-version=3。
+# 全局开启 NIXOS_OZONE_WL 会把所有 Chromium 和 Electron 程序一起切到 Wayland 并改变它们的输入法路径,
+# 所以这组参数在每个包自己的 commandLineArgs 中显式补充。
+# fcitx5 的 Wayland frontend 依赖 text-input-v3 才能在 Electron 正文中输入。
 #
-# 修复包走上游 flake 的 NixOS 模块 (`inputs.linuxqq-wayland-fix` 的 `programs.linuxqq-wayland-fix`),
-# 启动器用 LD_PRELOAD 注入四个库: 屏幕共享 (portal + PipeWire)、剪贴板 (v0.2.19 起 QQ 直接读写
-# Wayland 剪贴板, 不再桥接 X11)、截图、共享边框/通知条。
+# 修复包来自上游 flake inputs.linuxqq-wayland-fix 的 NixOS 模块 programs.linuxqq-wayland-fix。
+# 启动器通过 LD_PRELOAD 注入四个库, 分别处理基于 portal 和 PipeWire 的屏幕共享、剪贴板、截图以及共享边框和通知条。
+# 从 v0.2.19 起, QQ 直接读写 Wayland 剪贴板, 不再桥接 X11。
 #
-# 为什么不再本地打包: 上游 postFixup 用 `--replace-fail` 硬匹配 launcher 源码, 它一漂移构建就
-# **直接失败**, 不会静默产出坏包。升级后必须真构建; 炸了先看 postFixup 是否还匹配 launcher。
+# 这里不再本地打包, 因为上游 postFixup 使用 --replace-fail 严格匹配 launcher 源码。
+# 一旦 launcher 变更, 构建会直接失败而不会静默产出损坏的包。
+# 升级后必须执行实际构建, 若构建失败应先检查 postFixup 是否仍匹配 launcher。
 #
-# 显式传下面的 `qq`: 模块的 `qq` 选项默认是裸的 (allowUnfree 下的) `pkgs.qq`, 而带上面那组标志
-# 的是这份 override。它同时被 bake 进启动器的 `QQ_WAYLAND_FIX_QQ` 并装进 systemPackages ——
-# 原生 QQ 的菜单项和 `Icon=qq` 的图标都来自它, 所以包要留, 只删它那条 `.desktop`。
+# 模块的 qq 选项默认指向 allowUnfree 下未修改的 pkgs.qq, 因此这里显式传入下方带 Wayland 参数的 override。
+# 该包会写入启动器的 QQ_WAYLAND_FIX_QQ 并加入 systemPackages。
+# 原生 QQ 的菜单项和 Icon=qq 图标都来自该包, 所以保留包本身, 只删除它的 .desktop 文件。
 #
-# 依赖 (不在本文件管): 屏幕共享走 portal 的 ScreenCast (缺 portal 时模块自己会 warning), 后端由
-# `desktop._.platform._.portal` + Umbriel 的 `programs.umbriel` 接线提供; 截图走 wlr-screencopy。
-# 自检: `linuxqq-wayland-fix --doctor`。
+# 外部依赖不在此文件管理。屏幕共享使用 portal 的 ScreenCast, 后端由 desktop._.platform._.portal
+# 和 Umbriel 的 programs.umbriel 配置提供, 缺少 portal 时模块会输出警告。截图使用 wlr-screencopy。
+# 可运行 linuxqq-wayland-fix --doctor 进行自检。
 {inputs, ...}: {
-  # Linux QQ 的 Wayland 修复 (屏幕共享 / 剪贴板 / 截图闪退)。只取它的 NixOS 模块:
-  # 模块用宿主 pkgs 构建它自带的 nix/package.nix, 并把 QQ 的启动脚本路径 bake 进启动器。
-  # 之前这份包构建不过 (postFixup 的 sed 与上游 launcher 不同步), 所以本地 fork 了一份;
-  # v0.2.14 补上了那条补丁, fork 不再需要。
-  # follow nixpkgs: 它自己也声明了同一个 nixpkgs input, 不 follow 会引入第二份。
+  # Linux QQ 的 Wayland 修复模块，解决屏幕共享、剪贴板和截图闪退问题。
+  # 此处仅引入其 NixOS 模块，由宿主 pkgs 构建内置的 nix/package.nix 并将 QQ 启动脚本路径写入启动器。
+  # 该包曾因 postFixup 的 sed 与上游 launcher 不同步而在本地维护 fork，v0.2.14 修复后不再需要 fork。
+  # 此 input 自身声明了 nixpkgs，通过 follows 复用根 nixpkgs 避免重复引入。
   flake-file.inputs.linuxqq-wayland-fix = {
     url = "github:SHORiN-KiWATA/linuxqq-wayland-fix";
     inputs.nixpkgs.follows = "nixpkgs";
@@ -38,8 +38,8 @@
         commandLineArgs = "--ozone-platform=wayland --enable-features=WaylandWindowDecorations --enable-wayland-ime=true --wayland-text-input-version=3";
       })
       .overrideAttrs (old: {
-        # 删文件而不是 NoDisplay: 菜单里要彻底看不到它。两条断言让上游换 .desktop 布局时构建
-        # 直接失败, 而不是静默留下一个不带修复的入口。
+        # 直接删除文件而非设置 NoDisplay，使启动器菜单彻底不显示未修复入口。
+        # 两条断言确保上游变更 .desktop 布局时构建立即失败，避免静默保留旧入口。
         postInstall =
           (old.postInstall or "")
           + ''

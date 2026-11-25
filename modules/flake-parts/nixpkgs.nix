@@ -26,23 +26,16 @@ in {
     pkgsDirectory = ../../pkgs/by-name;
   };
 
-  # 对外发布本仓库的本地包 (pkgs/by-name/*) 的 overlay。
-  # 按 den 的约定嵌在 `local` 下: pkgs.local.<name>, 不是铺在顶层。
-  # 铺顶层会抢 nixpkgs 的同名属性 —— nixpkgs 里本来就有 `piliplus` (2.1.0),
-  # 盖掉之后它在包集合里就没名字了, 而且读到 `pkgs.piliplus` 也分不清是本地
-  # 那份还是 nixpkgs 那份。嵌一层则两个都在: pkgs.piliplus 仍是 nixpkgs 的,
-  # 本地包一律走 pkgs.local.*。
-  # 本仓库内部不消费它 (切面直接写 inputs.self.packages.${system}.<name>,
-  # 来源显式), 这是给外部消费者的接口。
-  # 形状是 attrset 字面量 `{ local = ...; }`, `withSystem` 在 *值* 位置 ——
-  # 这点很关键: attrset 的名字 `local` 语法上就已知, 判 overlay 有没有覆盖
-  # 某个属性时不需要求值到 `final.stdenv`。若把 `withSystem` 提到 attrset 外面
-  # (返回 `withSystem ... ({local = ...})`), 返回值的形状就要先调用 `withSystem`
-  # 才能知道, 而它的第一个参数是查表键必须被强制, 于是要 `final.stdenv`
-  # → 又要本 overlay 的形状 → infinite recursion。
-  # 所以这里用 `final` (den 文档的写法), 但结构必须是「返回 attrset 字面量」。
-  # 只暴露 pkgs/by-name/* 对应的本地包, 不把 write-flake / mechrevo-installer-iso 等
-  # 仓库内部构建产物泄漏进外部消费者的 pkgs.local 命名空间。
+  # 对外发布本仓库 pkgs/by-name 下的本地包 overlay。
+  # 按 den 的约定嵌套在 pkgs.local.<name> 下，不直接平铺到顶层。
+  # 平铺到顶层会覆盖 nixpkgs 同名属性，例如 nixpkgs 自带 piliplus 2.1.0，覆盖后会丢失原包名且难以区分来源。
+  # 嵌套一层后，pkgs.piliplus 仍指向 nixpkgs 版本，本地包统一通过 pkgs.local 访问。
+  # 本仓库内部切面直接引用 inputs.self.packages.${system}.<name>，此 overlay 仅供外部消费者使用。
+  # 返回值必须是 attrset 字面量 `{ local = ...; }`，让 `withSystem` 留在值的位置。
+  # 这样属性名 `local` 在语法阶段就已确定，判断 overlay 是否覆盖某个属性时无需对 `final.stdenv` 求值。
+  # 如果把 `withSystem` 提到 attrset 外面，求值器必须先调用 `withSystem` 并强制计算 `final.stdenv`，从而再次请求本 overlay 的形状并触发无限递归。
+  # 因此这里沿用 den 文档的 `final` 写法，但固定返回 attrset 字面量。
+  # 只导出 pkgs/by-name 对应的本地包，避免把 write-flake 或 mechrevo-installer-iso 等内部构建产物暴露到外部消费者的 pkgs.local 命名空间。
   flake.overlays = {
     default = final: _prev: {
       local = withSystem final.stdenv.hostPlatform.system (

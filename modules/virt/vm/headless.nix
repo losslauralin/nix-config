@@ -1,22 +1,22 @@
-# lossilk.virt._.vm._.headless —— qemu VM 变体: 纯 CLI / 串口, 无 GPU 透传.
+# lossilk.virt._.vm._.headless 提供无头 QEMU 虚拟机变体，仅启用命令行与串口，不配置 GPU 透传。
 #
-# 不继承 virt._.vm (其 qemu.options 内置 -device virtio-vga-gl / -display gtk,
-# list merge 是拼接不是替换, 子切面 mkForce 会丢掉 nixpkgs module 自动加的
-# -kernel/-initrd/-append, 引起 QEMU 找不到可启设备). 这里重写一份独立的 nixos
-# 块, 包含 qemuGuest + 占位 fs/grub + headless 专用的 vmVariant (graphics 关,
-# 资源调小, forwardPorts 错开 2223).
-# 跨变体共享的代码 (qemuGuest + 占位 fs/grub) 是 8 行, 不值得抽公共 base.
+# 此切面不继承 virt._.vm。virt._.vm 的 qemu.options 包含 -device virtio-vga-gl 和 -display gtk。
+# 模块列表合并会拼接选项而不是替换。若在子切面使用 mkForce，会丢失 nixpkgs 模块自动添加的
+# -kernel、-initrd 和 -append，导致 QEMU 找不到启动设备。
+# 因此这里定义独立的 nixos 块，包含 qemuGuest、占位文件系统和 GRUB 配置，以及无头专用的 vmVariant。
+# vmVariant 关闭图形输出、降低内存与核心配额，并将端口转发设为 2223。
+# 跨变体共享的 qemuGuest、文件系统和 GRUB 配置共 8 行，不单独抽取公共模块。
 _: {
   lossilk.virt._.vm._.headless.nixos = _: {
-    # 头less VM 不接显示器, 默认 console=ttyS0 拿不到, 显式给 kernel 推
-    # serial console 参数. 配合 vmVariant 的 -nographic (QEMU 内含 serial
-    # -> stdio) 在 launcher 终端直接交互.
+    # 无头虚拟机没有显示器，默认不会启用 ttyS0，需要显式向内核传递串口控制台参数。
+    # 配合 vmVariant 的 -nographic 选项，QEMU 会将串口重定向到标准输入输出，便于在启动终端中直接交互。
     boot.kernelParams = ["console=ttyS0,115200n8"];
 
     services.qemuGuest.enable = true;
 
-    # 占位 fs + bootloader: VM host 走 vmVariant 自动覆盖, 这些值仅为让 toplevel
-    # 评估通过 (nix flake check 会检 system.build.toplevel, 不止 build.vm).
+    # 以下为占位文件系统与引导器配置。
+    # VM 主机在构建时由 vmVariant 自动覆盖这些选项。
+    # 保留占位值是为了让 system.build.toplevel 通过评估，因为 nix flake check 会同时检查 system.build.toplevel 和 build.vm。
     fileSystems."/" = {
       device = "/dev/disk/by-label/nixos";
       fsType = "ext4";
@@ -28,18 +28,17 @@ _: {
 
     virtualisation.vmVariant = {
       virtualisation = {
-        # headless guest 没有 compositor / 浏览器, 资源不必堆得很高.
+        # 无头客机不运行合成器和浏览器，不需要分配高额内存和 CPU 核心。
         memorySize = 2048;
         cores = 2;
-        # graphics = false 让 nixpkgs module 自动加 -nographic (qemu-vm.nix:
-        # mkIf (!cfg.graphics) ["-nographic"]). 不在这里手动写 -nographic
-        # 避免重复选项 (QEMU 会报 "duplicate -nographic" 类似警告).
+        # 设置 graphics = false 会让 nixpkgs 的 qemu-vm.nix 在 !cfg.graphics 为真时自动添加 -nographic。
+        # 这里不手动传入 -nographic，避免选项重复触发 QEMU 的 "duplicate -nographic" 警告。
         graphics = false;
-        # qemu.options 只填 nixpkgs 默认未加的额外选项; -nographic / -usb /
-        # -device virtio-keyboard / -kernel / -initrd / -append 均由 nixpkgs
-        # module 按平台 / graphics / directBoot 条件补上, 这里不重复.
+        # qemu.options 仅填写 nixpkgs 默认未包含的额外选项。
+        # nixpkgs 模块会按平台、graphics 与 directBoot 条件自动添加 -nographic、-usb、
+        # -device virtio-keyboard、-kernel、-initrd 和 -append，这里不重复配置。
         qemu.options = [];
-        # 端口转发走 2223 (与 GUI VM 的 2222 错开, 两 VM 可同时跑在同一 host).
+        # 宿主机转发端口设为 2223，与 GUI VM 使用的 2222 区分开，使两个虚拟机可以在同一宿主机上同时运行。
         forwardPorts = [
           {
             from = "host";

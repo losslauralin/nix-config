@@ -1,12 +1,13 @@
-# arion —— docker-compose 的 Nix 前端 (用 module 系统写 compose 文件, 支持镜像由
-# Nix 构建), 在本仓库只作为交互式 CLI 保留。
+# arion 是 docker-compose 的 Nix 前端，可使用模块系统编写 compose 文件并支持由 Nix 构建镜像。
+# 本仓库仅将其作为交互式命令行工具保留。
 #
-# 此前它替 ai._.axonhub._.local 起容器; 那条捆绑已拆: axonhub 现在是一个手动启动的
-# GUI app, 容器层不再参与。这里只保证 `arion up -d` 在会话里能跑起来 —— 它需要一个
-# docker 兼容的 socket, 而 rootful podman 的 /run/docker.sock 就是那个。
+# 此前 arion 用于启动 ai._.axonhub._.local 的容器，现已解绑。
+# axonhub 已改为手动启动的桌面应用，不再依赖容器层。
+# 此切面仅确保 `arion up -d` 在交互会话中可用。
+# arion 依赖兼容 Docker 的 socket，由 rootful podman 提供 /run/docker.sock。
 #
-# 混合切面: nixos 半边是机器全局 (socket + podman 组), home 半边是包。按仓库既定
-# 形态 include 在宿主上, homeManager 半边由 loss 的 den.batteries.host-aspects 投影。
+# 此模块为混合切面。nixos 部分配置机器全局的 socket 和 podman 用户组，homeManager 部分安装软件包。
+# 按仓库约定由宿主引入该切面，homeManager 部分经 loss 的 den.batteries.host-aspects 投影给用户。
 {lossilk, ...}: {
   lossilk.virt._.arion = {
     includes = [
@@ -16,14 +17,15 @@
     nixos = {
       virtualisation.podman.dockerSocket.enable = true;
       virtualisation.podman.defaultNetwork.settings.dns_enabled = true;
-      # compose 通过该 socket 建容器, 用户得进 podman 组才连得上
+      # compose 通过上述 socket 创建容器，用户需加入 podman 组才能连接。
       users.users.loss.extraGroups = ["podman"];
     };
 
     homeManager = {pkgs, ...}: {
-      # docker-client 提供 `docker` 那套 CLI 名称; arion 只是把 compose 命令转给它。
-      # 用 nixpkgs 的 arion (与上游 0.2.2.0 同版): flake input 那份的构建会跑自带
-      # 测试, 测试 eval 26.11 已移除的 services.journald.console, 整机构建会挂。
+      # docker-client 提供 `docker` 命令行接口，arion 将 compose 命令转发给它执行。
+      # 此处使用 nixpkgs 中的 arion，版本与上游 0.2.2.0 一致。
+      # 上游 flake input 的构建会执行自带测试，这些测试会评估 26.11 已移除的
+      # services.journald.console，导致整机构建失败。
       home.packages = [pkgs.arion pkgs.docker-client];
     };
   };

@@ -1,33 +1,28 @@
-# mechrevo-nixos-noctalia 离线安装 ISO。
+# 本模块构建 mechrevo-nixos-noctalia 的离线安装 ISO。
 #
-# 为什么不直接把主机配置加个 isoImage: disko 注入的 LUKS 配置 (disko.enableConfig
-# 默认 true) 会让 live 环境的 initrd 去找 disk-main-luks 标签 → emergency mode。
-# 本模块生成一个独立 installer config (不注册 den host、不进 nixosConfigurations、
-# 不影响 deploy/拓扑):
+# 不能直接为主机配置添加 isoImage，因为 disko.enableConfig 默认值为 true。
+# disko 注入的 LUKS 配置会让 live 环境的 initrd 查找 disk-main-luks 标签，导致启动进入 emergency mode。
+# 本模块生成独立的安装器配置，不注册 den host，不进入 nixosConfigurations，也不影响 deploy 或拓扑。
+# 该配置由以下部分组成:
+#   * live 环境使用 installation-cd-minimal 和 disko 工具链，并设 disko.enableConfig = false。
+#   * isoImage.storeContents 包含目标系统 toplevel，将完整闭包嵌入 ISO，开机时由 register-nix-paths 自动注册。该 toplevel 直接取自主机 nixosConfiguration，与真机完全一致。
+#   * 仓库源码经由 system.extraDependencies 写入 live store，install.sh 直接从 store 复制，不依赖 ISO 挂载路径，避免挂载方式不同导致硬编码路径失效。
 #
-#   - live 环境: installation-cd-minimal + disko 工具链, disko.enableConfig = false
-#   - isoImage.storeContents = [ 目标系统 toplevel ]: 完整闭包内嵌 ISO, 开机自动注册
-#     (register-nix-paths); 目标 toplevel 由主机 nixosConfiguration 构建, 与真机零差异
-#   - 仓库源码经 system.extraDependencies 进 live store, install.sh 从 store 拷贝,
-#     不依赖 ISO 挂载点 (挂载方式不同路径就不同, 硬编码必错)
+# live 控制台没有 CJK 字体，因此 install.sh、motd 和 /etc/INSTALL.md 等全部 tty 可见输出都使用 ASCII 英文，仅本文件注释使用中文。
 #
-# TTY 约定: live 控制台没有 CJK 字体, 所有 tty 可见输出 (install.sh / motd /
-# /etc/INSTALL.md 指南) 一律 ASCII 英文; 本文件注释仍是中文。
+# 安装流程不采用全自动模式。LUKS 口令是磁盘的安全边界，必须由操作者输入，写入 ISO 或 flake 会随介质泄露。
+# 擦除磁盘不可逆，因此默认要求显式确认。
+# 实际需要交互的只有两步，一是输入 YES 确认，设置 AUTO_CONFIRM=1 可跳过，二是输入 LUKS 口令。
+# disko 会要求输入两遍口令，并在后续格式化和打开卷时复用，不再重复询问。分区布局、闭包校验、源码复制和系统安装全部自动完成。
 #
-# 交互设计: 全自动不可行也不该做 —— LUKS 口令是磁盘的安全边界, 只能来自操作者,
-# 写进 ISO/flake 等于随介质一起泄露; 擦盘不可逆, 默认要显式确认。实际交互只有两处:
-# YES 确认 (AUTO_CONFIRM=1 跳过) + LUKS 口令 (disko 输两遍, 之后格式化/打开复用,
-# 不再重复问)。分区布局、闭包、拷贝、安装全部自动。
+# 使用步骤如下:
+#   1. 运行 nix build .#mechrevo-installer-iso 构建镜像。
+#   2. 使用 dd 将镜像写入 U 盘并引导，系统会自动以 root 登录并通过 motd 显示操作提示。
+#   3. 运行 mechrevo-install 开始安装。
 #
-# 用法: nix build .#mechrevo-installer-iso → dd 写入 U 盘 → 引导 (root 自动登录,
-#   motd 即操作提示) → mechrevo-install
-#
-# 已知坑:
-#   - 预检报 "path ... was modified!" (或跳过预检时 nixos-install 报 "hash mismatch
-#     importing path ...") = 构建机 store 中该 path 已损坏 (NAR 与 SQLite 记录不符),
-#     先在构建机 nix store repair <path> 再重建 ISO; 脚本已禁用 substituters,
-#     不会也不能联网自愈。
-#   - 安装后首次 nixos-rebuild 需联网拉取 flake.lock 里的 inputs (不随 ISO 分发)。
+# 已知问题:
+#   * 如果预检报告 "path ... was modified!"，或者跳过预检时 nixos-install 报告 "hash mismatch importing path ..."，表示构建机 store 中的该路径已损坏，NAR 内容与 SQLite 记录不一致。此时需先在构建机运行 nix store repair <path>，再重新构建 ISO。安装脚本已禁用 substituters，不会联网修复。
+#   * 安装后首次执行 nixos-rebuild 需要联网拉取 flake.lock 中声明的 inputs，这些 inputs 不随 ISO 分发。
 {
   inputs,
   lib,
@@ -38,12 +33,12 @@
   inherit (inputs) nixpkgs;
   modulesPath = "${nixpkgs}/nixos/modules";
 
-  # 仓库源码: 装入 live store, install.sh 直接 cp 到目标系统。
-  # 本文件位于 modules/flake-parts/, ../.. = 仓库根。
-  # 用路径字面量而非 lib.cleanSource (flake 纯求值下 cleanSource 会得到非法路径)。
+  # 将仓库源码加入 live store，供 install.sh 直接复制到目标系统。
+  # 本文件位于 modules/flake-parts/，因此 ../.. 指向仓库根目录。
+  # 这里必须使用路径字面量而非 lib.cleanSource，因为 flake 纯求值模式下 cleanSource 会产生非法路径。
   repoSource = ../..;
 
-  # tty 里唯一的人读文档: motd 与 install.sh 都指向它。
+  # 这是 tty 中唯一供人工阅读的文档，motd 与 install.sh 都引导用户查看它。
   installGuide = ''
     mechrevo-nixos-noctalia offline install guide
     =============================================
@@ -93,21 +88,21 @@
   '';
 in {
   flake = {config, ...}: let
-    # 目标系统 toplevel —— 从主机 nixosConfiguration 直接引用, 与真机闭包零差异。
+    # 直接引用主机 nixosConfiguration 的系统 toplevel，保证与真机闭包完全一致。
     targetClosure = config.nixosConfigurations.${hostName}.config.system.build.toplevel;
   in {
     packages.${system}.mechrevo-installer-iso = let
-      # live/installer 配置: 独立 eval, 与主机配置隔离。
+      # 独立求值 live 安装环境配置，与目标主机配置隔离。
       live = nixpkgs.lib.nixosSystem {
         inherit system;
         modules = [
           "${modulesPath}/installer/cd-dvd/installation-cd-minimal.nix"
 
           inputs.disko.nixosModules.disko
-          # live 只是安装现场: 不注入任何 fileSystems / boot.initrd.luks。
+          # live 仅作为安装环境，不注入任何 fileSystems 或 boot.initrd.luks 配置。
           {disko.enableConfig = lib.mkForce false;}
 
-          # 复用真机磁盘布局 (只取 disko.devices, 不取主机 nixos 配置)。
+          # 复用真机磁盘布局，仅读取 disko.devices，不引入主机 nixos 配置。
           (import ../hosts/mechrevo-nixos-noctalia/_disko.nix)
 
           ({
@@ -116,7 +111,7 @@ in {
             lib,
             ...
           }: {
-            # 仓库源码进 live 闭包 → ISO store 里就有, 不再用 isoImage.contents。
+            # 将仓库源码纳入 live 闭包以存入 ISO 的 Nix store，不再使用 isoImage.contents。
             system.extraDependencies = [repoSource];
 
             environment.etc = {
@@ -140,9 +135,8 @@ in {
                     [[ "$answer" == "YES" ]] || { echo "cancelled."; exit 1; }
                   fi
 
-                  # 预检: ISO 内嵌闭包的 NAR 必须与注册的 hash 一致; 损坏就立即中止,
-                  # 而不是等 nixos-install 拷到一半才 hash mismatch。
-                  # 跳过: SKIP_VERIFY=1 mechrevo-install (预检要完整读一遍闭包, 慢)。
+                  # 预检 ISO 内嵌闭包的 NAR 内容与注册 hash 是否一致，损坏时提前中止，避免 nixos-install 复制中途失败。
+                  # 预检需要完整读取闭包，设置 SKIP_VERIFY=1 可跳过。
                   if [[ ! -v SKIP_VERIFY ]]; then
                     echo ">> [1/4] verifying embedded closure (NAR hashes, read-only)"
                     nix-store --verify-path $(nix-store -qR "${targetClosure}")
@@ -182,15 +176,13 @@ in {
             ];
 
             users.motd = motd;
-            # 安装介质唯一用途就是装机: 开机直接 root shell, motd 即操作提示。
-            # (installation-device.nix 默认 autologin `nixos` 用户, 这里覆盖为 root,
-            #  免得装个系统还要 sudo。)
+            # installation-device.nix 默认自动登录 nixos 用户，此处覆盖为 root 以便直接执行安装命令。
             services.getty.autologinUser = lib.mkForce "root";
 
-            # ISO 内嵌: 目标系统闭包 (开机 register-nix-paths 自动注册)。
+            # 将目标系统闭包嵌入 ISO，开机时由 register-nix-paths 自动注册。
             isoImage.storeContents = [targetClosure];
 
-            # 关闭 live 自身的网络访问点 (装机要求离线确定性, 防误配)。
+            # 关闭 live 环境的无线网络和 SSH 服务，保持离线安装过程确定可控。
             networking.wireless.enable = lib.mkForce false;
             services.openssh.enable = lib.mkForce false;
           })

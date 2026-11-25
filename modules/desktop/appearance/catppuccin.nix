@@ -9,8 +9,9 @@ in {
     url = "github:catppuccin/nix";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  # nix-colors 要的是 nixpkgs-lib 而不是 nixpkgs, 本 flake 没有这个根 input,
-  # 所以指向 flake-parts 的那一份 —— 与 flake-parts 共用, 不额外多一个节点。
+  # nix-colors 依赖 nixpkgs-lib 而非 nixpkgs。
+  # 本 flake 没有根级的 nixpkgs-lib input，因此指向 flake-parts 的那一份以共用节点，
+  # 不在 flake.lock 中新增重复节点。
   flake-file.inputs.nix-colors = {
     url = "github:misterio77/nix-colors";
     inputs.nixpkgs-lib.follows = "flake-parts/nixpkgs-lib";
@@ -25,9 +26,10 @@ in {
       catppuccin = {
         enable = true;
         autoEnable = true;
-        # 上游自己的二进制缓存 (选项会往 nix.settings 写入 catppuccin.cachix.org
-        # 与官方公钥, 不要手写 key)。注意: 构建期依赖 catppuccin-whiskers 本来就在
-        # cache.nixos.org 里, 开这个不是为了它, 而是为了上游其它构建产物。
+        # 开启上游二进制缓存后，该选项会自动向 nix.settings 写入 catppuccin.cachix.org
+        # 和官方公钥，无需手动配置公钥。
+        # 构建期依赖 catppuccin-whiskers 已位于 cache.nixos.org，启用此缓存用于拉取
+        # 上游提供的其余构建产物。
         cache.enable = true;
         inherit flavor accent;
       };

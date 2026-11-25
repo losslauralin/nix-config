@@ -1,6 +1,6 @@
-# MyGo Music —— 桌面音乐播放器 (本地音频开箱即用, 其余能力来自插件; MyGo 框架)。
-# 上游: https://github.com/egoist/mygo-music (重打包上游 CI 成品, 避免手抄内部 mygo build ldflags/tags)。
-# 通用 MyGo 打包不变量 (purego LD_LIBRARY_PATH、仅改解释器、hicolor 图标、installCheck) 见 pkgs/lib/mkMyGoApp.nix。
+# MyGo Music 是基于 MyGo 框架的桌面音乐播放器，内置本地音频播放功能，其余功能由插件提供。
+# 上游代码位于 https://github.com/egoist/mygo-music，这里直接重打包上游 CI 产物，避免手工维护内部 mygo build 的 ldflags 和 tags。
+# purego 的 LD_LIBRARY_PATH、仅修改解释器、hicolor 图标和 installCheck 等通用 MyGo 打包不变量定义在 pkgs/lib/mkMyGoApp.nix。
 {
   lib,
   callPackage,
@@ -21,7 +21,7 @@ in
       hash = "sha256-tGiBlasxCErTBvA2g23m5XTE/zPlZ/0mTDX3hB1kdCs=";
     };
 
-    # 相对基座多出的 dlopen 依赖: 放音首选 PulseAudio / 退路 ALSA、插件凭据 libsecret、Wayland。
+    # 在 mkMyGoApp 默认依赖之外，应用在运行时通过 dlopen 加载这些库，用于 PulseAudio 音频输出、ALSA 后备输出、插件凭据存储 libsecret 和 Wayland。
     extraLibs = [
       alsa-lib
       libpulseaudio
@@ -29,7 +29,7 @@ in
       wayland
     ];
 
-    # 插件网页登录 (host.webSignIn) 走 WebKitGTK HTTPS; GtkGLArea 需要硬件 GL/EGL 驱动目录。
+    # 插件的 host.webSignIn 网页登录通过 WebKitGTK 访问 HTTPS，GtkGLArea 需要硬件 GL 和 EGL 驱动目录。
     withGioTls = true;
     withDriverLink = true;
 
@@ -39,7 +39,7 @@ in
       "MimeType=x-scheme-handler/mygo-music;"
     ];
 
-    # 放音 soname 是唯一 "界面全对、按下播放无声" 的依赖, 构建期断言其真实存在。
+    # 缺少音频输出 soname 时界面可正常显示但播放无声，因此在构建期断言这两个库文件存在。
     extraPostFixupChecks = ''
       test -e ${lib.getLib libpulseaudio}/lib/libpulse-simple.so.0
       test -e ${lib.getLib alsa-lib}/lib/libasound.so.2

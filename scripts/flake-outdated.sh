@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# flake inputs 的上游更新提醒: 列出哪些 input 相对上游有新版。只读, 从不碰 flake.lock。
+# 本脚本以只读方式列出相对上游有新版本的 flake input，不会修改 flake.lock。
 #
-# 为什么不能直接问 nix —— `nix flake update` 没有 dry-run, `nix flake metadata` 只报
-# 已锁定的 rev、没有 latest 可比。唯一不写仓库的做法是把候选 lock 写到临时文件, 再和
-# flake.lock 逐个 input 比 rev。
+# nix flake update 不支持 dry-run，nix flake metadata 也只报告当前锁定的 rev，不对比最新版本。
+# 脚本将候选 lock 写入临时文件，再与 flake.lock 逐项对比 rev，从而不修改仓库文件。
 #
-# 退出码恒为 0: 这是一条提醒, 离线、缺 jq、取不到都只当"查不了", 不拦切换 —— 但"查不了"
-# 必须说出来 (见文件末尾那段), 否则它和"全都最新"长得一模一样。
+# 脚本退出码恒为 0，离线、缺少 jq 或无法访问上游时均直接返回 0，不阻塞系统切换。
+# 无法检查更新时必须在文件末尾输出警告，避免静默返回而被误认为全部已是最新。
 set -euo pipefail
 
 repo_root=$(git rev-parse --show-toplevel)
@@ -16,25 +15,25 @@ tmp=$(mktemp)
 tmp_err=$(mktemp)
 trap 'rm -f "$tmp" "$tmp_err" "${gh_netrc:-}"' EXIT
 
-# 每个 input 一行 "<名字> <rev>"; 取自 root 的 inputs 映射, 跳过 follows 那种数组值。
+# 按行输出每个 input 的 `<名字> <rev>`，取自 root 的 inputs 映射，并跳过数组形式的 follows。
 revs() {
 	jq -r '. as $l | $l.nodes.root.inputs | to_entries[]
          | select(.value | type == "string")
          | "\(.key) \($l.nodes[.value].locked.rev // "-")"' "$1" | sort
 }
 
-# 未认证的 GitHub API 只有 60 次/小时, 一次全量解析就要 27 问, 限流时 nix 会回退到缓存、diff
-# 恒为空 —— 于是这条提醒在最需要它的时候谎报"全都最新"。这里从 gh 的登录态取凭据 (见那个
-# helper: 两条通道, 因为 type="file" 的 input 只认 netrc), 提到 5000 次/小时。
-# gh_netrc 由那个 helper 赋值 (它成功才建临时 netrc), 这里先占个名字: set -u 下的 trap 要求
-# 它先有定义。
+# 未认证的 GitHub API 限额为每小时 60 次，一次全量解析需要 27 次请求。
+# 触发限流时 Nix 会回退到缓存，导致 diff 为空并误报所有依赖已是最新。
+# 这里通过 scripts/gh-auth-env.sh 从 gh 登录态获取凭据，将限额提升到每小时 5000 次。
+# 该辅助脚本同时配置两种认证通道，因为 type="file" 的 input 只读取 netrc。
+# gh_netrc 仅在辅助脚本成功创建临时 netrc 时才会被赋值，这里先初始化为空字符串以满足 set -u 下 EXIT trap 的引用要求。
 gh_netrc=""
-# 路径是运行期拼的, 静态检查跟不进去 —— 显式关掉那一条, 不是没看。
+# source 路径在运行时拼接，shellcheck 无法静态追踪目标文件，因此禁用 SC1091。
 # shellcheck disable=SC1091
 . "$repo_root/scripts/gh-auth-env.sh"
 
-# stderr 不再丢掉: 取不到上游时 nix 只在 stderr 上说一句就回退到缓存 (退出码仍是 0), 而
-# 回退后的候选 lock 与 flake.lock 一样, diff 恒为空 —— 那是"查不了", 不是"全都最新"。
+# 保留 stderr 输出，因为无法访问上游时 Nix 仅在 stderr 记录错误并回退到缓存，退出码仍为 0。
+# 回退后的候选 lock 与 flake.lock 相同，会造成 diff 为空，需要借助 stderr 区分查询失败与全部最新。
 if ! nix flake update --output-lock-file "$tmp" >/dev/null 2>"$tmp_err"; then
 	echo "warning: nix flake update 没跑成, 这次查不了 —— 不等于全都最新:" >&2
 	tail -5 "$tmp_err" | sed -e '/./,$!d' -e 's/^/  /' >&2

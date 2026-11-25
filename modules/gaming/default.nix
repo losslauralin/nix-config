@@ -1,6 +1,5 @@
-# lossilk.gaming —— 游戏这族的切面: _.{min,max} 两档。
-# min/max 的差别见文件内各段注释; host 通过 includes 选一档
-# (mechrevo-nixos-noctalia 走 `gaming._.max`)。
+# 游戏能力切面，提供 min 和 max 两档配置。
+# 宿主通过 includes 选择一档，mechrevo-nixos-noctalia 使用 gaming._.max。
 {
   inputs,
   lossilk,
@@ -103,21 +102,14 @@
         pkgs.lsfg-vk
         pkgs.lsfg-vk-ui
         pkgs.ludusavi
-        # mangohud 的消费者不止 Steam: 任何只给 Proton/Wine 进程设了 MANGOHUD=1 的启动
-        # 方式都能用它的 Vulkan implicit layer, 而 `/share/vulkan` 在
-        # environment.pathsToLink 里 —— 所以 systemPackages 这一条就让 layer json 落到
-        # 会话的 XDG_DATA_DIRS 上, 不用另写 hardware.graphics.extraPackages。
+        # 任何给 Proton 或 Wine 进程设置 MANGOHUD=1 的启动方式都会使用 mangohud 的 Vulkan implicit layer。
+        # 因为 environment.pathsToLink 包含 `/share/vulkan`，把 mangohud 放进 systemPackages 就会把 layer json 暴露到会话的 XDG_DATA_DIRS，不需要再加进 hardware.graphics.extraPackages。
         pkgs.mangohud
         pkgs.protonplus
-        # protontricks 上游自带 protontricks-launch.desktop, 它把
-        # application/x-ms-dos-executable (以及 x-msi / x-bat / x-mswinurl) 声明成自己
-        # 处理的类型 —— 于是「双击一个 .exe」会落到它身上: 它在
-        # ~/.cache/protontricks/proton/Proton Experimental 里跑 wine, 并弹出「选择 Steam
-        # 应用」让你挑一个游戏的前缀。protontricks-launch 的本职就是「在某个 Steam 游戏的
-        # prefix 里跑 exe」, 那个问题本身合理, 但它不该是「双击 exe」的默认答案。这里只摘掉
-        # 这份 .desktop 的文件关联: 二进制保留 (终端里照旧可用), 同包的
-        # protontricks.desktop (GUI) 不动。哪天决定不再用 protontricks, 删掉这一项,
-        # 这处 override 一并撤。
+        # 上游 protontricks 自带 protontricks-launch.desktop，它注册了 application/x-ms-dos-executable、x-msi、x-bat 和 x-mswinurl 的文件关联。
+        # 保留该条目会导致双击 .exe 文件时调用 protontricks-launch 并弹出 Steam 游戏前缀选择窗口。
+        # 这里只删除 protontricks-launch.desktop，保留命令行二进制文件和 protontricks.desktop 图形界面入口。
+        # 未来移除 protontricks 时一并删除这段 overrideAttrs。
         (pkgs.protontricks.overrideAttrs (old: {
           postInstall =
             (old.postInstall or "")

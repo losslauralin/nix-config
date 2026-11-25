@@ -24,11 +24,11 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "eta";
-  version = "0.5.0-rc.7";
+  version = "0.5.0-rc.8";
 
   src = fetchurl {
     url = "https://github.com/0xfe-project/eta/releases/download/v${finalAttrs.version}/eta-host-linux-x64";
-    hash = "sha256-dXxxO1ScnP9vrKwcMhe7GyaQ1yoSkyXdBA3XBHnZ8PU=";
+    hash = "sha256-I/ZBFEzeO5wZEo2jGz4n5hJnpRTJb3utyuQPAo578Ms=";
   };
 
   # 图标固定在 tag v0.1.7，不随 version 变动。

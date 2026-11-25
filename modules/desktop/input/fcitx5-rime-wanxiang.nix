@@ -10,11 +10,16 @@
       i18n.inputMethod = {
         enable = true;
         type = "fcitx5";
-        fcitx5.addons = [
-          (pkgs.fcitx5-rime.override {
-            rimeDataPkgs = [rime-wanxiang rime-wanxiang-gram];
-          })
-        ];
+        fcitx5 = {
+          # 在 Wayland 下启用原生 text-input 前端，不再全局导出 GTK_IM_MODULE/QT_IM_MODULE=fcitx，
+          # 避免 GTK4 等原生 Wayland 应用走旧 D-Bus IM module 时与客户端 key-pressed 冲突。
+          waylandFrontend = true;
+          addons = [
+            (pkgs.fcitx5-rime.override {
+              rimeDataPkgs = [rime-wanxiang rime-wanxiang-gram];
+            })
+          ];
+        };
       };
 
       environment.systemPackages = [pkgs.kdePackages.fcitx5-configtool];

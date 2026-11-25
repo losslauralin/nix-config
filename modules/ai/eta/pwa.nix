@@ -18,16 +18,16 @@
 # 使用 profile 中的路径可以直接复用已安装且带参数的版本，同时保持 exec 为绝对路径，
 # 不依赖 PATH。
 #
-# default.nix 已不再 include ._.desktop，因此 launcher 中只有一个名为 Eta 的入口，
-# 避免复现 #49 中的重复条目问题。
-# 若存在残留条目，两者的标识完全不同。
+# default.nix 同时 include ._.desktop 和 ._.pwa，两条 launcher 条目并存。
+# 上游桌面客户端的显示名保持 Eta，本条显示名为 Eta (PWA)，避免复现 #49 中的重复条目问题。
+# 两者的标识完全不同:
 # 本条目的 desktop id 为 eta.desktop，上游版本为 dev.eta.client.desktop。
 # 本条目的图标为 eta-host 安装的 eta.png，上游版本为 dev.eta.client.png。
 # 窗口 WM class 为 Eta。
 _: {
   lossilk.ai._.eta._.pwa.homeManager = {config, ...}: {
     xdg.desktopEntries.eta = {
-      name = "Eta";
+      name = "Eta (PWA)";
       genericName = "eta 客户端";
       comment = "eta 的 PWA 窗口: 连本机 eta-host (127.0.0.1:8787)";
       exec = "${config.home.profileDirectory}/bin/google-chrome-stable --app=http://127.0.0.1:8787 --class=Eta --ozone-platform-hint=auto --user-data-dir=${config.xdg.dataHome}/eta/pwa";

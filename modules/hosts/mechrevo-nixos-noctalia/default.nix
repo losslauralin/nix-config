@@ -61,8 +61,6 @@
       desktop._.umbriel-noctalia-desktop
       nix._.nh # 通过 systemd 定期执行 nh clean all，清理系统、全部用户 profile 和 gcroots。
       ai._.axonhub._.local
-      ai._.paseo-daemon # 在 loss 用户下运行主机级常驻 Paseo daemon 服务。
-      ai._.paseo # 提供 Paseo GUI 客户端，仅在桌面主机上启用。
       ai._.eta # 启用本地 by-name 打包的 eta 常驻用户服务和桌面客户端。
       desktop._.gui
       desktop._.platform._.gstreamer # 提供 WebKitGTK 媒体组件，缺少时会导致 Tauri 应用白屏或卡在加载阶段。

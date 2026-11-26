@@ -24,7 +24,7 @@ set -euo pipefail
 # 通道字段支持 stable 和 any。stable 通道只查询 /releases/latest。any 通道会包含预发布版本，
 # 因为 axonhub 只发布 rc，eta 的两个包也发布 rc。同一个仓库可能包含其他产品的发布。例如 eta
 # 的 v* 发布不含 eta-desktop-linux-x64.tar.gz，desktop-v* 发布不含 eta-host-linux-x64。因此
-# any 通道会跳过不含匹配 asset 的 release，不直接取列表第一条。
+# any 通道会跳过不含匹配 asset 的 release，并在剩下的候选里取 published_at 最新的一条。
 # 若包定义了 asset 名称属性，脚本会把选中的 asset 文件名写入该属性。例如 piliplus 的下载地址
 # 包含构建号 `+5655`，无法从版本号推导，只能直接写入上游文件名。所有 asset 正则均锚定行尾，
 # 避免匹配 .sha256 或 .sig 文件。
@@ -125,18 +125,22 @@ sri_from_hex() {
 	printf 'sha256-%s' "$(printf '%b' "$esc" | base64 -w0)"
 }
 
-# 单次元数据查询只获取每个 release 的 tag、asset 名称和 digest，不获取下载地址。
+# 单次元数据查询只获取每个 release 的 tag、发布时间、asset 名称和 digest，不获取下载地址。
 # 两种通道均返回列表。stable 通道只包含 /releases/latest 返回的那一条记录。any 通道返回包含
-# 预发布在内的多条记录，保留 GitHub 默认的最新在前顺序。最终选择哪一条由调用方 update_one
-# 根据 asset 名称正则决定。
+# 预发布在内的全部记录，用 --paginate 分页取全，不只取第一页。这个端点不保证按发布时间倒序
+# 返回：实测 0xfe-project/eta 的第一条是 v0.5.0-rc.9，比它新的 v0.5.0-rc.11 和 v0.5.0-rc.12
+# 排在后面。因此每条记录保留 published_at，由调用方 update_one 按时间挑最新的一条，不依赖
+# 返回顺序。--slurp 不能与 --jq 同用，分页得到的多个数组由 jq -s 合并。
 release_meta() { # 参数为仓库名和通道名，查询并返回 release 元数据列表。
 	local repo=$1 channel=$2
 	if [[ $channel == any ]]; then
-		gh api "repos/$repo/releases?per_page=20" \
-			--jq '[.[] | select(.draft == false) | {tag: .tag_name, assets: [.assets[] | {name, digest}]}]'
+		gh api --paginate "repos/$repo/releases?per_page=100" |
+			jq -s '[.[][] | select(.draft == false and .published_at != null)
+				| {tag: .tag_name, published: .published_at,
+					assets: [.assets[] | {name, digest}]}]'
 	else
 		gh api "repos/$repo/releases/latest" \
-			--jq '[{tag: .tag_name, assets: [.assets[] | {name, digest}]}]'
+			--jq '[{tag: .tag_name, published: .published_at, assets: [.assets[] | {name, digest}]}]'
 	fi
 }
 
@@ -178,10 +182,11 @@ update_one() { # 更新单个包，将结果状态和说明写入全局变量 ki
 
 	# 选择候选 release。stable 通道只查询 /releases/latest，返回的记录就是唯一候选。如果该
 	# 记录无法匹配，后续 asset 数量校验会报错。any 通道中同一仓库可能包含其他产品的发布。
-	# 例如 eta 的 desktop-v* 不含 eta-host-linux-x64。脚本跳过不含匹配 asset 的 release，按
-	# GitHub 返回顺序取第一条匹配的记录，不按版本号重新排序。若全部未匹配，脚本报告已扫描的
-	# release 数量，不回退到列表第一条。
-	local rel_idx=0 scanned=1 i rel_assets
+	# 例如 eta 的 desktop-v* 不含 eta-host-linux-x64。脚本先筛出所有带匹配 asset 的 release，
+	# 再在候选里取 published_at 最大的一条，既不依赖 GitHub 的返回顺序，也不按版本号字符串
+	# 排序（不同发布类型的 tag 前缀不同）。若全部未匹配，脚本报告已扫描的 release 数量，不回退
+	# 到列表第一条。
+	local rel_idx=0 scanned=1 i rel_assets pub newest_pub=
 	if [[ $channel == any ]]; then
 		rel_idx=-1
 		scanned=$(jq -r 'length' <<<"$meta")
@@ -189,9 +194,13 @@ update_one() { # 更新单个包，将结果状态和说明写入全局变量 ki
 			# 先将 asset 名称列表完整读入变量，再执行 grep。grep -q 匹配后会提前关闭管道，配合
 			# pipefail 会使管道整体返回失败状态，导致匹配成功被误判为失败。
 			rel_assets=$(jq -r ".[$i].assets[]?.name" <<<"$meta")
-			if grep -qE "$asset_re" <<<"$rel_assets"; then
+			grep -qE "$asset_re" <<<"$rel_assets" || continue
+			# published_at 是 GitHub 统一给出的 UTC 时间戳，形如 2026-11-26T13:04:58Z。字段宽度
+			# 固定，字符串比较即时间先后。
+			pub=$(jq -r ".[$i].published // empty" <<<"$meta")
+			if [[ -z $newest_pub || $pub > $newest_pub ]]; then
+				newest_pub=$pub
 				rel_idx=$i
-				break
 			fi
 		done
 		if ((rel_idx < 0)); then

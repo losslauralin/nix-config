@@ -106,6 +106,12 @@ in
 
     tags = ["production"];
 
+    # 只构建根包。subPackages 留空时 module.nix:332 会把所有含 .go 的目录都交给 go install，
+    # 根包和 cmd/akproxy 的输出名都是 akproxy，后装的 CLI 会静默覆盖 GUI，
+    # 于是 bin/akproxy 变成打印 usage 的 CLI，桌面入口点了没反应。
+    # CLI 在 postInstall 里单独构建成 akproxy-cli。
+    subPackages = ["."];
+
     nativeBuildInputs = [pkg-config];
 
     # GUI 二进制通过 CGO 链接 GTK4 与 WebKitGTK 6.0，两者缺一都无法链接。
@@ -139,21 +145,31 @@ in
             install -Dm644 build/appicon.png $out/share/icons/hicolor/512x512@2/apps/akproxy.png
             install -Dm644 build/appicon.png $out/share/icons/hicolor/512x512/apps/akproxy.png
 
+            # Exec 与 TryExec 都写绝对路径。裸名 akproxy 由启动器按 PATH 解析，
+            # 用户目录里有个同名文件或开发中的 symlink（~/.local/bin/akproxy -> 仓库 build/bin/akproxy-cli）时，
+            # 启动器会去拉那个文件而不是这个包里的 GUI。
+            # heredoc 定界符不缩进：Nix 的缩进字符串按最小缩进剥离，正文留在第 0 列可以避免剥错行。
             mkdir -p $out/share/applications
-            cat > $out/share/applications/akproxy.desktop <<'EOF'
+      cat > $out/share/applications/akproxy.desktop <<EOF
       [Desktop Entry]
       Type=Application
       Name=akproxy
       Comment=Route existing AI subscriptions to OpenAI-compatible coding tools
-      Exec=akproxy
+      Exec=$out/bin/akproxy
+      TryExec=$out/bin/akproxy
       Icon=akproxy
       Terminal=false
       Categories=Development;Network;
       StartupWMClass=akproxy
       EOF
+
             test -f $out/bin/akproxy
             test -f $out/bin/akproxy-cli
-            grep -qx 'Exec=akproxy' $out/share/applications/akproxy.desktop
+            # GUI 通过 CGO 链接 GTK4，CLI 是纯 Go 二进制没有这条动态依赖。
+            # subPackages 留空时根包和 cmd/akproxy 都输出 akproxy，CLI 会静默覆盖 GUI，
+            # 输出名撞车不报错，只表现为点桌面图标没反应，所以这条断言是必要的。
+            ldd $out/bin/akproxy | grep -q libgtk-4
+            grep -qx "Exec=$out/bin/akproxy" $out/share/applications/akproxy.desktop
             grep -qx 'Icon=akproxy' $out/share/applications/akproxy.desktop
     '';
 

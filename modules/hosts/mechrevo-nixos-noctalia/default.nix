@@ -65,6 +65,7 @@
       desktop._.platform._.gstreamer # 提供 WebKitGTK 媒体组件，缺少时会导致 Tauri 应用白屏或卡在加载阶段。
       desktop._.apps._.pulse # 提供本地 by-name 重打包上游 .tar.gz 的 MyGo GUI 系统活动监视器。
       desktop._.apps._.mygo-music # 提供支持本地文件和插件曲库的 MyGo GUI 音乐播放器，同样由本地 by-name 包重打包上游 .tar.gz。
+      desktop._.apps._.akproxy # 提供本地 by-name 源码构建的订阅转 OpenAI 接口代理 GUI。
       desktop._.apps._.file-manager # 启用 luciole GUI 文件管理器，配合真机桌面环境和 udisks2 使用。
       desktop._.apps._.obsidian
       desktop._.apps._.prismlauncher # 提供 Minecraft Java 版启动器。

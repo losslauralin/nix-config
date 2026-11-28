@@ -4,22 +4,17 @@
 {
   lib,
   callPackage,
-  fetchurl,
   alsa-lib,
   libpulseaudio,
   libsecret,
   wayland,
 }: let
   mkMyGoApp = callPackage ../../lib/mkMyGoApp.nix {};
+  rel = callPackage ../../lib/fetchGitHubRelease.nix {} ./source.json;
 in
-  mkMyGoApp (finalAttrs: {
+  mkMyGoApp {
     pname = "mygo-music";
-    version = "0.1.26";
-
-    src = fetchurl {
-      url = "https://github.com/egoist/mygo-music/releases/download/v${finalAttrs.version}/mygo-music-${finalAttrs.version}-linux-amd64.tar.gz";
-      hash = "sha256-iy7D/U7xhP9vt/RhTdSPGQcap7j3U5LKiD87QpKl2kA=";
-    };
+    inherit (rel) version src;
 
     # 在 mkMyGoApp 默认依赖之外，应用在运行时通过 dlopen 加载这些库，用于 PulseAudio 音频输出、ALSA 后备输出、插件凭据存储 libsecret 和 Wayland。
     extraLibs = [
@@ -52,8 +47,8 @@ in
         FLAC/AAC 与 .aac), 带标签、封面与 .lrc 歌词, 曲库、账号、播客、电台等能力由插件提供。
       '';
       homepage = "https://github.com/egoist/mygo-music";
-      downloadPage = "https://github.com/egoist/mygo-music/releases";
-      changelog = "https://github.com/egoist/mygo-music/blob/v${finalAttrs.version}/CHANGELOG.md";
+      inherit (rel) downloadPage;
+      changelog = "https://github.com/${rel.repo}/blob/${rel.tag}/CHANGELOG.md";
       license = lib.licenses.agpl3Only;
     };
-  })
+  }

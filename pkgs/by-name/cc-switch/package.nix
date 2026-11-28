@@ -7,7 +7,7 @@
 {
   lib,
   stdenv,
-  fetchurl,
+  callPackage,
   dpkg,
   autoPatchelfHook,
   makeWrapper,
@@ -23,20 +23,16 @@
   xz,
   gsettings-desktop-schemas,
 }: let
+  rel = callPackage ../../lib/fetchGitHubRelease.nix {} ./source.json;
   # gsettings-desktop-schemas 只提供编译后的 schema，没有东西链接它，因此不进 buildInputs。
   schemaDirs = lib.concatStringsSep ":" [
     "${gsettings-desktop-schemas}/share/gsettings-schemas/${gsettings-desktop-schemas.name}"
     "${gtk3}/share/gsettings-schemas/${gtk3.name}"
   ];
 in
-  stdenv.mkDerivation (finalAttrs: {
+  stdenv.mkDerivation {
     pname = "cc-switch";
-    version = "4.0.44";
-
-    src = fetchurl {
-      url = "https://github.com/farion1231/cc-switch/releases/download/v${finalAttrs.version}/CC-Switch-v${finalAttrs.version}-Linux-x86_64.deb";
-      hash = "sha256-hyaxMjnlIEsS6P7+e5WDs05AfSKxcsbrj+h7QigIDGU=";
-    };
+    inherit (rel) version src;
 
     nativeBuildInputs = [
       # dpkg-deb 不预设 data.tar 的压缩格式，手写 ar + tar 会把后缀写死。
@@ -98,12 +94,11 @@ in
     meta = {
       description = "Desktop app that switches API providers across AI coding tools";
       homepage = "https://github.com/farion1231/cc-switch";
-      downloadPage = "https://github.com/farion1231/cc-switch/releases";
-      changelog = "https://github.com/farion1231/cc-switch/releases/tag/v${finalAttrs.version}";
+      inherit (rel) downloadPage changelog;
       license = lib.licenses.mit;
       sourceProvenance = [lib.sourceTypes.binaryNativeCode];
       maintainers = [];
       platforms = ["x86_64-linux"];
       mainProgram = "cc-switch";
     };
-  })
+  }

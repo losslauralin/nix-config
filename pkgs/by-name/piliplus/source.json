@@ -1,0 +1,9 @@
+{
+  "repo": "bggRGjQaUbCoE/PiliPlus",
+  "assetRegex": "^PiliPlus_linux_.*_amd64\\.deb$",
+  "channel": "stable",
+  "version": "2.2.1",
+  "tag": "2.2.1",
+  "asset": "PiliPlus_linux_2.2.1+5655_amd64.deb",
+  "hash": "sha256-j1208T7vDge4/4UElKFjzugUt+uGI7X94+zmgNDwJ+0="
+}

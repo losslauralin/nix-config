@@ -1,0 +1,9 @@
+{
+  "repo": "amzxyz/rime-wanxiang",
+  "assetRegex": "^rime-wanxiang-moqi-fuzhu\\.zip$",
+  "channel": "stable",
+  "version": "18.2.1",
+  "tag": "v18.2.1",
+  "asset": "rime-wanxiang-moqi-fuzhu.zip",
+  "hash": "sha256-a2qYH9MMX/52PVjtSZskv4xYG1i7cY5p4Sid8pFm8m0="
+}

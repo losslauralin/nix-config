@@ -13,47 +13,44 @@
 # GitHub 会直接提供 asset digest，核对和更新固定版本都无需下载这 391 MB 文件。
 # 代价是该镜像同样依赖上游文件，如果上游永久下架，本包会停留在当前 tag。
 #
-# 本包不提供 updateScript，因为快照 tag 没有常规版本号，nix-update 只支持版本化源。
-# 更换快照时需要手动修改下面的 version 和 hash。
+# 本包关闭自动更新（source.json 中设 autoUpdate: false），因为快照 tag 没有常规版本号。
+# 更换快照时先运行 `just gram` 核对上游 LTS digest 与镜像最新快照，再手动修改同目录 source.json 中的 version、tag 和 hash。
 # 可通过 gh api 获取 `sha256:<hex>` 格式的 asset digest 并转为 SRI，无需下载文件。
 {
   lib,
-  fetchurl,
+  callPackage,
   stdenvNoCC,
-}:
-stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "rime-wanxiang-gram";
-  version = "20261118220543";
+}: let
+  rel = callPackage ../../lib/fetchGitHubRelease.nix {} ./source.json;
+in
+  stdenvNoCC.mkDerivation {
+    pname = "rime-wanxiang-gram";
+    inherit (rel) version src;
 
-  src = fetchurl {
-    url = "https://github.com/OrdChaos/RIME-LMDG.snapshot/releases/download/${finalAttrs.version}/wanxiang-lts-zh-hans.gram";
-    hash = "sha256-6d3VAbfVNrxeoTRvj5AK5JpxmgW+NJ4KF8sn5xcUPKU=";
-  };
+    dontUnpack = true;
 
-  dontUnpack = true;
+    installPhase = ''
+      runHook preInstall
 
-  installPhase = ''
-    runHook preInstall
+      install -Dm444 "$src" "$out/share/rime-data/wanxiang-lts-zh-hans.gram"
 
-    install -Dm444 "$src" "$out/share/rime-data/wanxiang-lts-zh-hans.gram"
-
-    runHook postInstall
-  '';
-
-  meta = {
-    description = "Wanxiang Rime LTS grammar model (snapshot-pinned)";
-    longDescription = ''
-      万象拼音的大模型语法包 wanxiang-lts-zh-hans.gram, 取自
-      OrdChaos/RIME-LMDG.snapshot 的快照 release (tag = 上游 asset 的更新时间),
-      不是滚动 tag `LTS` 的当前内容。
-
-      用户必须把它和解法文件 (pkgs/by-name/rime-wanxiang) 放进同一个
-      rime-data 目录才能生效。
+      runHook postInstall
     '';
-    homepage = "https://github.com/amzxyz/rime-wanxiang-data";
-    downloadPage = "https://github.com/OrdChaos/RIME-LMDG.snapshot/releases";
-    license = lib.licenses.cc-by-40;
-    maintainers = [];
-    platforms = lib.platforms.all;
-  };
-})
+
+    meta = {
+      description = "Wanxiang Rime LTS grammar model (snapshot-pinned)";
+      longDescription = ''
+        万象拼音的大模型语法包 wanxiang-lts-zh-hans.gram, 取自
+        OrdChaos/RIME-LMDG.snapshot 的快照 release (tag = 上游 asset 的更新时间),
+        不是滚动 tag `LTS` 的当前内容。
+
+        用户必须把它和解法文件 (pkgs/by-name/rime-wanxiang) 放进同一个
+        rime-data 目录才能生效。
+      '';
+      homepage = "https://github.com/amzxyz/rime-wanxiang-data";
+      inherit (rel) downloadPage;
+      license = lib.licenses.cc-by-40;
+      maintainers = [];
+      platforms = lib.platforms.all;
+    };
+  }

@@ -1,0 +1,9 @@
+{
+  "repo": "egoist/mygo-music",
+  "assetRegex": "^mygo-music-.*-linux-amd64\\.tar\\.gz$",
+  "channel": "stable",
+  "version": "0.1.26",
+  "tag": "v0.1.26",
+  "asset": "mygo-music-0.1.26-linux-amd64.tar.gz",
+  "hash": "sha256-iy7D/U7xhP9vt/RhTdSPGQcap7j3U5LKiD87QpKl2kA="
+}

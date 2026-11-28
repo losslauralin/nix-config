@@ -1,0 +1,9 @@
+{
+  "repo": "farion1231/cc-switch",
+  "assetRegex": "^CC-Switch-v.*-Linux-x86_64\\.deb$",
+  "channel": "stable",
+  "version": "4.0.44",
+  "tag": "v4.0.44",
+  "asset": "CC-Switch-v4.0.44-Linux-x86_64.deb",
+  "hash": "sha256-hyaxMjnlIEsS6P7+e5WDs05AfSKxcsbrj+h7QigIDGU="
+}

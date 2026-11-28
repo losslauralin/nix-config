@@ -43,6 +43,12 @@
 
       settings = {
         on-unmatched = "warn";
+        # biome 默认包含 *.json 与 *.jsonc（默认 tab 缩进），与 jsonfmt（2 空格）冲突。
+        # 将 JSON 排除出 biome，由 jsonfmt 独占 *.json 格式化。
+        formatter.biome.excludes = [
+          "*.json"
+          "*.jsonc"
+        ];
         excludes = [
           "*.md"
           "LICENSE"

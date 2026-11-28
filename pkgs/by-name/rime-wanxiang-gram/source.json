@@ -1,0 +1,10 @@
+{
+  "repo": "OrdChaos/RIME-LMDG.snapshot",
+  "assetRegex": "^wanxiang-lts-zh-hans\\.gram$",
+  "autoUpdate": false,
+  "reason": "快照镜像升级需先运行 just gram 核对上游 LTS digest，再人工决定是否切换",
+  "version": "20261118220543",
+  "tag": "20261118220543",
+  "asset": "wanxiang-lts-zh-hans.gram",
+  "hash": "sha256-6d3VAbfVNrxeoTRvj5AK5JpxmgW+NJ4KF8sn5xcUPKU="
+}

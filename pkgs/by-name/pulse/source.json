@@ -1,0 +1,9 @@
+{
+  "repo": "egoist/pulse-feedback",
+  "assetRegex": "^pulse-.*-linux-amd64\\.tar\\.gz$",
+  "channel": "stable",
+  "version": "0.1.31",
+  "tag": "v0.1.31",
+  "asset": "pulse-0.1.31-linux-amd64.tar.gz",
+  "hash": "sha256-KIxQ4ZQLzf1ZvQWbTrfWkZrEuAPoaZ6Eoo/iANBn4hA="
+}

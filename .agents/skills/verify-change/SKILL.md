@@ -1,6 +1,6 @@
 ---
 name: verify-change
-description: Pick and run the cheapest verification gate that actually proves a change in this nix-config, and produce an accurate Verified: line for the commit body. Use before committing any edit to modules/, pkgs/, scripts/, justfile, or flake-file.inputs.
+description: "Pick and run the cheapest verification gate that actually proves a change in this nix-config, and produce an accurate Verified: line for the commit body. Use before committing any edit to modules/, pkgs/, scripts/, justfile, or flake-file.inputs."
 ---
 
 # Verify Change
@@ -12,7 +12,7 @@ Match the verification gate to the files changed. Run only what answers the ques
 | Changed path | Run | What it proves |
 |---|---|---|
 | Any `.nix` / `.sh` / `.py` / `justfile` | `just fmt <files>` then `just lint <files>` | Formatting and static lint (`deadnix`, `statix`, `shellcheck`, `ruff-check`) |
-| Any repo edit | `just verify-fast` | ~30 ms: tracked `.nix` files, `up-pkgs.sh` sync, non-empty hashes, hicolor icons, forbidden patterns |
+| Any repo edit | `just verify-fast` | ~30 ms: tracked `.nix` / `source.json`, `source.json` schema, non-empty hashes, hicolor icons, forbidden patterns |
 | `modules/**` (aspects, schemas, flake-parts, hosts, users) | `just verify-den` | ~2–3 s: `den #694` user-scope `nixos`, no double-included mixed aspects, no entity keys on `den.aspects`, host registration, `overlays.default` recursion & `local` keys |
 | `modules/desktop/**`, `modules/hosts/**`, `modules/users/**`, or any module with `assertions` | `just verify-host <host>` | ~4–7 s: evaluates every native NixOS + Home Manager `assertions` (including Umbriel `spawn` targets and portal wiring) |
 | Any `flake-file.*` option | `just write-flake` then `nix build --no-link .#checks.x86_64-linux.check-flake-file` | `flake.nix` matches `modules/` declarations |

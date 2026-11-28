@@ -12,7 +12,6 @@
   stdenv,
   makeWrapper,
   patchelf,
-  nix-update-script,
   addDriverRunpath,
   at-spi2-core,
   cairo,
@@ -146,8 +145,6 @@ in
             exit 1
           fi
         '';
-
-        passthru.updateScript = nix-update-script {};
 
         meta =
           {

@@ -4,19 +4,14 @@
 {
   lib,
   callPackage,
-  fetchurl,
   libxtst,
 }: let
   mkMyGoApp = callPackage ../../lib/mkMyGoApp.nix {};
+  rel = callPackage ../../lib/fetchGitHubRelease.nix {} ./source.json;
 in
-  mkMyGoApp (finalAttrs: {
+  mkMyGoApp {
     pname = "pulse";
-    version = "0.1.31";
-
-    src = fetchurl {
-      url = "https://github.com/egoist/pulse-feedback/releases/download/v${finalAttrs.version}/pulse-${finalAttrs.version}-linux-amd64.tar.gz";
-      hash = "sha256-KIxQ4ZQLzf1ZvQWbTrfWkZrEuAPoaZ6Eoo/iANBn4hA=";
-    };
+    inherit (rel) version src;
 
     # test hooks 使用 libXtst.so.6。
     extraLibs = [libxtst];
@@ -31,8 +26,7 @@ in
         另有托盘读数。上游只发预编译产物 (源码未公开), 本包重打包其 Linux .tar.gz。
       '';
       homepage = "https://pulse.egoist.dev";
-      downloadPage = "https://github.com/egoist/pulse-feedback/releases";
-      changelog = "https://github.com/egoist/pulse-feedback/releases/tag/v${finalAttrs.version}";
+      inherit (rel) downloadPage changelog;
       license = lib.licenses.unfree;
     };
-  })
+  }

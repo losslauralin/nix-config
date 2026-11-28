@@ -116,7 +116,7 @@ fmt *args:
 lint *args:
     nix fmt -- --fail-on-change --formatters deadnix,statix,shellcheck,ruff-check {{ args }}
 
-# 运行毫秒级静态检查，不执行 Nix 求值，检查未暂存的 .nix、up-pkgs.sh 清单、空 hash 和高危模式
+# 运行毫秒级静态检查，不执行 Nix 求值，检查未暂存的 .nix / source.json、source.json 校验、空 hash 和高危模式
 [group('common')]
 verify-fast *args:
     ./scripts/repo-guard.py {{ args }}
@@ -160,7 +160,7 @@ run-vm host *args:
     [[ -x $runner ]] || { echo "missing $runner — run: just build-vm {{ host }}" >&2; exit 1; }
     exec "$runner" {{ args }}
 
-# flake input 调用 nix flake update 更新，本地包调用 scripts/up-pkgs.sh 更新。
+# flake input 调用 nix flake update 更新，本地包调用 scripts/up-pkgs.py 更新。
 # 自动按名称识别并更新指定的 flake input 或本地包
 [group('nix')]
 up *names:
@@ -185,7 +185,7 @@ up *names:
       {
         echo "用法: just up [--dry-run] all|<名字>..."
         echo "  all        全部 flake input + 全部能被推的包"
-        echo "  <名字>     flake.lock 里的 input 名, 或 scripts/up-pkgs.sh 包表里的包名"
+        echo "  <名字>     flake.lock 里的 input 名, 或 pkgs/by-name/*/source.json 里的自动更新包名"
         echo "  --dry-run  只说会改什么: 不下载、不写文件、不提交"
       } >&2
       exit 1
@@ -199,12 +199,12 @@ up *names:
 
     # 两类名单均从权威来源动态读取:
     #   - input 名单取自 flake.lock 中 root.inputs 的字符串键值，跳过 follows 数组。
-    #   - 本地包名单取自 scripts/up-pkgs.sh 的包表，名单与更新逻辑集中维护，避免不一致。
+    #   - 本地包名单由 scripts/up-pkgs.py 自动扫描 pkgs/by-name/*/source.json 获取，不维护外置包表。
     mapfile -t input_names < <(
       jq -r '. as $l | $l.nodes.root.inputs | to_entries[]
              | select(.value | type == "string") | .key' flake.lock
     )
-    mapfile -t local_pkgs < <(./scripts/up-pkgs.sh --names)
+    mapfile -t local_pkgs < <(./scripts/up-pkgs.py --names)
 
     if [[ $# == 1 && $1 == all ]]; then
       names=("${input_names[@]}" "${local_pkgs[@]}")
@@ -251,18 +251,19 @@ up *names:
       {
         echo "不认识: ${unknown[*]}"
         echo "flake input: ${input_names[*]}"
-        echo "能被推的包: ${local_pkgs[*]}"
-        echo "gf 故意不接更新 (上游没有 tag/release, 只有钉死的 commit), 只能手改 rev"
+        echo "可自动更新的本地包: ${local_pkgs[*]}"
+        echo "非自动更新的本地包:"
+        ./scripts/up-pkgs.py --manual-info | sed 's/^/  /'
       } >&2
       exit 1
     fi
 
     # 每次更新按类别分别提交，flake.lock 单独一次提交，每个本地包各自一次提交。
-    # 如果某个 package.nix 在运行前已有未提交改动，则不自动提交，保留在工作区并在结束时列出，避免混入无关改动。
+    # 如果某个 source.json 在运行前已有未提交改动，则不自动提交，保留在工作区并在结束时列出，避免混入无关改动。
     mapfile -t dirty_before < <(git status --porcelain -- pkgs/by-name | cut -c4-)
 
-    commit_pkg() {  # 按 by-name 目录约定推导 package.nix 路径并提交
-      local name=$1 path="pkgs/by-name/$1/package.nix"
+    commit_pkg() {  # 按 by-name 目录约定推导 source.json 路径并提交
+      local name=$1 path="pkgs/by-name/$1/source.json"
       if contains "$path" "${dirty_before[@]}"; then
         echo "$path 开跑前就有未提交改动, 不替它提交" >&2
       elif ! git diff --quiet -- "$path"; then
@@ -281,14 +282,14 @@ up *names:
       fi
     fi
 
-    # 本地包版本和 hash 由 scripts/up-pkgs.sh 通过读取 GitHub release 元数据更新，不下载安装包。
+    # 本地包版本和 hash 由 scripts/up-pkgs.py 通过读取 GitHub release 元数据并写回 source.json 更新，不下载安装包。
     # 版本未变的包不修改文件。原方案使用 nix-update 会下载安装包重算 hash，6 个包一轮约 595 MB，原因与 SRI 转换逻辑见脚本头部注释。
     rc_local=0
     if ((${#locals[@]})); then
       if ((dry_run)); then
-        ./scripts/up-pkgs.sh --dry-run "${locals[@]}" || rc_local=$?
+        ./scripts/up-pkgs.py --dry-run "${locals[@]}" || rc_local=$?
       else
-        ./scripts/up-pkgs.sh "${locals[@]}" || rc_local=$?
+        ./scripts/up-pkgs.py "${locals[@]}" || rc_local=$?
         for p in "${locals[@]}"; do commit_pkg "$p"; done
       fi
     fi
@@ -327,21 +328,23 @@ gram:
     trap 'rm -f "${gh_netrc:-}"' EXIT
     . ./scripts/gh-auth-env.sh
 
-    gram_repo=OrdChaos/RIME-LMDG.snapshot
+    source_json=pkgs/by-name/rime-wanxiang-gram/source.json
+    gram_repo=
+    asset=
+    pinned=
+    if [[ -f $source_json ]]; then
+      gram_repo=$(jq -r '.repo // empty' "$source_json")
+      asset=$(jq -r '.asset // empty' "$source_json")
+      pinned=$(jq -r '.tag // empty' "$source_json")
+    fi
+    gram_repo=${gram_repo:-OrdChaos/RIME-LMDG.snapshot}
     upstream_repo=amzxyz/rime-wanxiang-data
-    asset=wanxiang-lts-zh-hans.gram
+    asset=${asset:-wanxiang-lts-zh-hans.gram}
 
-    # 拆包合并前该标签曾位于主包的 gramSnapshot 中，这里通过匹配 14 位数字时间戳依次检查两个文件。
-    pinned=""
-    for f in pkgs/by-name/rime-wanxiang-gram/package.nix pkgs/by-name/rime-wanxiang/package.nix; do
-      [[ -f $f ]] || continue
-      pinned=$(grep -oE '"[0-9]{14}"' "$f" | head -1 | tr -d '"')
-      [[ -n $pinned ]] && break
-    done
     if [[ -n $pinned ]]; then
       printf 'pin      %s\n' "$pinned"
     else
-      printf 'pin      取不到: 两个 package.nix 里都没有 14 位快照 tag\n'
+      printf 'pin      取不到: %s 里没有 tag\n' "$source_json"
     fi
 
     latest=$(gh api "repos/$gram_repo/releases?per_page=1" --jq '.[0].tag_name' 2>/dev/null) || latest=""

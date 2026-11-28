@@ -58,7 +58,7 @@ Validation is local: `just` recipes, plus `checks.treefmt` and `checks.den-invar
 
 | Stage | How |
 |---|---|
-| Fast static guard (~30 ms) | `just verify-fast` — untracked `.nix`, `up-pkgs.sh` sync, empty hash, forbidden patterns |
+| Fast static guard (~30 ms) | `just verify-fast` — untracked `.nix` / `source.json`, `source.json` schema, empty hash, forbidden patterns |
 | Den & overlay invariants (~2–3 s) | `just verify-den` — runs `checks.den-invariants` |
 | Format + static lint (alejandra, deadnix, statix, shfmt, shellcheck, ruff, ...) | `treefmt --fail-on-change`, run as `checks.treefmt` inside `just check`; `just fmt` to write, `just lint` for linters only |
 | Module / package / overlay evaluation | `just check` (`nix flake check`) |

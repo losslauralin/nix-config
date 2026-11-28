@@ -2,10 +2,10 @@
 """仓库快速静态守卫 (毫秒级、零 Nix 求值)。
 
 检查纯文本/Git 层面即可判定的高危静默失效:
-  1. modules/ 或 pkgs/by-name/ 下未 git add 的 .nix 文件 (import-tree / pkgs-by-name 静默忽略)
-  2. pkgs/by-name/* 与 scripts/up-pkgs.sh 包表 + 显式手动名单对账
-  3. pkgs/by-name/*/package.nix 残留空 hash = ""
-  4. pkgs/by-name/*/package.nix 仅安装 hicolor/1024x1024/apps 缺 512x512@2/apps (WARN; --strict 升 ERROR)
+  1. modules/ 或 pkgs/by-name/ 下未 git add 的 .nix 与 source.json 文件
+  2. pkgs/by-name/*/source.json 结构校验，以及禁止在无 source.json 时内联 GitHub release 下载链接
+  3. pkgs/by-name/*/package.nix 或 source.json 残留空 hash = ""
+  4. pkgs/by-name/*/package.nix 仅安装 hicolor/1024x1024/apps 缺 512x512@2/apps
   5. modules/ 与 pkgs/ 中禁止的 GDK_SCALE / GDK_DPI_SCALE 与 HM clobber 高危选项
 
 用法:
@@ -14,18 +14,19 @@
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-
-# 不通过 scripts/up-pkgs.sh 更新的本地包，各自原因见对应 package.nix 文件头。
-MANUAL_PKGS = {
-    "gf",
-    "rime-wanxiang-gram",
-}
+REQUIRED_SOURCE_KEYS = ("repo", "assetRegex", "version", "tag", "asset", "hash")
+ALLOWED_CHANNELS = {"stable", "any"}
+INLINE_GH_RELEASE_RE = re.compile(
+    r"https?://github\.com/[^/]+/[^/]+/releases/download/"
+)
 
 
 def strip_nix_comments(text: str) -> list[tuple[int, str]]:
@@ -36,18 +37,51 @@ def strip_nix_comments(text: str) -> list[tuple[int, str]]:
     ]
 
 
-def load_up_pkgs_table() -> set[str]:
-    up_script = REPO / "scripts" / "up-pkgs.sh"
-    text = up_script.read_text(encoding="utf-8", errors="replace")
-    match = re.search(r"pkg_table='(.*?)'", text, re.DOTALL)
-    if not match:
-        return set()
-    names: set[str] = set()
-    for line in match.group(1).splitlines():
-        line = line.strip()
-        if line and "|" in line:
-            names.add(line.split("|", 1)[0])
-    return names
+def validate_source_json(
+    sfile: Path, rel: str, add_error: Callable[[str, str, str], None]
+) -> None:
+    try:
+        data = json.loads(sfile.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        add_error("source-json", rel, f"非法 JSON: {exc}")
+        return
+
+    if not isinstance(data, dict):
+        add_error("source-json", rel, "顶层必须是 JSON 对象")
+        return
+
+    for key in REQUIRED_SOURCE_KEYS:
+        val = data.get(key)
+        if not isinstance(val, str) or not val:
+            if key == "hash" and val == "":
+                add_error("empty-hash", rel, '空 hash = ""，请补全 SRI hash')
+            else:
+                add_error("source-json", rel, f"缺少或为空的字符串字段 `{key}`")
+
+    hash_val = data.get("hash")
+    if isinstance(hash_val, str) and hash_val and not hash_val.startswith("sha256-"):
+        add_error("source-json", rel, "hash 必须使用 sha256- 开头的 SRI 格式")
+
+    asset_regex = data.get("assetRegex")
+    if isinstance(asset_regex, str) and asset_regex:
+        try:
+            re.compile(asset_regex)
+        except re.error as exc:
+            add_error("source-json", rel, f"assetRegex 正则无效: {exc}")
+
+    auto_update = data.get("autoUpdate", True)
+    if not isinstance(auto_update, bool):
+        add_error("source-json", rel, "autoUpdate 必须为布尔值")
+    elif auto_update:
+        channel = data.get("channel", "stable")
+        if channel not in ALLOWED_CHANNELS:
+            add_error(
+                "source-json", rel, f"channel `{channel}` 无效，只支持 stable 或 any"
+            )
+    else:
+        reason = data.get("reason")
+        if not isinstance(reason, str) or not reason.strip():
+            add_error("source-json", rel, "autoUpdate = false 时必须填写非空 reason")
 
 
 def main() -> int:
@@ -64,7 +98,10 @@ def main() -> int:
         else:
             warnings.append(f"[WARN ] ({rule}) {loc}: {msg}")
 
-    # 检查尚未 git add 的 .nix 文件。
+    # 保持扩展分支兼容，避免 ruff 报未使用函数。
+    _ = add_warn
+
+    # 检查尚未 git add 的 .nix 与 source.json 文件。
     untracked = subprocess.check_output(
         [
             "git",
@@ -80,15 +117,16 @@ def main() -> int:
         text=True,
     ).splitlines()
     for path in untracked:
-        if path.endswith(".nix"):
+        if path.endswith(".nix") or (
+            path.startswith("pkgs/by-name/") and path.endswith("/source.json")
+        ):
             add_error(
                 "untracked-nix",
                 path,
-                "未 git add，import-tree / pkgs-by-name 会静默忽略；请先 git add",
+                "未 git add，import-tree / pkgs-by-name / flake 求值会静默忽略；请先 git add",
             )
 
-    # 检查 pkgs/by-name/* 的包结构、hash 和图标规则，并与 scripts/up-pkgs.sh 的包表核对。
-    up_table = load_up_pkgs_table()
+    # 检查 pkgs/by-name/* 的包结构、source.json、hash 和图标规则。
     by_name_dir = REPO / "pkgs" / "by-name"
     actual_pkgs: set[str] = set()
 
@@ -98,17 +136,15 @@ def main() -> int:
         name = pkg_dir.name
         actual_pkgs.add(name)
         pfile = pkg_dir / "package.nix"
+        sfile = pkg_dir / "source.json"
         rel = str(pfile.relative_to(REPO))
         if not pfile.exists():
             add_error("pkg-layout", str(pkg_dir.relative_to(REPO)), "缺少 package.nix")
             continue
 
-        if name not in up_table and name not in MANUAL_PKGS:
-            add_error(
-                "up-pkgs-sync",
-                rel,
-                f"包 `{name}` 不在 scripts/up-pkgs.sh 包表且未列入 MANUAL_PKGS",
-            )
+        has_source_json = sfile.exists()
+        if has_source_json:
+            validate_source_json(sfile, str(sfile.relative_to(REPO)), add_error)
 
         code_lines = strip_nix_comments(
             pfile.read_text(encoding="utf-8", errors="replace")
@@ -117,6 +153,12 @@ def main() -> int:
             if re.search(r'\bhash\s*=\s*""\s*;', line):
                 add_error(
                     "empty-hash", f"{rel}:{lineno}", '空 hash = ""，请补全 SRI hash'
+                )
+            if not has_source_json and INLINE_GH_RELEASE_RE.search(line):
+                add_error(
+                    "inline-gh-release",
+                    f"{rel}:{lineno}",
+                    "GitHub Release 产物请放入同目录 source.json 并调用 fetchGitHubRelease.nix，不要内联下载地址",
                 )
 
         has_1024 = any("hicolor/1024x1024/apps" in line for _, line in code_lines)
@@ -127,13 +169,6 @@ def main() -> int:
                 rel,
                 "仅安装 hicolor/1024x1024/apps（hicolor index.theme 未声明该档），应安装 512x512@2/apps 与 512x512/apps",
             )
-
-    for stale in sorted(up_table - actual_pkgs):
-        add_error(
-            "up-pkgs-stale",
-            "scripts/up-pkgs.sh",
-            f"包表包含已不存在的包 `{stale}`，请从 pkg_table 移除",
-        )
 
     # 扫描 modules 和 pkgs 中的禁止选项与高危配置。
     for root_name in ("modules", "pkgs"):

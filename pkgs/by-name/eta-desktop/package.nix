@@ -49,12 +49,12 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "eta-desktop";
-  version = "0.1.0-rc.16";
+  version = "0.1.0";
 
   # 同一 release 中 Eta-<ver>-linux-x86_64.tar.gz 与此文件字节完全相同，这里选用不含版本号的固定文件名，URL 仍由 version 拼接。
   src = fetchurl {
     url = "https://github.com/0xfe-project/eta/releases/download/desktop-v${finalAttrs.version}/eta-desktop-linux-x64.tar.gz";
-    hash = "sha256-v7nzak/b4539SADbKgwim5mcbJ8ESgwmyFqQqYvGfuo=";
+    hash = "sha256-ez826oBOICZJEkRQ5/ji3XOv6f9Atn6tGW1iX+Ij7sQ=";
   };
 
   nativeBuildInputs = [

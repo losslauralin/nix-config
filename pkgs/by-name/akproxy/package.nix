@@ -8,7 +8,8 @@
 # 不能重打包：这个仓库 0 个 release，只有 macOS 的 DMG 工作流（.github/workflows/macos-dmg.yml），
 # 没有可复用的 Linux 产物。源固定在 main 的 3df75b4（v0.3.1 之后 12 个提交，2026-11-28）。
 # 上游虽然打 tag，但 Linux 产物由维护者的发布脚本手工产出、没有 release 资产可比对，
-# 这个包不接 updateScript：升级时手改 version、rev 与两处 hash。
+# 因此不接 source.json 那条 GitHub Release 自动更新通道，改用 nix-update：
+# 升级跑 nix-update --flake .#akproxy，由它改 rev、version 与 hash。
 # 仓库没有 LICENSE 文件，因此不声明 meta.license。
 #
 # 不注入 main.version，二进制自报 "dev"：上游更新器（internal/updates/provider.go）指向
@@ -22,6 +23,7 @@
   buildGoModule,
   fetchFromGitHub,
   fetchPnpmDeps,
+  nix-update-script,
   pnpm_10,
   pnpmConfigHook,
   nodejs_24,
@@ -172,6 +174,14 @@ in
             grep -qx "Exec=$out/bin/akproxy" $out/share/applications/akproxy.desktop
             grep -qx 'Icon=akproxy' $out/share/applications/akproxy.desktop
     '';
+
+    # 上游不发 release，只有提交可跟：--version=branch 取默认分支的最新提交，
+    # 版本随之变成 unstable-YYYY-MM-DD。默认的 tag 解析在这里拿不到可比对的版本。
+    # 注意 nix-update 会重算 src 与 vendorHash；fetchPnpmDeps 的 hash 它未必能一起改
+    # （它在嵌套的 frontend 推导里，未实测），首次升级若报 hash 不匹配就手动补那一处。
+    passthru.updateScript = nix-update-script {
+      extraArgs = ["--version=branch"];
+    };
 
     meta = {
       description = "Desktop proxy that routes existing AI subscriptions to OpenAI-compatible coding tools";

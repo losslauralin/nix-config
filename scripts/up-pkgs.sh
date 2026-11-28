@@ -35,6 +35,7 @@ axonhub-desktop|looplj/axonhub|^axonhub-desktop-.*-linux-amd64[.]tar[.]gz$|any|
 mygo-music|egoist/mygo-music|^mygo-music-.*-linux-amd64[.]tar[.]gz$|stable|
 pulse|egoist/pulse-feedback|^pulse-.*-linux-amd64[.]tar[.]gz$|stable|
 piliplus|bggRGjQaUbCoE/PiliPlus|^PiliPlus_linux_.*_amd64[.]deb$|stable|assetName
+cc-switch|farion1231/cc-switch|^CC-Switch-v.*-Linux-x86_64[.]deb$|stable|
 rime-wanxiang|amzxyz/rime-wanxiang|^rime-wanxiang-moqi-fuzhu[.]zip$|stable|
 '
 

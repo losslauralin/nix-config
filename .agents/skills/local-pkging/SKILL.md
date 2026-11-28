@@ -50,7 +50,7 @@ Choose the route from what upstream ships:
 
    Completion: `git status --short` shows the package files as `A`, not `??`.
 
-6. **Wire the consumer thinly.** A new aspect file following `modules/ai/cc-switch.nix` or `modules/desktop/input/fcitx5-rime-wanxiang.nix`: reference `pkgs.local.<name>` directly inside the class module (`den.default` injects `flake.overlays.default` into `nixpkgs.overlays` across `nixos` and `homeManager`, while keeping nixpkgs attributes like `pkgs.piliplus` and `pkgs.gf` unshadowed). No outer `{inputs, ...}:` closure is needed just for a local package. Aspect mechanics, and who owns the include site, are `add-aspect`'s §Parallel Work.
+6. **Wire the consumer thinly.** A new aspect file following `modules/desktop/input/fcitx5-rime-wanxiang.nix`: reference `pkgs.local.<name>` directly inside the class module (`den.default` injects `flake.overlays.default` into `nixpkgs.overlays` across `nixos` and `homeManager`, while keeping nixpkgs attributes like `pkgs.piliplus` and `pkgs.gf` unshadowed). No outer `{inputs, ...}:` closure is needed just for a local package. Aspect mechanics, and who owns the include site, are `add-aspect`'s §Parallel Work.
 
    Completion: the consumer diff is wiring and configuration only — no packaging, no source-layout fix.
 

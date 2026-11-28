@@ -1,11 +1,11 @@
 # 此切面配置 fcitx5、Rime 和万象拼音 PRO，采用小鹤双拼与墨奇辅码词库。
 # `直接辅助` 只决定辅码紧跟在双拼后直接输入。辅码类型由本地包中的
 # Arch Linux CN `*-moqi-fuzhu` 数据和词库决定。
-{inputs, ...}: {
+{
   lossilk.desktop._.input._.fcitx5-rime-wanxiang = {
     nixos = {pkgs, ...}: let
-      rime-wanxiang = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.rime-wanxiang;
-      rime-wanxiang-gram = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.rime-wanxiang-gram;
+      rime-wanxiang = pkgs.local.rime-wanxiang;
+      rime-wanxiang-gram = pkgs.local.rime-wanxiang-gram;
     in {
       i18n.inputMethod = {
         enable = true;
@@ -49,7 +49,7 @@
       home.activation.rimeWanxiangDataChanged = lib.hm.dag.entryAfter ["writeBoundary"] ''
         rimeDir="$HOME/.local/share/fcitx5/rime"
         stamp="$rimeDir/.wanxiang-data"
-        dataPath="${inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.rime-wanxiang}"
+        dataPath="${pkgs.local.rime-wanxiang}"
         if [ "$(cat "$stamp" 2>/dev/null)" != "$dataPath" ]; then
           run --silence rm -rf "$rimeDir/build"
           run mkdir -p "$rimeDir"

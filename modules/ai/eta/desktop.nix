@@ -1,7 +1,7 @@
 # lossilk.ai._.eta._.desktop 是 eta 的桌面客户端，只连接 host，不运行 host。
 #
 # 本切面已加入 default.nix 的 includes，与 pwa.nix 的 PWA 条目并存。
-# 上游 desktop-v* 仍在发版，package.nix 的版本与 hash 由 `just up` 从 release
+# 上游 desktop-v* 仍在发版，source.json 的版本与 hash 由 `just up` 从 release
 # 元数据维护，不手工改。
 # 两个切面都保留的原因:
 #   * 删除 desktop 后会丢失 pkgs/by-name/eta-desktop 的打包细节，包括 nsh 生成的
@@ -20,9 +20,9 @@
 #
 # 数据目录与 host.nix 中的命令行版本共用 ~/.eta。
 # 连接配置单独保存在 ~/.local/share/dev.eta.desktop/stable/connection.json。
-{inputs, ...}: {
+{
   lossilk.ai._.eta._.desktop.homeManager = {pkgs, ...}: let
-    eta-desktop = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.eta-desktop;
+    eta-desktop = pkgs.local.eta-desktop;
   in {
     home.packages = [eta-desktop];
 

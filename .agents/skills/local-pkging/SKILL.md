@@ -38,19 +38,19 @@ Choose the route from what upstream ships:
 
    Completion: the user approved the package directory before the file was created.
 
-4. **Write `pkgs/by-name/<name>/package.nix`.** This file is the single source of truth for fetch, unpack, install layout, wrapper deltas, `passthru.updateScript`, and `meta`. Repo style beats the vendored snippets: dependencies as function arguments (`{ lib, fetchurl, ... }:` under `callPackage`), `finalAttrs` rather than `rec`, `meta.mainProgram` when the command is not `pname`, and `passthru.updateScript = nix-update-script {}` for anything with a versioned upstream. For MyGo (Go + GTK3/WebKitGTK non-PIE `ET_EXEC`) desktop repacks, use `callPackage ../../lib/mkMyGoApp.nix {}` (as in `pulse` and `mygo-music`) instead of duplicating wrapper/patchelf/icon boilerplate.
+4. **Write `pkgs/by-name/<name>/package.nix` (and `source.json` for GitHub Releases).** `package.nix` owns build/unpack/install/wrapper logic and `meta`; for GitHub Release artifacts, co-locate release metadata (`repo`, `assetRegex`, `channel`, `version`, `tag`, `asset`, `hash`) in `pkgs/by-name/<name>/source.json` and call `callPackage ../../lib/fetchGitHubRelease.nix {} ./source.json` instead of inlining URLs or `passthru.updateScript`. `scripts/up-pkgs.py` discovers `*/source.json` automatically with zero external registry edits (set `"autoUpdate": false` + `"reason"` when a release needs manual review, like `rime-wanxiang-gram`). Repo style beats the vendored snippets: dependencies as function arguments (`{ lib, callPackage, ... }:` under `callPackage`), `finalAttrs` when deriving attributes from `finalAttrs`, `meta.mainProgram` when the command is not `pname`. For MyGo (Go + GTK3/WebKitGTK non-PIE `ET_EXEC`) desktop repacks, use `callPackage ../../lib/mkMyGoApp.nix {}` (as in `pulse` and `mygo-music`) instead of duplicating wrapper/patchelf/icon boilerplate.
 
    The two routes write different bodies, and both carry their own hazard:
    - **Source build** — `fetchFromGitHub` pinned to a `rev`, the language builder and its dependency hash, and the build tags and ldflags taken from upstream's own recipe. `rules/source-builds.md`.
-   - **Binary repack** — one `fetchurl` for the artifact, `autoPatchelfHook` (or `mkMyGoApp` for non-PIE Go binaries), a `buildInputs` list read off `ldd`, and `meta.sourceProvenance = [lib.sourceTypes.binaryNativeCode]`. Whether the artifact URL is versioned decides what the bump will cost: `rules/version-management.md`.
+   - **Binary repack** — `source.json` + `fetchGitHubRelease.nix` (or one `fetchurl` for non-GitHub-Release artifacts), `autoPatchelfHook` (or `mkMyGoApp` for non-PIE Go binaries), a `buildInputs` list read off `ldd`, and `meta.sourceProvenance = [lib.sourceTypes.binaryNativeCode]`. Whether the artifact URL is versioned decides what the bump will cost: `rules/version-management.md`.
 
-   Completion: no Den aspect or module holds derivation logic, and the file is the only place the upstream URL and hash appear.
+   Completion: no Den aspect or module holds derivation logic, and the package directory is the only place the upstream URL and hash appear.
 
-5. **Track it before anything evaluates it.** `git add pkgs/by-name/<name>/package.nix` — `pkgs-by-name-for-flake-parts` and import-tree only see tracked files (`just verify-fast` fails if missed).
+5. **Track it before anything evaluates it.** `git add pkgs/by-name/<name>/` — `pkgs-by-name-for-flake-parts`, import-tree, and flake pure eval ignore untracked `.nix` and `source.json` files (`just verify-fast` fails if missed).
 
-   Completion: `git status --short` shows the package as `A`, not `??`.
+   Completion: `git status --short` shows the package files as `A`, not `??`.
 
-6. **Wire the consumer thinly.** A new aspect file following `modules/desktop/input/fcitx5-rime-wanxiang.nix`: bind `inputs` in the **outer** aspect function and reference `inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.<name>` inside the class module. Den injects `pkgs`, `lib`, and `config` into class modules — **not** `inputs`, so a class-module signature that asks for it fails evaluation. Aspect mechanics, and who owns the include site, are `add-aspect`'s §Parallel Work.
+6. **Wire the consumer thinly.** A new aspect file following `modules/ai/cc-switch.nix` or `modules/desktop/input/fcitx5-rime-wanxiang.nix`: reference `pkgs.local.<name>` directly inside the class module (`den.default` injects `flake.overlays.default` into `nixpkgs.overlays` across `nixos` and `homeManager`, while keeping nixpkgs attributes like `pkgs.piliplus` and `pkgs.gf` unshadowed). No outer `{inputs, ...}:` closure is needed just for a local package. Aspect mechanics, and who owns the include site, are `add-aspect`'s §Parallel Work.
 
    Completion: the consumer diff is wiring and configuration only — no packaging, no source-layout fix.
 

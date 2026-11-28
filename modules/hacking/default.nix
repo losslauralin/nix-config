@@ -1,4 +1,4 @@
-{inputs, ...}: {
+{
   lossilk.hacking = {
     nixos = {
       environment.etc.hosts.mode = "0644";
@@ -43,7 +43,7 @@
         massdns
         uro
         secrethound
-        inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.gf
+        pkgs.local.gf
 
         sqlmap
         bruno

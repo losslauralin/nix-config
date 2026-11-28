@@ -30,7 +30,7 @@ in {
   # 按 den 的约定嵌套在 pkgs.local.<name> 下，不直接平铺到顶层。
   # 平铺到顶层会覆盖 nixpkgs 同名属性，例如 nixpkgs 自带 piliplus 2.1.0，覆盖后会丢失原包名且难以区分来源。
   # 嵌套一层后，pkgs.piliplus 仍指向 nixpkgs 版本，本地包统一通过 pkgs.local 访问。
-  # 本仓库内部切面直接引用 inputs.self.packages.${system}.<name>，此 overlay 仅供外部消费者使用。
+  # 本仓库通过 den.default 将此 overlay 注入 nixpkgs.overlays，使内部切面与外部消费者统一通过 pkgs.local.<name> 访问本地包。
   # 返回值必须是 attrset 字面量 `{ local = ...; }`，让 `withSystem` 留在值的位置。
   # 这样属性名 `local` 在语法阶段就已确定，判断 overlay 是否覆盖某个属性时无需对 `final.stdenv` 求值。
   # 如果把 `withSystem` 提到 attrset 外面，求值器必须先调用 `withSystem` 并强制计算 `final.stdenv`，从而再次请求本 overlay 的形状并触发无限递归。

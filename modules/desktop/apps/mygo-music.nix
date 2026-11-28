@@ -4,9 +4,7 @@
 # 该软件包来自仓库本地的 pkgs/by-name/mygo-music，重新打包了上游发布的 Linux .tar.gz 压缩包。
 # 不采用源码构建的原因、自更新无需补丁的原因以及运行时库列表的来源均记录在该 derivation 顶部，此处只负责切面配置。
 #
-# `inputs` 必须在外层函数参数中获取。
-# den 的 homeManager 类模块只注入 pkgs 和 lib 等参数，不注入 inputs，将其写入类模块签名会导致求值失败。
-# 与 pulse.nix 一致，消费本地包时显式引用 `inputs.self.packages.${system}.mygo-music`，而不使用 `pkgs.mygo-music`，以明确区分本地包和 nixpkgs 包。
+# 与 pulse.nix 一致，消费本地包时显式引用 `pkgs.local.mygo-music`，而不使用 `pkgs.mygo-music`，以明确区分本地包和 nixpkgs 包。
 #
 # 与 pulse.nix 一致，本切面只安装软件包，不生成配置文件。
 # 播放列表、收藏歌曲、登录状态和插件目录均存放在应用自身的 XDG 目录中，不由 Nix 管理。
@@ -22,14 +20,14 @@
 #
 # 激活脚本采用条件写入而非每次覆盖，确保用户手动修改默认处理程序后不会被下次激活还原。
 # 实测 `xdg-mime default` 不校验 .desktop 文件是否存在且返回码为 0，因此该脚本的执行顺序不依赖软件包何时安装到 profile。
-{inputs, ...}: {
+{
   lossilk.desktop._.apps._.mygo-music.homeManager = {
     pkgs,
     lib,
     ...
   }: {
     home.packages = [
-      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.mygo-music
+      pkgs.local.mygo-music
     ];
 
     home.activation.mygoMusicScheme = lib.hm.dag.entryAfter ["writeBoundary"] ''

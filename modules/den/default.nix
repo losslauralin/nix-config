@@ -1,6 +1,7 @@
 # Den 主入口，配置框架导入、namespace 和全局默认切面。
 {
   inputs,
+  config,
   den,
   lib,
   ...
@@ -28,6 +29,7 @@
           else null
         } = {
           nixpkgs.config.allowUnfree = true;
+          nixpkgs.overlays = [config.flake.overlays.default];
           system.stateVersion = "26.05";
           home-manager.useGlobalPkgs = true;
           home-manager.useUserPackages = true;
@@ -38,6 +40,7 @@
           else null
         } = {
           nixpkgs.config.allowUnfree = true;
+          nixpkgs.overlays = [config.flake.overlays.default];
           system.stateVersion = 6;
         };
       })

@@ -15,14 +15,14 @@
 # 本机访问不需要这层鉴权，需要跨主机访问时再修改 ExecStart。
 #
 # desktop.nix 对应桌面客户端，客户端不运行 host，直接连接此处的 8787 端口。
-{inputs, ...}: {
+{
   lossilk.ai._.eta._.host.homeManager = {
     pkgs,
     config,
     lib,
     ...
   }: let
-    eta = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.eta-host;
+    eta = pkgs.local.eta-host;
   in {
     home.packages = [eta];
 

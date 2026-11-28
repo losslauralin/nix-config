@@ -2,8 +2,8 @@
   "repo": "0xfe-project/eta",
   "assetRegex": "^eta-desktop-linux-x64\\.tar\\.gz$",
   "channel": "any",
-  "version": "0.1.0",
-  "tag": "desktop-v0.1.0",
+  "version": "0.1.1-rc.4",
+  "tag": "desktop-v0.1.1-rc.4",
   "asset": "eta-desktop-linux-x64.tar.gz",
-  "hash": "sha256-ez826oBOICZJEkRQ5/ji3XOv6f9Atn6tGW1iX+Ij7sQ="
+  "hash": "sha256-bXY3bspPRNwSfG4nIQvgOVAsW0kfFCtgNiTuLUMk20s="
 }

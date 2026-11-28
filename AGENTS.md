@@ -291,6 +291,13 @@ quoted in advance with the traffic and the time it will take:
   `nix-prefetch-*`;
 - downloading a release asset to measure its size or its speed;
 - decompiling or disassembling a binary;
+- **byte-level scanning of any artifact**: `od`, `xxd`, `hexdump`, `cmp`, a hex
+  `diff`, `strings` over a binary, or decoding a format by hand because the
+  obvious tool is missing. Name what it answers that a normal command or a read
+  of the file would not, and get a yes first. A hash goes into the file straight
+  from the command that printed it, never retyped from the screen: two values
+  that look identical and are not is a transcription defect, and the fix is to
+  stop hand-copying, not to diff the bytes;
 - `nix eval --apply builtins.attrNames` over `nixosConfigurations` or
   `packages`: the whole flake, minutes of CPU, to print a list the tree already
   shows.

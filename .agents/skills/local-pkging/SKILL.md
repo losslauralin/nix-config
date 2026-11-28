@@ -38,7 +38,7 @@ Choose the route from what upstream ships:
 
    Completion: the user approved the package directory before the file was created.
 
-4. **Write `pkgs/by-name/<name>/package.nix`.** This file is the single source of truth for fetch, unpack, install layout, wrapper deltas, `passthru.updateScript`, and `meta`. Repo style beats the vendored snippets: dependencies as function arguments (`{ lib, fetchurl, ... }:` under `callPackage`), `finalAttrs` rather than `rec`, `meta.mainProgram` when the command is not `pname`, and `passthru.updateScript = nix-update-script {}` for anything with a versioned upstream. For MyGo (Go + GTK3/WebKitGTK non-PIE `ET_EXEC`) desktop repacks, use `callPackage ../../lib/mkMyGoApp.nix {}` (as in `pulse`, `mygo-music`, `axonhub-desktop`) instead of duplicating wrapper/patchelf/icon boilerplate.
+4. **Write `pkgs/by-name/<name>/package.nix`.** This file is the single source of truth for fetch, unpack, install layout, wrapper deltas, `passthru.updateScript`, and `meta`. Repo style beats the vendored snippets: dependencies as function arguments (`{ lib, fetchurl, ... }:` under `callPackage`), `finalAttrs` rather than `rec`, `meta.mainProgram` when the command is not `pname`, and `passthru.updateScript = nix-update-script {}` for anything with a versioned upstream. For MyGo (Go + GTK3/WebKitGTK non-PIE `ET_EXEC`) desktop repacks, use `callPackage ../../lib/mkMyGoApp.nix {}` (as in `pulse` and `mygo-music`) instead of duplicating wrapper/patchelf/icon boilerplate.
 
    The two routes write different bodies, and both carry their own hazard:
    - **Source build** — `fetchFromGitHub` pinned to a `rev`, the language builder and its dependency hash, and the build tags and ldflags taken from upstream's own recipe. `rules/source-builds.md`.

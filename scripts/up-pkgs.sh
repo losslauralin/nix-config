@@ -22,7 +22,7 @@ set -euo pipefail
 # 包表每行定义一个包，五个字段以 | 分隔:
 #   包名 | GitHub 仓库 | asset 名称正则 | 通道 | asset 名称属性
 # 通道字段支持 stable 和 any。stable 通道只查询 /releases/latest。any 通道会包含预发布版本，
-# 因为 axonhub 只发布 rc，eta 的两个包也发布 rc。同一个仓库可能包含其他产品的发布。例如 eta
+# 因为 eta 的两个包只发布 rc。同一个仓库可能包含其他产品的发布。例如 eta
 # 的 v* 发布不含 eta-desktop-linux-x64.tar.gz，desktop-v* 发布不含 eta-host-linux-x64。因此
 # any 通道会跳过不含匹配 asset 的 release，并在剩下的候选里取 published_at 最新的一条。
 # 若包定义了 asset 名称属性，脚本会把选中的 asset 文件名写入该属性。例如 piliplus 的下载地址
@@ -31,7 +31,6 @@ set -euo pipefail
 pkg_table='
 eta-host|0xfe-project/eta|^eta-host-linux-x64$|any|
 eta-desktop|0xfe-project/eta|^eta-desktop-linux-x64[.]tar[.]gz$|any|
-axonhub-desktop|looplj/axonhub|^axonhub-desktop-.*-linux-amd64[.]tar[.]gz$|any|
 mygo-music|egoist/mygo-music|^mygo-music-.*-linux-amd64[.]tar[.]gz$|stable|
 pulse|egoist/pulse-feedback|^pulse-.*-linux-amd64[.]tar[.]gz$|stable|
 piliplus|bggRGjQaUbCoE/PiliPlus|^PiliPlus_linux_.*_amd64[.]deb$|stable|assetName

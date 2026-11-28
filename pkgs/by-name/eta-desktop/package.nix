@@ -97,7 +97,7 @@ stdenv.mkDerivation (finalAttrs: {
     grep -qx 'StartupWMClass=dev.eta.client' "$desktopFile"
     sed -i -E 's|^Exec=[^ ]*|Exec='"$out"'/bin/eta-desktop|' "$desktopFile"
 
-    # 上游只提供一张 1024x1024 图标。hicolor 的 Directories 表上限为 512x512@2，不识别 1024x1024/apps，因此同时安装到 512x512@2/apps 和 512x512/apps，原因与 pkgs/by-name/axonhub-desktop 相同。
+    # 上游只提供一张 1024x1024 图标。hicolor 的 Directories 表上限为 512x512@2，不识别 1024x1024/apps，因此同时安装到 512x512@2/apps 和 512x512/apps，原因见 pkgs/lib/mkMyGoApp.nix 的不变量 3。
     install -Dm444 dev.eta.client.png $out/share/icons/hicolor/512x512@2/apps/dev.eta.client.png
     install -Dm444 dev.eta.client.png $out/share/icons/hicolor/512x512/apps/dev.eta.client.png
 

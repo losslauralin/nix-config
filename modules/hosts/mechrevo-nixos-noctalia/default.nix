@@ -57,7 +57,7 @@
       system._.xdg
       dev._.lang._.rust
       hacking
-      virt._.arion # 作为 compose 的 Nix 交互式 CLI，原先用于启动 axonhub 容器。
+      virt._.arion # 作为 compose 的 Nix 交互式 CLI。
       desktop._.umbriel-noctalia-desktop
       nix._.nh # 通过 systemd 定期执行 nh clean all，清理系统、全部用户 profile 和 gcroots。
       ai._.cc-switch._.local # 在 Claude Code、Codex 等工具间切换 API 供应商，包在 pkgs/by-name/cc-switch。

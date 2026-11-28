@@ -48,7 +48,7 @@
         # 此前曾通过 home.sessionVariables 设置 PI_CODING_AGENT_DIR = ~/.config/pi/agent，
         # 但该变量仅作用于登录会话，不会传入 systemd 系统服务。
         # 由 systemd 服务启动的 pi 子进程无法获取该环境变量，会回退到默认目录。
-        # 这导致子进程无法读取存放 axonhub key 的 auth.json，扩展不注册 provider，
+        # 这导致子进程读不到该目录下的 auth.json，扩展不注册 provider，
         # 界面中的 custom models 全部丢失。
         # skills 目录同理。上游文档要求路径为 <agent-dir>/skills/，迁移后会与实际读取位置不一致。
         PYTHON_HISTORY = "${config.xdg.configHome}/python/history";

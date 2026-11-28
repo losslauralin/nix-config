@@ -1,8 +1,6 @@
 # arion 是 docker-compose 的 Nix 前端，可使用模块系统编写 compose 文件并支持由 Nix 构建镜像。
 # 本仓库仅将其作为交互式命令行工具保留。
 #
-# 此前 arion 用于启动 ai._.axonhub._.local 的容器，现已解绑。
-# axonhub 已改为手动启动的桌面应用，不再依赖容器层。
 # 此切面仅确保 `arion up -d` 在交互会话中可用。
 # arion 依赖兼容 Docker 的 socket，由 rootful podman 提供 /run/docker.sock。
 #

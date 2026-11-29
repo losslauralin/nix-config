@@ -61,6 +61,8 @@
       desktop._.umbriel-noctalia-desktop
       nix._.nh # 通过 systemd 定期执行 nh clean all，清理系统、全部用户 profile 和 gcroots。
       ai._.eta # 启用本地 by-name 打包的 eta 常驻用户服务和桌面客户端。
+      ai._.paseo-daemon # 常驻 Paseo daemon（若只由桌面客户端临时托管可移除此行）。
+      ai._.paseo # 安装本地一体化打包的 Paseo（桌面客户端 + CLI）。
       desktop._.gui
       desktop._.platform._.gstreamer # 提供 WebKitGTK 媒体组件，缺少时会导致 Tauri 应用白屏或卡在加载阶段。
       desktop._.apps._.pulse # 提供本地 by-name 重打包上游 .tar.gz 的 MyGo GUI 系统活动监视器。

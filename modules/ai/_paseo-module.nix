@@ -1,9 +1,10 @@
 # 这个文件是 Paseo daemon 的 NixOS module，精简自上游 nix/module.nix。
 #
-# 这里没有直接 import inputs.paseo.nixosModules。上游 module 默认使用自己仓库构建的包，
-# 而本配置使用带官方缓存的 nixpkgs 中的 pkgs.paseo。如果 module 和包分属两个来源，
-# 两者需要手动同步版本，否则选项语义可能与 daemon 不匹配，flake 本身也无法约束这种同步关系。
-# 改为本地维护后，包和 module 都以 nixpkgs 的版本为准，不再需要额外的 paseo flake input。
+# 这里没有直接 import inputs.paseo.nixosModules，原因如下：
+# 上游 module 绑定其自带的源码构建包（依赖 2.9 GiB npmDeps FOD），若作为外部 flake
+# input 引入，版本与更新节奏会与本仓库脱节。改为本地维护后不再需要额外的 paseo flake
+# input；本文件只保留选项声明与 systemd unit 定义，实际使用的 package 由切面
+# modules/ai/paseo.nix 覆盖为本地包 pkgs.local.paseo。
 #
 # 源码来自 https://github.com/getpaseo/paseo/blob/v0.15.0/nix/module.nix，采用 Apache-2.0 协议。
 #

@@ -1,44 +1,31 @@
-# Paseo 是自托管的 AI coding agent 界面，包含 daemon 和客户端两部分。
+# Paseo 是自托管的 AI coding agent 界面，包含 daemon、CLI 和桌面客户端。
 # 上游仓库位于 https://github.com/getpaseo/paseo。
 #
-# 拆分为两个切面，因为两部分的作用域不同:
+# 两端统一使用本地包 pkgs/by-name/paseo（从上游 .deb 打包并导出 paseo-desktop、
+# paseo 与 paseo-server），避免 nixpkgs 的 pkgs.paseo 滞后于桌面客户端导致协议错位，
+# 也不必引入 2.9 GiB 的 monorepo npmDeps FOD。
 #
-#   1. ai._.paseo-daemon 为 host 级 daemon 常驻服务，负责管理 codex、claude、pi 等
-#      agent 进程。它必须以 loss 用户运行，因为 ~/.codex/config.toml 和 claude
-#      settings 等凭证与配置均为用户私有，使用默认的 paseo 系统用户无法读取。
-#      上游 module 的 inheritUserEnvironment 会在 user != "paseo" 时自动将
-#      loss 的 profile PATH 注入 agent 进程。
+# 拆分为两个切面，因为两者负责不同的生命周期与作用域:
 #
-#   2. ai._.paseo 为 user 级 Home Manager Electron 客户端，仅由带桌面的 host 显式
-#      include。
+#   1. ai._.paseo-daemon 为可选的 host 级 systemd 常驻服务，负责在桌面窗口关闭后
+#      继续托管 codex、claude、pi 等 agent 进程及 web UI。
+#      它必须以 loss 用户运行，因为 ~/.codex/config.toml 和 claude settings 等
+#      凭证均为用户私有，默认的 paseo 系统用户无法读取。
+#      若希望完全由桌面应用自行拉起并管理本地 daemon 生命周期，从宿主的 includes
+#      中移除 ai._.paseo-daemon 即可。
 #
-# daemon 使用 nixpkgs 的 pkgs.paseo，包含 daemon、CLI 和 web UI，且有官方缓存。
-# desktop 使用本地预编译包 pkgs/by-name/paseo-desktop。
-# NixOS module 复制在本目录的 _paseo-module.nix 中。
-# 上游 module 默认绑定其自带的包，直接引用需要手动同步版本，复制后两边均由
-# nixpkgs 驱动，完整原因见 _paseo-module.nix 文件头。
-#
-# desktop 与 daemon 之间的客户端和服务端协议版本由 just paseo-check 检查。
-# 两者使用各自的升级命令，版本错位属于常见状态，该检查只报告差异，不自动升级。
+#   2. ai._.paseo 为 user 级 Home Manager 切面，安装一体化本地包 pkgs.local.paseo
+#      （提供 paseo-desktop、paseo CLI 与桌面入口），仅由带桌面的宿主显式 include。
 {
-  inputs,
-  # den 尖括号语法要求词法作用域中存在 __findFile。
-  # deadnix 已配置 no-underscore=true，因此不会移除该参数。
-  __findFile,
-  ...
-}: {
   lossilk.ai._.paseo-daemon = {
     nixos = {pkgs, ...}: {
-      # _paseo-module.nix 是上游 module 的精简副本，所用包来自 nixpkgs，原因见该文件头部注释。
+      # _paseo-module.nix 是上游 module 的精简副本；此处将 package 覆盖为本地 pkgs.local.paseo。
       imports = [./_paseo-module.nix];
 
       services.paseo = {
         enable = true;
-        # 使用 nixpkgs 提供的 pkgs.paseo，其中已包含 daemon 的 bin/paseo-server、
-        # CLI bin/paseo 和 daemon web UI。
-        # 该包版本跟随上游 release tag，且有官方二进制缓存，无需在本地构建 npm 依赖 FOD。
-        # module 的 ExecStart 指向 ${cfg.package}/bin/paseo-server，路径一致。
-        package = pkgs.paseo;
+        # 使用本地 pkgs.local.paseo 提供的 bin/paseo-server，与桌面端共享同一个 .deb 版本。
+        package = pkgs.local.paseo;
         # 必须以真实用户运行，默认的 paseo 系统用户无法读取 loss 的 agent 凭证。
         user = "loss";
         group = "users";
@@ -60,14 +47,9 @@
     };
   };
 
-  # desktop 使用本地预编译包 pkgs/by-name/paseo-desktop。
-  # 上游源码构建需要一个 2.9 GiB 的 npm 缓存 FOD，其哈希取决于整棵 node_modules 树，
-  # 上游更新任意一个 npm 包都会触发全量重新下载。完整原因见该包文件头注释。
   lossilk.ai._.paseo.homeManager = {pkgs, ...}: {
     home.packages = [
-      # 此处引用外层切面函数绑定的 inputs.self.packages，因为 class module 无法直接
-      # 获取 inputs，写法与 modules/desktop/input/fcitx5-rime-wanxiang.nix 相同。
-      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.paseo-desktop
+      pkgs.local.paseo
     ];
   };
 }

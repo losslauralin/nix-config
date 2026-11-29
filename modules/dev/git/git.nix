@@ -44,9 +44,7 @@
               algorithm = "histogram";
               colorMoved = "plain";
               # 保持 git 默认关闭 mnemonicPrefix。
-              # 启用该选项会把 diff 头的路径前缀从 a/ 和 b/ 改为按比较对象命名的 i/ 索引、w/ 工作区或 c/ 提交前缀,
-              # 导致只识别 a/ 和 b/ 的工具无法解析路径。
-              # diff 解析工具通常只剥离 a/ 和 b/ 前缀，启用后这些工具只能取到文件名，内容为空。
+              # 启用后 diff 头前缀变成 i/、w/、c/，只剥离 a/ 和 b/ 的解析工具（如 Paseo 的 diff highlighter）只能取到文件名，内容为空。
             };
             push = {
               followTags = true;

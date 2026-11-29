@@ -51,7 +51,7 @@
       <lossilk/dev/editors/zed>
 
       # 此处仅引入 AI 命令行工具。
-      # 需要 systemd 服务或桌面会话的 AI 切面（如 ai._.eta）由带桌面的宿主显式引入，避免通过 host-aspects 带入无头虚拟机。
+      # 需要 systemd 服务或桌面会话的 AI 切面（ai._.paseo-daemon、ai._.paseo、ai._.eta）由带桌面的宿主显式引入，避免通过 host-aspects 带入无头虚拟机。
       <lossilk/ai/pi>
       <lossilk/ai/codex>
       <lossilk/ai/claude-code>

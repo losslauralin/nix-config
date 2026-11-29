@@ -174,10 +174,40 @@ agent's work stops; publishing is the user's step.
 ### Commit shape
 
 Subject `type(scope): what changed`, with `scope` the module, package or area
-touched — `fix(eta):`, `chore(noctalia):`, `docs(placement):`. The body carries
-the detail: what the change is, why the alternative was rejected, and a
-`Verified:` line naming the command that actually ran and what it showed. A
-`Verified:` line for something that never ran is a lie in the log.
+touched (`fix(eta):`, `chore(noctalia):`, `docs(placement):`). Write both
+subject and body in English. The body stays facts-first: what changed, why this
+choice beat alternatives, measured numbers when relevant, and a `Verified:` line
+naming only commands that actually ran and what they showed. A `Verified:` line
+for something that never ran is a lie in the log. Stop immediately after
+`Verified:`; add no wrap-up paragraph.
+
+- Stage explicit paths only (`git add <paths>`); never `git add -A` or
+  `git commit -a`.
+- Pass multiline commit messages through stdin (`git commit -F - <<'EOF'`) or
+  repeated `-m` flags, never `git commit -m "$'...\n...'"` (which writes literal
+  `$'` and `\n` into the subject line when ANSI-C quoting does not expand).
+- Run `git log -1 --stat` right after committing to confirm the subject line,
+  line breaks, and file scope.
+
+### Writing and comments
+
+These invariants apply across replies, commit messages, code comments, and docs
+even when no writing skill is loaded:
+
+- **Match nearby code first.** Read adjacent modules or packages before editing
+  and follow their naming, structure, and comment density. Keep changes minimal;
+  do not add speculative defensive branches or comments justifying them.
+- **Facts first, hard stop.** Lead with exact values, conditions, and causes.
+  Keep one action or judgment per sentence, never guess or invent unverified
+  numbers, and stop after the last fact with no summary tail.
+- **Comments state why, not what.** Record outside facts, why this choice beat
+  the obvious alternative, or where to look when it breaks. Use one line when
+  one line settles it; delete anything the next ten lines already show.
+- **Language.** All repository text (comments, script messages, commits, docs,
+  skills) is English; replies to the user are Chinese (`CONTEXT.md` §Language).
+
+Detailed prose and review rules live in `.agents/skills/write-usable-copy/SKILL.md`
+and de-slopping in `~/.agents/skills/unslop/SKILL.md`.
 
 ### Concurrent work
 

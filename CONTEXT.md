@@ -9,13 +9,13 @@ This is not a product codebase with front-end/back-end layers, product requireme
 - Upstream Den docs own framework semantics: entities, aspects, classes, policies, quirks, batteries, namespace conventions, and `includes` composition.
 - `modules/` and current evaluation behavior own live configuration truth. `flake.nix` is generated from `modules/`, so it reports that truth rather than setting it.
 - `docs/` preserves research, reference material, and agent notes. It can inform decisions, but it is not authoritative until verified against live code.
-- Durable architecture decisions belong under `docs/adr/` when a decision is surprising, hard to reverse, and has real alternatives.
+- Durable architecture decisions belong under `docs/` when a decision is surprising, hard to reverse, and has real alternatives.
 
 ## Placement Rules
 
 - Use Den's model directly. Do not wrap entities, aspects, policies, quirks, pipes, or batteries in a parallel local architecture model.
 - Hosts and users are declared as entities. Their generated aspects define their route through reusable configuration.
-- Host-specific hardware, disk, VM, WSL, image, and one-off scenario details stay in host specs.
+- Host-specific hardware, disk, VM, WSL, and one-off scenario details stay in host specs. Standalone installer ISO outputs that must not register as `den.hosts` entities stay under `modules/flake-parts/` (such as `modules/flake-parts/mechrevo-installer.nix`).
 - Reusable behavior belongs in capability aspects.
 - Route-specific coordination belongs in ordinary glue aspects.
 - Prefer ordinary class modules and `den.schema` before reaching for quirks, pipes, or fleet patterns.
@@ -28,6 +28,7 @@ This is not a product codebase with front-end/back-end layers, product requireme
 | What | Where |
 |------|--------|
 | Hardware, disk, VM, WSL, one-off host facts | **Host spec** (`modules/hosts/<name>/`) |
+| Standalone installer ISO or flake-level output | **Flake-parts module** (`modules/flake-parts/`) |
 | Reusable capability | **Capability aspect** under a `modules/` shelf |
 | Multi-capability supported route | **Glue aspect** (e.g. `modules/desktop/umbriel-noctalia-desktop.nix`) |
 | Cross-host personal env | **User** aspect (`modules/users/loss.nix`) |
@@ -39,26 +40,29 @@ found, not to claim ownership or a namespace. Upstream demo layouts such as
 A shelf path **suggests** the aspect path — `modules/desktop/apps/file-manager.nix`
 declares `lossilk.desktop._.apps._.file-manager` — but nothing enforces the
 correspondence. The aspect name is written inside the file, and several files sit
-at a shelf root while declaring a deeper name (`desktop/apps/gui.nix` →
-`lossilk.desktop._.gui`). Two consequences, both real: moving a file inside
-`modules/` cannot break an include, and a stale aspect name is invisible to a
-directory listing.
+in a deeper shelf directory while declaring a shallower name
+(`desktop/apps/gui.nix` → `lossilk.desktop._.gui`, `system/audio.nix` →
+`lossilk.audio`, `system/home-manager.nix` → `lossilk.home-manager`). Two
+consequences, both real: moving a file inside `modules/` cannot break an include,
+and a stale aspect name is invisible to a directory listing.
 
 The supported desktop route is **`lossilk.desktop._.umbriel-noctalia-desktop`**
 alone — Umbriel + Noctalia shell + Noctalia Greeter.
 
 ## Validation
 
-- Prefer `just` recipes over raw `nix`, `nh`, or `nixos-rebuild` commands when a recipe exists.
-- Routine fast gates: `just verify-fast` (~30 ms static guard), `just verify-den` (~2–3 s Den/overlay invariants), `just verify-host <host>` (~4–7 s native NixOS + HM `assertions`), plus `just fmt` / `just lint` on changed files.
-- `just check` / `just check-all` are the full gate: run them when the user asks for one, not after every change.
-- Use targeted builds such as `just build-vm <host>`, `just os-build .#<host>`, or `just diff <host>` when a change has host-specific risk.
+Prefer `just` recipes over raw `nix`, `nh`, or `nixos-rebuild` commands when a
+recipe exists. The recipe table and verification gate routing live in
+`AGENTS.md` §Commands and `.agents/skills/verify-change/SKILL.md`.
 
 ## Language
 
-Code comments and script messages are Chinese; replies to the user are Chinese
-too. `AGENTS.md`, this file, the skills and their headings are English. Commit
-subjects are English, commit bodies Chinese.
+All repository text is English: code comments, script messages, commit messages
+(subjects and bodies), docs, `AGENTS.md`, this file, and skills. Replies to the
+user are Chinese.
+
+Existing Chinese comments or messages in untouched files do not require bulk
+rewrites; write new or edited repository text in English.
 
 Identifiers, option names and upstream quotations keep the language the source
 uses — a translated `den.hosts` is a defect, not a courtesy.
@@ -108,7 +112,7 @@ _Avoid_: NixOS module args, specialArgs
 
 ## Advanced Den Mechanisms
 
-**Battery**: A reusable Den-provided pattern such as `primary-user`, `user-shell`, `host-aspects`, or `hostname`.
+**Battery**: A reusable Den-provided pattern under `den.batteries.*` (such as `define-user`, `hostname`, `host-aspects`, or `insecure`) or `den.provides.*` (such as `primary-user` or `user-shell`).
 _Avoid_: profile, feature aspect
 
 **Policy**: A Den rule that can route entities, enrich context, or pipe quirk data. Policies are advanced user mechanisms; most repo work should use existing policies through batteries or includes.
@@ -151,7 +155,7 @@ _Avoid_: arbitrary combo, plugin, desktop shell swap
 
 ## Desktop Route Terms
 
-**umbriel-noctalia-desktop**: A Glue Aspect for the only supported desktop route: the Noctalia family running together — Umbriel compositor, Noctalia shell, and Noctalia Greeter. Each family member stays a separate capability aspect (`compositor._.umbriel`, `shell._.noctalia`, `greeter._.noctalia-greeter`); autostart, IPC keybinds, and window/layer rules that pair them live in this glue aspect.
+**umbriel-noctalia-desktop**: A Glue Aspect for the only supported desktop route: the Noctalia family running together — Umbriel compositor, Noctalia shell, and Noctalia Greeter. Each family member stays a separate capability aspect (`compositor._.umbriel`, `shell._.noctalia`, `greeter._.noctalia-greeter`); autostart, Noctalia IPC keybinds, and theming overrides (such as disabling static `catppuccin.foot` so Noctalia templates drive terminal colors) that pair them live in this glue aspect.
 _Avoid_: variant combination, desktop generator
 
 **Compositor-coupled Capability Aspect**: A capability aspect that assumes one compositor in its own configuration, such as contributing that compositor's settings, keybinds, or greeter wiring. This repo treats such pairings as supported routes only when an explicit Glue Aspect exists; they are not evidence that compositor and shell modules form a free variant matrix.
@@ -163,5 +167,5 @@ _Avoid_: supported default, simple variant swap
 **Unsupported Candidate**: A support-status label for an aspect/module kept in-tree for possible future use but not exposed as a supported route until it has a stable Glue Aspect and verified integration behavior.
 _Avoid_: supported variant, available option
 
-**Noctalia family**: The Noctalia shell (`shell/noctalia.nix`), Umbriel compositor (`compositor/umbriel.nix`), and Noctalia Greeter (`greeter/noctalia-greeter.nix`) capability aspects, all built on native nixpkgs NixOS modules plus the native Home Manager module (no noctalia flake input). The shell is compositor-agnostic; pairings with Umbriel belong to the `umbriel-noctalia-desktop` glue aspect.
+**Noctalia family**: The Noctalia shell (`shell/noctalia.nix`), Umbriel compositor (`compositor/umbriel.nix`), and Noctalia Greeter (`greeter/noctalia-greeter.nix`) capability aspects, plus the Luciole file manager (`apps/file-manager.nix`). Noctalia shell and Noctalia Greeter use native nixpkgs and Home Manager modules; Umbriel and Luciole use their upstream flake inputs (`github:noctalia-dev/umbriel` and `github:noctalia-dev/luciole/cachix`). The shell is compositor-agnostic; pairings with Umbriel belong to the `umbriel-noctalia-desktop` glue aspect.
 _Avoid_: DMS alternative, niri shell variant, quickshell shell

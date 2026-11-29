@@ -13,7 +13,7 @@ Scope: this skill is text a human reads. Text an agent reads — a skill, `AGENT
 
 ## Recon the voice first
 
-Read the text nearby before writing or reviewing it. `modules/**` comments are Chinese, why-first, dense. `*.md`, commit messages and identifiers are English. One name per thing, the same one the code and `git log` use. The deliberate voice — dense, direct, Chinese — is not a defect; raise a departure only when it breaks a convention, an ambiguity, or a translation.
+Read the text nearby before writing or reviewing it. Follow `CONTEXT.md` §Language: all repository text (`modules/**` comments, script messages, `*.md`, commit messages, and identifiers) is English, while replies to the user are Chinese. One name per thing, the same one the code and `git log` use. The deliberate voice — dense, why-first, direct — is not a defect; raise a departure only when it breaks a convention, an ambiguity, or a translation.
 
 ## What earns a comment
 
@@ -25,11 +25,11 @@ A comment pays off three ways:
 
 Anything the reader sees by reading the next ten lines goes there instead: the code, the names, the route, the file's own shape.
 
-Version-tied statements name the version (`v0.2.19 起…`), so the next bump makes them visibly stale. A statement that can name no version and submits to no check stays unwritten.
+Version-tied statements name the version (`since v0.2.19`), so the next bump makes them visibly stale. A statement that can name no version and submits to no check stays unwritten.
 
 ## Pointers name their destination
 
-"见 `pkgs/by-name/qq/qq/package.nix`" fails: that path exists inside nixpkgs' source tree, and this machine's copy means `/nix/store`, which `AGENTS.md` forbids. Name the fact itself, or name a place the reader can open — the upstream repo at the locked revision. A pointer to something unreadable is worse than no pointer.
+"See `pkgs/by-name/qq/qq/package.nix`" fails: that path exists inside nixpkgs' source tree, and this machine's copy means `/nix/store`, which `AGENTS.md` forbids. Name the fact itself, or name a place the reader can open — the upstream repo at the locked revision. A pointer to something unreadable is worse than no pointer.
 
 ## Address the reader
 
@@ -44,10 +44,10 @@ Words a tired reader gets on the first pass: idioms, untranslatable humor and ja
 A message is an instruction placed beside what failed, built from the cause and the next action:
 
 ```
-qq.desktop: 不存在, 上游布局变了
+qq.desktop: missing, upstream layout changed
 ```
 
-Keep it calm and literal, and phrase the action positively: `只删 .desktop` over `不要动包`.
+Keep it calm and literal, and phrase the action positively: `remove only .desktop` over `do not touch the package`.
 
 ## Reviewing text
 

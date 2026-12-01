@@ -46,6 +46,14 @@
       programs = {
         steam = {
           enable = true;
+          # The FHS sandbox mounts a private /tmp, so anything Steam launches there
+          # (xdg-open, and then the default handler it execs) cannot see the host /tmp.
+          # Chrome keeps its single-instance socket in /tmp, so a link opened from Steam
+          # started a second full browser on the same profile and left it locked against
+          # the running one. nixpkgs keeps privateTmp overridable for this interop case;
+          # upstream states the same failure for steam-run and PROTON_DUMP_DEBUG_COMMANDS
+          # in NixOS/nixpkgs#381923.
+          package = pkgs.steam.override {privateTmp = false;};
           extraCompatPackages = [
             pkgs.proton-ge-bin
             pkgs.steamtinkerlaunch

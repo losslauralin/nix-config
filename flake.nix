@@ -43,10 +43,6 @@
       inputs = {
         flake-parts.follows = "flake-parts";
         nixpkgs.follows = "nixpkgs";
-        treefmt-nix = {
-          follows = "treefmt-nix";
-          inputs.nixpkgs.follows = "nixpkgs";
-        };
       };
     };
     luciole.url = "github:noctalia-dev/luciole/cachix";

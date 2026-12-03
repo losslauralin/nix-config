@@ -32,63 +32,35 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  lossilk.desktop._.social._.qq.nixos = {
-    pkgs,
-    lib,
-    ...
-  }: let
-    # 当前锁定的 nixos-unstable 中的 QQ 3.2.34-2026-09-24 已被腾讯 CDN 下架返回 404。
-    # 临时同步 nixpkgs master 提交 b7a190e5eb 的 3.2.35-2026-11-03 源码与签名拉取逻辑；
-    # 待 nixos-unstable 推进到高于 3.2.34-2026-09-24 后，此条件覆盖会自动失效，届时删除即可。
-    qqSrc =
-      pkgs.runCommandLocal "QQ_3.2.35_261103_amd64_01.deb"
-      {
-        outputHash = "sha256-feA4YjJ6u9FtonEwQTaYyVF3grJxlK/Fk7w6v5tV+aw=";
-        outputHashMode = "flat";
-        nativeBuildInputs = [
-          pkgs.curl
-          pkgs.jq
-          pkgs.cacert
-        ];
-      }
-      ''
-        signedUrl=$(
-          curl -fsS --retry 3 -X POST "https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign" \
-            -H "Content-Type: application/json" \
-            -H 'x-oidb: {"uint32_command":"0x9b8e","uint32_service_type":1}' \
-            -d '{"url":"https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.37/release/816b3c79/QQ_3.2.35_261103_amd64_01.deb"}' \
-            | jq -er '.data.url'
-        )
-        curl -fL --retry 3 -o "$out" "$signedUrl"
-      '';
-
+  lossilk.desktop._.social._.qq.nixos = {pkgs, ...}: let
+    # 这里曾按 old.version == "3.2.34-2026-09-24" 条件覆盖 src，把被腾讯 CDN 下架的旧版本顶到
+    # 3.2.35-2026-11-03。nixpkgs c5553051 已自带该版本，sources.json 里的 hash 与当时写的
+    # outputHash 逐字节相同，所以整段 qqSrc 与条件覆盖都删掉。
+    # 条件覆盖本身还会让求值炸掉：新版 pkgs/by-name/qq/qq 把 version 改成
+    # inherit (finalAttrs.passthru.source) version，而 overrideAttrs 返回集的属性名依赖
+    # old.version —— 算出属性名要先有覆盖结果，形成 infinite recursion。
     qq =
       (pkgs.qq.override {
         commandLineArgs = "--ozone-platform=wayland --enable-features=WaylandWindowDecorations --enable-wayland-ime=true --wayland-text-input-version=3";
       })
-      .overrideAttrs (old:
-        lib.optionalAttrs (old.version == "3.2.34-2026-09-24") {
-          version = "3.2.35-2026-11-03";
-          src = qqSrc;
-        }
-        // {
-          # 直接删除文件而非设置 NoDisplay，使启动器菜单彻底不显示未修复入口。
-          # 两条断言确保上游变更 .desktop 布局时构建立即失败，避免静默保留旧入口。
-          postInstall =
-            (old.postInstall or "")
-            + ''
-              desktop=$out/share/applications/qq.desktop
-              test -e "$desktop" || {
-                echo "qq.desktop: 不存在, 上游布局变了" >&2
-                exit 1
-              }
-              rm -f "$desktop"
-              test ! -e "$desktop" || {
-                echo "qq.desktop: 没删掉" >&2
-                exit 1
-              }
-            '';
-        });
+      .overrideAttrs (old: {
+        # 直接删除文件而非设置 NoDisplay，使启动器菜单彻底不显示未修复入口。
+        # 两条断言确保上游变更 .desktop 布局时构建立即失败，避免静默保留旧入口。
+        postInstall =
+          (old.postInstall or "")
+          + ''
+            desktop=$out/share/applications/qq.desktop
+            test -e "$desktop" || {
+              echo "qq.desktop: 不存在, 上游布局变了" >&2
+              exit 1
+            }
+            rm -f "$desktop"
+            test ! -e "$desktop" || {
+              echo "qq.desktop: 没删掉" >&2
+              exit 1
+            }
+          '';
+      });
   in {
     imports = [inputs.linuxqq-wayland-fix.nixosModules.default];
 

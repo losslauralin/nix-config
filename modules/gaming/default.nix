@@ -107,8 +107,6 @@
       };
 
       environment.systemPackages = [
-        pkgs.lsfg-vk
-        pkgs.lsfg-vk-ui
         pkgs.ludusavi
         # 任何给 Proton 或 Wine 进程设置 MANGOHUD=1 的启动方式都会使用 mangohud 的 Vulkan implicit layer。
         # 因为 environment.pathsToLink 包含 `/share/vulkan`，把 mangohud 放进 systemPackages 就会把 layer json 暴露到会话的 XDG_DATA_DIRS，不需要再加进 hardware.graphics.extraPackages。

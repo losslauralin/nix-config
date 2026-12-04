@@ -1,7 +1,7 @@
 # akproxy 把 Codex、Claude、Gemini、Kimi 等已有订阅接到只认 OpenAI 接口的编程工具上，
 # 在用户态启动本地代理，界面负责上游登录和开关服务。
 #
-# 包由上游 flake 提供，本仓库不再维护本地打包：本文件声明 akproxy input（pin 到 84be3f9），
+# 包由上游 flake 提供，本仓库不再维护本地打包：本文件声明 akproxy input（pin 到 ab4f8d6），
 # 把上游 overlays.default 注入宿主 nixpkgs，消费 `pkgs.akproxy`（Wails v3 外壳 + GTK4/WebKitGTK 6.0 窗口）。
 # 上游 overlay 用 final 的 callPackage 构建其 nix/package.nix，因此全程一套 nixpkgs；不消费
 # inputs.akproxy.packages.<system>.akproxy，那会用 akproxy 自带的 devenv-nixpkgs/rolling 引入第二套 nixpkgs。
@@ -18,7 +18,7 @@
 # 代理进程由用户启动的 GUI 管理，不注册 systemd 服务，因此不需要 nixos 级配置。
 {inputs, ...}: {
   flake-file.inputs.akproxy = {
-    url = "github:losslauralin/akproxy/84be3f93d82893b180af54124b430e1f80d63fe9";
+    url = "github:losslauralin/akproxy/ab4f8d66fe58a328aab9b0eb1cf253020c104764";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 

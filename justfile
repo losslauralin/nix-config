@@ -258,16 +258,16 @@ up *names:
       exit 1
     fi
 
-    # 每次更新按类别分别提交，flake.lock 单独一次提交，每个本地包各自一次提交。
-    # 如果某个 source.json 在运行前已有未提交改动，则不自动提交，保留在工作区并在结束时列出，避免混入无关改动。
-    mapfile -t dirty_before < <(git status --porcelain -- pkgs/by-name | cut -c4-)
+    # Commit updates by category: flake.lock once, and each updated local package separately.
+    # Leave any source.json that was already modified before this run uncommitted in @.
+    mapfile -t dirty_before < <(jj --no-pager diff --name-only -- pkgs/by-name)
 
-    commit_pkg() {  # 按 by-name 目录约定推导 source.json 路径并提交
+    commit_pkg() {  # Commit an updated package's source.json via jj
       local name=$1 path="pkgs/by-name/$1/source.json"
       if contains "$path" "${dirty_before[@]}"; then
-        echo "$path 开跑前就有未提交改动, 不替它提交" >&2
-      elif ! git diff --quiet -- "$path"; then
-        git commit -m "chore($name): update" -- "$path"
+        echo "$path had uncommitted changes before running; leaving it uncommitted" >&2
+      elif [[ -n $(jj --no-pager diff --name-only -- "$path") ]]; then
+        jj commit -m "chore($name): update" -- "$path"
       fi
     }
 
@@ -276,8 +276,8 @@ up *names:
         echo "将更新 flake input: ${inputs[*]}"
       else
         nix flake update "${inputs[@]}"
-        if ! git diff --quiet -- flake.lock; then
-          git commit -m 'chore(packages): update flake inputs' -- flake.lock
+        if [[ -n $(jj --no-pager diff --name-only -- flake.lock) ]]; then
+          jj commit -m 'chore(packages): update flake inputs' -- flake.lock
         fi
       fi
     fi
@@ -294,23 +294,33 @@ up *names:
       fi
     fi
 
-    # 打印运行前就存在且未被提交的改动，便于确认工作区状态。
-    if ((!dry_run)) && [[ -n $(git status --porcelain -- pkgs/by-name) ]]; then
-      echo "仍留在工作区 (开跑前就脏, 未提交):" >&2
-      git status --short -- pkgs/by-name >&2
+    # Print remaining dirty paths under pkgs/by-name that were pre-existing.
+    if ((!dry_run)) && [[ -n $(jj --no-pager diff --name-only -- pkgs/by-name) ]]; then
+      echo "Still dirty in working copy (modified before running, not committed):" >&2
+      jj --no-pager diff --summary -- pkgs/by-name >&2
     fi
 
     ((rc_local == 0)) || { echo "有包没推成, 见上" >&2; exit 1; }
 
-# Update common Nixpkgs inputs when this flake defines them
+# Update nixpkgs input and commit flake.lock with jj
 [group('nix')]
 up-nix:
-    nix flake update --commit-lock-file nixpkgs
+    #!/usr/bin/env bash
+    set -euo pipefail
+    nix flake update nixpkgs
+    if [[ -n $(jj --no-pager diff --name-only -- flake.lock) ]]; then
+      jj commit -m 'chore(packages): update nixpkgs' -- flake.lock
+    fi
 
-# Override nixpkgs to a specific commit hash and commit the lockfile
+# Override nixpkgs to a specific commit hash and commit flake.lock with jj
 [group('nix')]
 override-pkgs hash:
-    nix flake update --commit-lock-file nixpkgs --override-input nixpkgs github:NixOS/nixpkgs/{{ hash }}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    nix flake update nixpkgs --override-input nixpkgs github:NixOS/nixpkgs/{{ hash }}
+    if [[ -n $(jj --no-pager diff --name-only -- flake.lock) ]]; then
+      jj commit -m "chore(packages): pin nixpkgs to {{ hash }}" -- flake.lock
+    fi
 
 # 联网列出相对上游有新版的 flake inputs，只读不修改 flake.lock
 [group('nix')]
@@ -445,14 +455,14 @@ diff host *args:
       nix run nixpkgs#nvd -- diff /run/current-system /tmp/result-diff-{{ host }}
     fi
 
-# Diff <host>'s system between a git ref and the current working tree.
-# Useful for "what did I change since <ref>". Both build steps go through nom.
-# Example: just diff-revs mechrevo-nixos-noctalia HEAD~5
+# Diff <host>'s system between a jj revset and the current working copy.
+# Useful for "what did I change since <rev>". Both build steps go through nom.
+# Example: just diff-revs mechrevo-nixos-noctalia trunk()
 [group('nix')]
 diff-revs host ref:
     #!/usr/bin/env bash
     set -euo pipefail
-    base_ref=$(git rev-parse {{ ref }})
+    base_ref=$(jj --no-pager log -r '{{ ref }}' --no-graph -T 'commit_id')
     if [ -n "${NO_NOM:-}" ] || [ ! -t 1 ]; then
       nix build .#nixosConfigurations.{{ host }}.config.system.build.toplevel \
         --out-link /tmp/result-{{ host }}-now
@@ -542,13 +552,16 @@ build-image host variant *args:
       nixos-rebuild build-image --flake .#{{ host }} --image-variant {{ variant }} {{ args }} |& "$nom_out/bin/nom"
     fi
 
-# Benchmark eval speed between HEAD and base branch using hyperfine.
+# Benchmark eval speed between working copy and a jj base revset using hyperfine.
 # Skips nom so pure evaluation timings are not skewed.
 [group('nix')]
-bench base="refs/remotes/origin/master" *args:
+bench base="trunk()" *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    base_ref=$(jj --no-pager log -r '{{ base }}' --no-graph -T 'commit_id')
     hyperfine -w 2 {{ args }} \
       -n head "nix eval .#nixosConfigurations --apply 'builtins.attrNames' 2>&1 | tail -1" \
-      -n base "nix eval --override-input self git+file://$PWD?rev=$$(git rev-parse {{ base }}) .#nixosConfigurations --apply 'builtins.attrNames' 2>&1 | tail -1"
+      -n base "nix eval --override-input self git+file://$PWD?rev=$base_ref .#nixosConfigurations --apply 'builtins.attrNames' 2>&1 | tail -1"
 
 # Print PATH entries one per line
 [group('common')]
@@ -584,16 +597,21 @@ list-failed:
 list-systemd:
     systemctl list-units 'systemd-*'
 
-# Remove all reflog entries and prune unreachable objects
-[group('git')]
-ggc:
-    git reflog expire --expire-unreachable=now --all
-    git gc --prune=now
+# Run jj garbage collection for obsolete operations and objects
+[group('jj')]
+jj-gc:
+    jj util gc --expire now
 
-# Amend the last commit without changing the commit message
-[group('git')]
-game:
-    git commit --amend -a --no-edit
+# Squash working copy (@) into parent (@-) keeping parent's commit message
+[group('jj')]
+squash:
+    jj squash -u
+
+# Advance nearest bookmark to @- and push to remote
+[group('jj')]
+push:
+    jj tug
+    jj git push
 
 # GitHub CLI login for github.com using SSH git protocol
 [group('github')]

@@ -239,7 +239,7 @@ def main() -> int:
             print(item, file=sys.stderr)
         return 1 if errors else 0
 
-    # 检查尚未 git add 的 .nix 与 source.json 文件。
+    # Check untracked .nix and source.json files under modules/ and pkgs/by-name/.
     untracked = subprocess.check_output(
         [
             "git",
@@ -261,7 +261,7 @@ def main() -> int:
             add_error(
                 "untracked-nix",
                 path,
-                "未 git add，import-tree / pkgs-by-name / flake 求值会静默忽略；请先 git add",
+                "untracked by VCS; run `jj st` (or `git add`) so import-tree / pkgs-by-name / flake eval sees it",
             )
 
     # 检查 pkgs/by-name/* 的包结构、source.json、hash 和图标规则。

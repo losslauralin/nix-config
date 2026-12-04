@@ -8,7 +8,7 @@
 # 无法检查更新时必须在文件末尾输出警告，避免静默返回而被误认为全部已是最新。
 set -euo pipefail
 
-repo_root=$(git rev-parse --show-toplevel)
+repo_root=$(jj root 2>/dev/null || git rev-parse --show-toplevel)
 cd "$repo_root"
 
 tmp=$(mktemp)

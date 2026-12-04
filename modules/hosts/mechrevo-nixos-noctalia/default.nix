@@ -50,6 +50,7 @@
       # 这些混合切面各自包含以下 nixos 级配置：
       #   - system/xdg 启用 nixos.xdg.terminal-exec.enable。
       #   - dev/lang/rust 通过 nixos.nixpkgs.overlays 注入 rust-overlay。
+      #   - desktop/apps/akproxy 通过 nixos.nixpkgs.overlays 注入上游 akproxy flake 的 overlays.default。
       #   - hacking 启用 nixos.programs.wireshark.enable 并设置 environment.etc.hosts.mode。
       #   - virt/arion 配置 nixos.virtualisation.podman.{dockerSocket,dns} 和 podman 组。
       #   - security/sops 在 nixos 和 homeManager 两侧配置 sops.age.sshKeyPaths，见下方 security._.sops。
@@ -67,7 +68,7 @@
       desktop._.platform._.gstreamer # 提供 WebKitGTK 媒体组件，缺少时会导致 Tauri 应用白屏或卡在加载阶段。
       desktop._.apps._.pulse # 提供本地 by-name 重打包上游 .tar.gz 的 MyGo GUI 系统活动监视器。
       desktop._.apps._.mygo-music # 提供支持本地文件和插件曲库的 MyGo GUI 音乐播放器，同样由本地 by-name 包重打包上游 .tar.gz。
-      desktop._.apps._.akproxy # 提供本地 by-name 源码构建的订阅转 OpenAI 接口代理 GUI。
+      desktop._.apps._.akproxy # 提供订阅转 OpenAI 接口的代理 GUI，包与构建方式由上游 akproxy flake 的 overlay 提供。
       desktop._.apps._.file-manager # 启用 luciole GUI 文件管理器，配合真机桌面环境和 udisks2 使用。
       desktop._.apps._.obsidian
       desktop._.apps._.prismlauncher # 提供 Minecraft Java 版启动器。

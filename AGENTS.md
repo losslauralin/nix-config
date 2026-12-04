@@ -289,7 +289,7 @@ Two orders run a diagnosis, and they are not the same list.
 **Suspicion** — what to doubt first: your own change, then anything this session
 wrote, then the environment. Something that just landed and now misbehaves is
 that change until the artifact proves it innocent. The eta 0.3.0 outage was a
-missing `dontStrip` in `pkgs/by-name/eta`, and the search for it went through
+missing `dontStrip` in `pkgs/by-name/eta-host`, and the search for it went through
 the runtime's byte layout instead.
 
 **Authority** — the cheapest source that actually answers it. The order is only

@@ -1,15 +1,23 @@
 #!/usr/bin/env python3
-"""仓库快速静态守卫 (毫秒级、零 Nix 求值)。
+"""Fast static repository guard (milliseconds, zero Nix evaluation).
 
-检查纯文本/Git 层面即可判定的高危静默失效:
-  1. modules/ 或 pkgs/by-name/ 下未 git add 的 .nix 与 source.json 文件
-  2. pkgs/by-name/*/source.json 结构校验，以及禁止在无 source.json 时内联 GitHub release 下载链接
-  3. pkgs/by-name/*/package.nix 或 source.json 残留空 hash = ""
-  4. pkgs/by-name/*/package.nix 仅安装 hicolor/1024x1024/apps 缺 512x512@2/apps
-  5. modules/ 与 pkgs/ 中禁止的 GDK_SCALE / GDK_DPI_SCALE 与 HM clobber 高危选项
+Checks mechanically enforceable invariants:
+  1. Untracked .nix / source.json files under modules/ or pkgs/by-name/
+  2. pkgs/by-name/*/source.json schema & no inline GitHub Release URLs without source.json
+  3. Empty hash = "" in package.nix or source.json
+  4. hicolor/1024x1024/apps without 512x512@2/apps
+  5. Forbidden options/env vars: GDK_SCALE, GDK_DPI_SCALE, xdg.mimeApps.defaultApplicationPackages,
+     accept-flake-config = true, hardcoded /nix/store/ paths
+  6. Host-only facts (/dev/disk/, /dev/nvme, /mnt/) outside modules/hosts/ & modules/flake-parts/
+  7. Host-only GPU/WebKit workarounds inside pkgs/
+  8. wrapProgram using --set XDG_DATA_DIRS or --set GIO_EXTRA_MODULES instead of --prefix/--suffix
+  9. flake.nix retains its DO-NOT-EDIT generated header
+ 10. flake.lock has no duplicate GitHub owner/repo among root inputs
+ 11. Markdown docs/skills contain no broken repo-relative backtick path pointers
+ 12. Optional --commit-msg <file> validation (Conventional Commit shape, no literal \\n or $')
 
-用法:
-  scripts/repo-guard.py [--strict]
+Usage:
+  scripts/repo-guard.py [--strict] [--commit-msg <file>]
 """
 
 from __future__ import annotations
@@ -18,6 +26,7 @@ import json
 import re
 import subprocess
 import sys
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
@@ -26,6 +35,19 @@ REQUIRED_SOURCE_KEYS = ("repo", "assetRegex", "version", "tag", "asset", "hash")
 ALLOWED_CHANNELS = {"stable", "any"}
 INLINE_GH_RELEASE_RE = re.compile(
     r"https?://github\.com/[^/]+/[^/]+/releases/download/"
+)
+HOST_FACT_RE = re.compile(r"(/dev/disk/by-(?:uuid|id)/|/dev/nvme|/mnt/[A-Za-z0-9_.-]+)")
+HARDCODED_STORE_RE = re.compile(r"/nix/store/[a-z0-9]{32}-")
+DRIVER_MITIGATION_RE = re.compile(
+    r"\b(__NV_DISABLE_EXPLICIT_SYNC|WEBKIT_DISABLE_DMABUF_RENDERER|WEBKIT_SKIA_ENABLE_CPU_RENDERING)\b"
+)
+WRAP_SET_ENV_RE = re.compile(r"--set\s+(XDG_DATA_DIRS|GIO_EXTRA_MODULES)\b")
+ACCEPT_FLAKE_CFG_RE = re.compile(r"\baccept-flake-config\s*=\s*true\b")
+DOC_PATH_RE = re.compile(
+    r"`((?:modules|pkgs|scripts|docs|\.agents/skills)/[A-Za-z0-9_./-]+)`"
+)
+COMMIT_SUBJECT_RE = re.compile(
+    r"^(feat|fix|chore|docs|refactor|test|ci|build|perf|style|revert)(\([a-z0-9_./-]+\))?: .+"
 )
 
 
@@ -84,8 +106,119 @@ def validate_source_json(
             add_error("source-json", rel, "autoUpdate = false 时必须填写非空 reason")
 
 
+def check_commit_msg(
+    msg_path: Path, add_error: Callable[[str, str, str], None]
+) -> None:
+    try:
+        raw = msg_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        add_error("commit-msg", str(msg_path), f"cannot read commit message: {exc}")
+        return
+    lines = [ln for ln in raw.splitlines() if not ln.startswith("#")]
+    if not lines or not lines[0].strip():
+        add_error("commit-msg", str(msg_path), "empty commit subject")
+        return
+    subject = lines[0]
+    if "\\n" in subject or "$'" in subject:
+        add_error(
+            "commit-msg",
+            str(msg_path),
+            "literal \\n or $' in subject; pass multiline message via stdin heredoc",
+        )
+    if not COMMIT_SUBJECT_RE.match(subject):
+        add_error(
+            "commit-msg",
+            str(msg_path),
+            f"subject must match 'type(scope): summary', got: {subject!r}",
+        )
+
+
+def check_flake_files(add_error: Callable[[str, str, str], None]) -> None:
+    flake_nix = REPO / "flake.nix"
+    if flake_nix.exists():
+        head = flake_nix.read_text(encoding="utf-8", errors="replace").splitlines()[:3]
+        if not any("DO-NOT-EDIT" in line for line in head):
+            add_error(
+                "flake-nix-header",
+                "flake.nix",
+                "missing DO-NOT-EDIT header; regenerate via `just write-flake`",
+            )
+
+    lock_file = REPO / "flake.lock"
+    if lock_file.exists():
+        try:
+            lock = json.loads(lock_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            add_error("flake-lock", "flake.lock", f"invalid JSON: {exc}")
+            return
+        nodes = lock.get("nodes", {})
+        root_inputs = nodes.get("root", {}).get("inputs", {})
+        gh_repos: Counter[str] = Counter()
+        for val in root_inputs.values():
+            if not isinstance(val, str):
+                continue
+            locked = nodes.get(val, {}).get("locked", {})
+            if locked.get("type") == "github":
+                owner = locked.get("owner", "")
+                repo = locked.get("repo", "")
+                if owner and repo:
+                    gh_repos[f"{owner}/{repo}"] += 1
+        for slug, count in sorted(gh_repos.items()):
+            if count > 1:
+                add_error(
+                    "flake-lock-dup-root",
+                    "flake.lock",
+                    f"duplicate GitHub root input {slug} ({count} nodes); consolidate via follows",
+                )
+
+
+def check_doc_paths(add_error: Callable[[str, str, str], None]) -> None:
+    doc_candidates: list[Path] = []
+    for name in ("AGENTS.md", "CONTEXT.md"):
+        p = REPO / name
+        if p.exists():
+            doc_candidates.append(p)
+    for sub in ("docs", ".agents/skills"):
+        root = REPO / sub
+        if root.exists():
+            doc_candidates.extend(sorted(root.rglob("*.md")))
+
+    for doc in doc_candidates:
+        rel = str(doc.relative_to(REPO))
+        in_fence = False
+        for lineno, line in enumerate(
+            doc.read_text(encoding="utf-8", errors="replace").splitlines(), 1
+        ):
+            if line.lstrip().startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            for match in DOC_PATH_RE.finditer(line):
+                target = match.group(1).rstrip("/")
+                if any(tok in target for tok in ("<", ">", "*", "...")):
+                    continue
+                if target.startswith("pkgs/by-name/qq/"):
+                    continue
+                if not (REPO / target).exists():
+                    add_error(
+                        "broken-doc-path",
+                        f"{rel}:{lineno}",
+                        f"referenced path `{target}` does not exist",
+                    )
+
+
 def main() -> int:
-    strict = "--strict" in sys.argv[1:]
+    args = sys.argv[1:]
+    strict = "--strict" in args
+    commit_msg_file: Path | None = None
+    if "--commit-msg" in args:
+        idx = args.index("--commit-msg")
+        if idx + 1 >= len(args):
+            print("error: --commit-msg requires a file path", file=sys.stderr)
+            return 2
+        commit_msg_file = Path(args[idx + 1])
+
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -98,8 +231,13 @@ def main() -> int:
         else:
             warnings.append(f"[WARN ] ({rule}) {loc}: {msg}")
 
-    # 保持扩展分支兼容，避免 ruff 报未使用函数。
     _ = add_warn
+
+    if commit_msg_file is not None:
+        check_commit_msg(commit_msg_file, add_error)
+        for item in errors:
+            print(item, file=sys.stderr)
+        return 1 if errors else 0
 
     # 检查尚未 git add 的 .nix 与 source.json 文件。
     untracked = subprocess.check_output(
@@ -170,13 +308,14 @@ def main() -> int:
                 "仅安装 hicolor/1024x1024/apps（hicolor index.theme 未声明该档），应安装 512x512@2/apps 与 512x512/apps",
             )
 
-    # 扫描 modules 和 pkgs 中的禁止选项与高危配置。
+    # Scan modules and pkgs for forbidden options, env vars, and boundary leaks.
     for root_name in ("modules", "pkgs"):
         root = REPO / root_name
         if not root.exists():
             continue
         for nix_file in sorted(root.rglob("*.nix")):
             rel = str(nix_file.relative_to(REPO))
+            is_host_or_fp = rel.startswith(("modules/hosts/", "modules/flake-parts/"))
             for lineno, line in strip_nix_comments(
                 nix_file.read_text(encoding="utf-8", errors="replace")
             ):
@@ -184,14 +323,52 @@ def main() -> int:
                     add_error(
                         "gdk-scale",
                         f"{rel}:{lineno}",
-                        "禁止在包/模块中硬设 GDK_SCALE/GDK_DPI_SCALE（交给 compositor 缩放）",
+                        "do not hardcode GDK_SCALE/GDK_DPI_SCALE; let the compositor scale",
                     )
                 if "xdg.mimeApps.defaultApplicationPackages" in line:
                     add_error(
                         "hm-clobber",
                         f"{rel}:{lineno}",
-                        "xdg.mimeApps.defaultApplicationPackages 会接管 ~/.config/mimeapps.list 并导致 HM 激活 clobber",
+                        "xdg.mimeApps.defaultApplicationPackages clobbers ~/.config/mimeapps.list on HM activation",
                     )
+                if HARDCODED_STORE_RE.search(line):
+                    add_error(
+                        "hardcoded-nix-store",
+                        f"{rel}:{lineno}",
+                        "hardcoded /nix/store/<hash> path dies on nix store gc",
+                    )
+                if ACCEPT_FLAKE_CFG_RE.search(line):
+                    add_error(
+                        "accept-flake-config",
+                        f"{rel}:{lineno}",
+                        "accept-flake-config = true globally trusts arbitrary flake nixConfig",
+                    )
+                if (
+                    root_name == "modules"
+                    and not is_host_or_fp
+                    and HOST_FACT_RE.search(line)
+                ):
+                    add_error(
+                        "host-fact-in-capability",
+                        f"{rel}:{lineno}",
+                        "machine disk/mount path belongs in modules/hosts/<host>/, not a capability aspect",
+                    )
+                if root_name == "pkgs":
+                    if DRIVER_MITIGATION_RE.search(line):
+                        add_error(
+                            "driver-mitigation-in-pkg",
+                            f"{rel}:{lineno}",
+                            "host-specific GPU/WebKit workaround belongs in modules/hosts/<host>/, not pkgs/",
+                        )
+                    if WRAP_SET_ENV_RE.search(line):
+                        add_error(
+                            "wrap-set-env",
+                            f"{rel}:{lineno}",
+                            "use --prefix XDG_DATA_DIRS or --suffix GIO_EXTRA_MODULES instead of --set",
+                        )
+
+    check_flake_files(add_error)
+    check_doc_paths(add_error)
 
     for item in warnings:
         print(item, file=sys.stderr)

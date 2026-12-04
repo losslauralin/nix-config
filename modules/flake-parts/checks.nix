@@ -111,7 +111,8 @@ in {
     system,
     ...
   }: let
-    # 验证 overlays.default 不触发无限递归，且 overlays.default.local 的属性集与 pkgs/by-name/* 完全一致。
+    # Verify overlays.default does not recurse through either nixpkgs.overlays
+    # or pkgs.extend, and exports exactly pkgs/by-name/*.
     overlayLocalNames = lib.sort builtins.lessThan (
       builtins.attrNames
       (import inputs.nixpkgs {
@@ -120,12 +121,29 @@ in {
         config.allowUnfree = true;
       }).local
     );
+    extendLocalNames = lib.sort builtins.lessThan (
+      builtins.attrNames
+      ((import inputs.nixpkgs {
+          inherit system;
+          config.allowUnfree = true;
+        }).extend
+        config.flake.overlays.default).local
+    );
     overlayMismatch =
-      if overlayLocalNames == byNamePkgs
-      then []
-      else [
-        "overlays.default.local (${builtins.concatStringsSep ", " overlayLocalNames}) != pkgs/by-name (${builtins.concatStringsSep ", " byNamePkgs})"
-      ];
+      (
+        if overlayLocalNames == byNamePkgs
+        then []
+        else [
+          "overlays.default.local (${builtins.concatStringsSep ", " overlayLocalNames}) != pkgs/by-name (${builtins.concatStringsSep ", " byNamePkgs})"
+        ]
+      )
+      ++ (
+        if extendLocalNames == byNamePkgs
+        then []
+        else [
+          "pkgs.extend overlays.default.local (${builtins.concatStringsSep ", " extendLocalNames}) != pkgs/by-name (${builtins.concatStringsSep ", " byNamePkgs})"
+        ]
+      );
 
     errors =
       (map (x: "[den-694] 用户切面传递包含 nixos 类 (请移到宿主 includes): ${x}") userNixosLeaks)

@@ -1,10 +1,18 @@
-{
+{inputs, ...}: {
+  # Upstream ships a flake.nix without a binary cache, so follow our nixpkgs
+  # to avoid duplicating a nixpkgs node in flake.lock.
+  flake-file.inputs.jj-hunk = {
+    url = "github:laulauland/jj-hunk";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
   lossilk.dev._.git._.jujutsu.homeManager = {pkgs, ...}: {
     home.shellAliases.jji = "jj --ignore-immutable";
 
     home.packages = [
       pkgs.difftastic
       pkgs.jjui
+      inputs.jj-hunk.packages.${pkgs.stdenv.hostPlatform.system}.default
     ];
 
     programs.jujutsu = {

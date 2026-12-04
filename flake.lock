@@ -264,6 +264,26 @@
         "type": "github"
       }
     },
+    "jj-hunk": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1789633130,
+        "narHash": "sha256-T0dSNUw5Y42P0eua1ah0CERdwvrGqFbNvtxPo57ExBQ=",
+        "owner": "laulauland",
+        "repo": "jj-hunk",
+        "rev": "53838e931c5f99525c47f225f700aa0345b330e8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "laulauland",
+        "repo": "jj-hunk",
+        "type": "github"
+      }
+    },
     "linuxqq-wayland-fix": {
       "inputs": {
         "nixpkgs": [
@@ -509,6 +529,7 @@
         "flake-parts": "flake-parts",
         "home-manager": "home-manager",
         "import-tree": "import-tree",
+        "jj-hunk": "jj-hunk",
         "linuxqq-wayland-fix": "linuxqq-wayland-fix",
         "llm-agents": "llm-agents",
         "luciole": "luciole",

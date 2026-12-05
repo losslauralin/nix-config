@@ -54,6 +54,7 @@
       #   - hacking 启用 nixos.programs.wireshark.enable 并设置 environment.etc.hosts.mode。
       #   - virt/arion 配置 nixos.virtualisation.podman.{dockerSocket,dns} 和 podman 组。
       #   - security/sops 在 nixos 和 homeManager 两侧配置 sops.age.sshKeyPaths，见下方 security._.sops。
+      #   - security/keyring 在 nixos 侧启用 services.gnome.gnome-keyring，在 homeManager 侧启动 gnome-keyring-daemon 用户服务。
       # 它们的 homeManager 和 user 配置由 loss 的 den.batteries.host-aspects 投影到用户侧，不要在宿主和用户两边重复包含。
       system._.xdg
       dev._.lang._.rust
@@ -81,6 +82,7 @@
       desktop._.localsend
       gaming._.max
       security._.sops
+      security._.keyring # 提供 org.freedesktop.secrets（Secret Service），供 Electron safeStorage 等 libsecret 客户端使用。
       system._.boot._.quiet # 启用静默启动且不启用 Plymouth。
       system._.filesystems._.ntfs # 提供 Windows 数据盘按需挂载支持。
       system._.nix-ld # 为 npm 和 bun 全局安装的通用 Linux 二进制 CLI 提供动态链接兼容层。

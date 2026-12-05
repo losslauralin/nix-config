@@ -7,6 +7,10 @@
       # 需要按项目切换版本时使用 devenv。
       nodejs
       ni
+      # Paseo plugin build steps spawn `pnpm` directly, and the Paseo daemon runs as a
+      # systemd service whose PATH includes this profile. Keep it here instead of an
+      # imperative `nix profile install`, so plugin installs survive a rebuild.
+      pnpm
     ];
     programs.bun.enable = true;
   };

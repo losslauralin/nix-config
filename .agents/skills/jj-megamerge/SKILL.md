@@ -90,4 +90,6 @@ jj --no-pager rebase -r M -d 'parents(M) ~ <rev>'
 
 - Never modify `private:*` commits directly unless explicitly asked.
 - Never run `jj tug` when `@-` is a merge commit (`M`), as it pulls all ancestor bookmarks onto `M`.
+- Never run repo-wide `jj op restore` (or undo across another workspace's operations) unless explicitly asked: `op log` is shared across all workspaces and `auto git export` projects restored state into shared `.git` refs.
+- Keep parallel agents in dedicated `jj workspace` directories rather than sharing the `default` workspace, and never mix external mutating `git` tools against the colocated `.git` store (every `jj` command runs `auto git import`, absorbing external `.git` changes into `jj` state).
 - Snapshot new `.nix` or `source.json` files with `jj --no-pager status` before Nix commands (per `AGENTS.md`), and never invoke `jj` inside a plain `.git/` worktree lacking `.jj/`.

@@ -2,8 +2,8 @@
   "repo": "getpaseo/paseo",
   "assetRegex": "^Paseo-.*-amd64\\.deb$",
   "channel": "stable",
-  "version": "0.19.1",
-  "tag": "v0.19.1",
-  "asset": "Paseo-0.19.1-amd64.deb",
-  "hash": "sha256-NyQOePFaqNygGtdXY8MhChDDU4s7lK3w/+OhKgzJ0ps="
+  "version": "0.19.3",
+  "tag": "v0.19.3",
+  "asset": "Paseo-0.19.3-amd64.deb",
+  "hash": "sha256-71ITD4/M+IQ/v/gZwUnf+pP3JYbX+8apePRLzLrFdpY="
 }

@@ -1,0 +1,9 @@
+{
+  "repo": "huacnlee/cargo",
+  "assetRegex": "^cargo-[0-9.]+-[0-9]+-x86_64-unknown-linux-gnu\\.tar\\.gz$",
+  "channel": "stable",
+  "version": "0.103.0-2",
+  "tag": "v0.103.0-2",
+  "asset": "cargo-0.103.0-2-x86_64-unknown-linux-gnu.tar.gz",
+  "hash": "sha256-el61KWOZ+3h5THC0MOvvKtpTzIjsy7Ag+rQkF+1xGK8="
+}

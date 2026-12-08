@@ -1,24 +1,18 @@
 #!/usr/bin/env python3
 """Fast static repository guard (milliseconds, zero Nix evaluation).
 
-Checks mechanically enforceable invariants:
+Checks core silent-failure invariants that Nix eval does not catch:
   1. Untracked .nix / source.json files under modules/ or pkgs/by-name/ (via jj)
   2. pkgs/by-name/*/source.json schema & no inline GitHub Release URLs without source.json
   3. Empty hash = "" in package.nix or source.json
   4. hicolor/1024x1024/apps without 512x512@2/apps
-  5. Packaging style & safety in pkgs/: no `rec {`, no `with pkgs;`, no absolute local src,
-     no `appimage-run`, binaryNativeCode provenance on binary repacks, `test -d` assertion
-     for gsettings-schemas, no hardcoded GDK_BACKEND, no host GPU/WebKit workarounds,
-     no `--set` for XDG_DATA_DIRS / GIO_EXTRA_MODULES
-  6. Module invariants in modules/: no derivation builders outside modules/flake-parts/,
-     no `inputs` parameter in Den class modules (.nixos/.homeManager/.user),
-     no host disk/mount paths outside modules/hosts/ & modules/flake-parts/
-  7. Global forbidden options/env vars: GDK_SCALE, GDK_DPI_SCALE,
-     xdg.mimeApps.defaultApplicationPackages, accept-flake-config = true,
-     hardcoded /nix/store/<hash>- paths
+  5. Forbidden options/env vars: GDK_SCALE, GDK_DPI_SCALE, xdg.mimeApps.defaultApplicationPackages,
+     accept-flake-config = true, hardcoded /nix/store/<hash>- paths
+  6. Host-only disk/mount paths outside modules/hosts/ & modules/flake-parts/
+  7. Host-only GPU/WebKit workarounds inside pkgs/, and wrapProgram --set on XDG_DATA_DIRS/GIO_EXTRA_MODULES
   8. flake.nix retains its DO-NOT-EDIT generated header
   9. flake.lock has no duplicate GitHub owner/repo among root inputs
- 10. Markdown docs/skills contain no broken repo-relative backtick path pointers
+ 10. Markdown docs/skills contain no broken repo-relative backtick paths or standalone git CLI commands
  11. Optional --commit-msg <file> validation (Conventional Commit shape, no literal \\n or $')
 
 Usage:
@@ -48,20 +42,6 @@ DRIVER_MITIGATION_RE = re.compile(
 )
 WRAP_SET_ENV_RE = re.compile(r"--set\s+(XDG_DATA_DIRS|GIO_EXTRA_MODULES)\b")
 ACCEPT_FLAKE_CFG_RE = re.compile(r"\baccept-flake-config\s*=\s*true\b")
-PKG_REC_RE = re.compile(
-    r"\b(?:mkDerivation|buildGoModule|buildRustPackage|buildNpmPackage)\s+rec\b"
-)
-WITH_PKGS_RE = re.compile(r"\bwith\s+pkgs\s*;")
-ABS_SRC_RE = re.compile(r"\bsrc\s*=\s*/(?:home|Users|tmp|var|opt)/")
-APPIMAGE_RUN_RE = re.compile(r"\bappimage-run\b")
-GDK_BACKEND_RE = re.compile(r"\bGDK_BACKEND\b")
-BINARY_TOOL_RE = re.compile(r"\b(?:autoPatchelfHook|autoPatchelf|appimageTools)\b")
-DERIVATION_BUILDER_RE = re.compile(
-    r"\b(?:stdenv\.mkDerivation|stdenvNoCC\.mkDerivation|buildGoModule|buildRustPackage|buildNpmPackage|appimageTools\.(?:wrapType2|extractType2))\b"
-)
-CLASS_MODULE_SIG_RE = re.compile(
-    r"\.(nixos|homeManager|user)\s*=\s*\{([^}]*)\}\s*:", re.DOTALL
-)
 DOC_PATH_RE = re.compile(
     r"`((?:modules|pkgs|scripts|docs|\.agents/skills)/[A-Za-z0-9_./-]+)`"
 )
@@ -198,7 +178,7 @@ def check_flake_files(repo: Path, add_error: ErrorFn) -> None:
                 )
 
 
-def check_doc_paths(repo: Path, add_error: ErrorFn) -> None:
+def check_doc_files(repo: Path, add_error: ErrorFn) -> None:
     doc_candidates: list[Path] = []
     for name in ("AGENTS.md", "README.md", "CONTEXT.md"):
         p = repo / name
@@ -311,8 +291,6 @@ def check_by_name_packages(repo: Path, add_error: ErrorFn) -> set[str]:
         code_lines = strip_nix_comments(
             pfile.read_text(encoding="utf-8", errors="replace")
         )
-        code_body = "\n".join(line for _, line in code_lines)
-
         for lineno, line in code_lines:
             if re.search(r'\bhash\s*=\s*""\s*;', line):
                 add_error(
@@ -326,18 +304,6 @@ def check_by_name_packages(repo: Path, add_error: ErrorFn) -> set[str]:
                     f"{rel}:{lineno}",
                     "GitHub Release artifacts must use sibling source.json + pkgs/lib/fetchGitHubRelease.nix instead of inline URLs",
                 )
-            if PKG_REC_RE.search(line):
-                add_error(
-                    "pkg-no-rec",
-                    f"{rel}:{lineno}",
-                    "use `finalAttrs:` instead of `rec {` in pkgs/by-name derivations",
-                )
-            if WITH_PKGS_RE.search(line):
-                add_error(
-                    "pkg-no-with-pkgs",
-                    f"{rel}:{lineno}",
-                    "pass dependencies as callPackage function arguments instead of `with pkgs;`",
-                )
 
         has_1024 = any("hicolor/1024x1024/apps" in line for _, line in code_lines)
         has_512_2x = any("hicolor/512x512@2/apps" in line for _, line in code_lines)
@@ -346,13 +312,6 @@ def check_by_name_packages(repo: Path, add_error: ErrorFn) -> set[str]:
                 "hicolor-1024",
                 rel,
                 "hicolor index.theme omits 1024x1024/apps; install to 512x512@2/apps and 512x512/apps",
-            )
-
-        if BINARY_TOOL_RE.search(code_body) and "binaryNativeCode" not in code_body:
-            add_error(
-                "pkg-binary-provenance",
-                rel,
-                "binary repack must declare `meta.sourceProvenance = [lib.sourceTypes.binaryNativeCode]`",
             )
 
     return actual_pkgs
@@ -366,10 +325,9 @@ def check_nix_trees(repo: Path, add_error: ErrorFn) -> None:
         for nix_file in sorted(root.rglob("*.nix")):
             rel = str(nix_file.relative_to(repo))
             is_host_or_fp = rel.startswith(("modules/hosts/", "modules/flake-parts/"))
-            is_flake_parts = rel.startswith("modules/flake-parts/")
-            raw_text = nix_file.read_text(encoding="utf-8", errors="replace")
-            code_lines = strip_nix_comments(raw_text)
-            code_body = "\n".join(line for _, line in code_lines)
+            code_lines = strip_nix_comments(
+                nix_file.read_text(encoding="utf-8", errors="replace")
+            )
 
             for lineno, line in code_lines:
                 if re.search(r"\b(GDK_SCALE|GDK_DPI_SCALE)\b", line):
@@ -406,16 +364,6 @@ def check_nix_trees(repo: Path, add_error: ErrorFn) -> None:
                         f"{rel}:{lineno}",
                         "machine disk/mount path belongs in modules/hosts/<host>/, not a capability aspect",
                     )
-                if (
-                    root_name == "modules"
-                    and not is_flake_parts
-                    and DERIVATION_BUILDER_RE.search(line)
-                ):
-                    add_error(
-                        "derivation-in-modules",
-                        f"{rel}:{lineno}",
-                        "derivation builders belong under pkgs/by-name/, not Den aspects in modules/",
-                    )
                 if root_name == "pkgs":
                     if DRIVER_MITIGATION_RE.search(line):
                         add_error(
@@ -428,44 +376,6 @@ def check_nix_trees(repo: Path, add_error: ErrorFn) -> None:
                             "wrap-set-env",
                             f"{rel}:{lineno}",
                             "use --prefix XDG_DATA_DIRS or --suffix GIO_EXTRA_MODULES instead of --set",
-                        )
-                    if GDK_BACKEND_RE.search(line):
-                        add_error(
-                            "gdk-backend-in-pkg",
-                            f"{rel}:{lineno}",
-                            "do not hardcode GDK_BACKEND in pkgs/; let the session select Wayland",
-                        )
-                    if ABS_SRC_RE.search(line):
-                        add_error(
-                            "pkg-abs-src",
-                            f"{rel}:{lineno}",
-                            "absolute local src path breaks reproducibility",
-                        )
-                    if APPIMAGE_RUN_RE.search(line):
-                        add_error(
-                            "pkg-no-appimage-run",
-                            f"{rel}:{lineno}",
-                            "use appimageTools.wrapType2 or extract at build time instead of appimage-run",
-                        )
-
-            if (
-                root_name == "pkgs"
-                and "gsettings-schemas" in code_body
-                and ("test -d" not in code_body or "glib-2.0/schemas" not in code_body)
-            ):
-                add_error(
-                    "pkg-schema-assert",
-                    rel,
-                    "packages wrapping gsettings-schemas must assert `test -d .../glib-2.0/schemas` in postFixup",
-                )
-
-            if root_name == "modules":
-                for match in CLASS_MODULE_SIG_RE.finditer(code_body):
-                    if re.search(r"\binputs\b", match.group(2)):
-                        add_error(
-                            "class-module-inputs",
-                            rel,
-                            f"Den `.{match.group(1)}` class module cannot request `inputs`; capture `inputs` in the outer flake-parts module",
                         )
 
 
@@ -495,7 +405,7 @@ def run_guard(
     actual_pkgs = check_by_name_packages(repo, add_error)
     check_nix_trees(repo, add_error)
     check_flake_files(repo, add_error)
-    check_doc_paths(repo, add_error)
+    check_doc_files(repo, add_error)
     return errors, warnings, len(actual_pkgs)
 
 

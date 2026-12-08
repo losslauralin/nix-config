@@ -55,6 +55,10 @@ docs/den/
 .pi/
 .pi-lens/
 
+# Python bytecode cache
+__pycache__/
+*.pyc
+
 # `skills` CLI install manifest. This repo's skills are authored and edited
 # in place, not synced from upstream, so the manifest tracks nothing useful.
 skills-lock.json

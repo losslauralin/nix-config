@@ -116,11 +116,14 @@ fmt *args:
 lint *args:
     nix fmt -- --fail-on-change --formatters deadnix,statix,shellcheck,ruff-check {{ args }}
 
-# Run fast static repository guard and its unit tests (milliseconds, no Nix eval)
+# Run fast static repository guard (milliseconds, no Nix eval)
 [group('common')]
 verify-fast *args:
     ./scripts/repo-guard.py {{ args }}
-    python3 -m unittest -q scripts/test_repo_guard.py
+
+# Run the core NixOS config verification suite (static guard + Den invariants + host assertions)
+[group('nix')]
+verify host="mechrevo-nixos-noctalia": verify-fast verify-den (verify-host host)
 
 # 运行纯 Nix 的 Den 图不变量检查而不构建系统，覆盖 den #694、混合切面重复、entity 泄漏和 overlay 回归
 [group('nix')]

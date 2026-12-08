@@ -2,22 +2,27 @@
 """Fast static repository guard (milliseconds, zero Nix evaluation).
 
 Checks mechanically enforceable invariants:
-  1. Untracked .nix / source.json files under modules/ or pkgs/by-name/
+  1. Untracked .nix / source.json files under modules/ or pkgs/by-name/ (via jj)
   2. pkgs/by-name/*/source.json schema & no inline GitHub Release URLs without source.json
   3. Empty hash = "" in package.nix or source.json
   4. hicolor/1024x1024/apps without 512x512@2/apps
-  5. Forbidden options/env vars: GDK_SCALE, GDK_DPI_SCALE, xdg.mimeApps.defaultApplicationPackages,
-     accept-flake-config = true, hardcoded /nix/store/ paths
-  6. Host-only facts (/dev/disk/, /dev/nvme, /mnt/) outside modules/hosts/ & modules/flake-parts/
-  7. Host-only GPU/WebKit workarounds inside pkgs/
-  8. wrapProgram using --set XDG_DATA_DIRS or --set GIO_EXTRA_MODULES instead of --prefix/--suffix
-  9. flake.nix retains its DO-NOT-EDIT generated header
- 10. flake.lock has no duplicate GitHub owner/repo among root inputs
- 11. Markdown docs/skills contain no broken repo-relative backtick path pointers
- 12. Optional --commit-msg <file> validation (Conventional Commit shape, no literal \\n or $')
+  5. Packaging style & safety in pkgs/: no `rec {`, no `with pkgs;`, no absolute local src,
+     no `appimage-run`, binaryNativeCode provenance on binary repacks, `test -d` assertion
+     for gsettings-schemas, no hardcoded GDK_BACKEND, no host GPU/WebKit workarounds,
+     no `--set` for XDG_DATA_DIRS / GIO_EXTRA_MODULES
+  6. Module invariants in modules/: no derivation builders outside modules/flake-parts/,
+     no `inputs` parameter in Den class modules (.nixos/.homeManager/.user),
+     no host disk/mount paths outside modules/hosts/ & modules/flake-parts/
+  7. Global forbidden options/env vars: GDK_SCALE, GDK_DPI_SCALE,
+     xdg.mimeApps.defaultApplicationPackages, accept-flake-config = true,
+     hardcoded /nix/store/<hash>- paths
+  8. flake.nix retains its DO-NOT-EDIT generated header
+  9. flake.lock has no duplicate GitHub owner/repo among root inputs
+ 10. Markdown docs/skills contain no broken repo-relative backtick path pointers
+ 11. Optional --commit-msg <file> validation (Conventional Commit shape, no literal \\n or $')
 
 Usage:
-  scripts/repo-guard.py [--strict] [--commit-msg <file>]
+  scripts/repo-guard.py [--strict] [--skip-vcs] [--commit-msg <file>]
 """
 
 from __future__ import annotations
@@ -43,12 +48,28 @@ DRIVER_MITIGATION_RE = re.compile(
 )
 WRAP_SET_ENV_RE = re.compile(r"--set\s+(XDG_DATA_DIRS|GIO_EXTRA_MODULES)\b")
 ACCEPT_FLAKE_CFG_RE = re.compile(r"\baccept-flake-config\s*=\s*true\b")
+PKG_REC_RE = re.compile(
+    r"\b(?:mkDerivation|buildGoModule|buildRustPackage|buildNpmPackage)\s+rec\b"
+)
+WITH_PKGS_RE = re.compile(r"\bwith\s+pkgs\s*;")
+ABS_SRC_RE = re.compile(r"\bsrc\s*=\s*/(?:home|Users|tmp|var|opt)/")
+APPIMAGE_RUN_RE = re.compile(r"\bappimage-run\b")
+GDK_BACKEND_RE = re.compile(r"\bGDK_BACKEND\b")
+BINARY_TOOL_RE = re.compile(r"\b(?:autoPatchelfHook|autoPatchelf|appimageTools)\b")
+DERIVATION_BUILDER_RE = re.compile(
+    r"\b(?:stdenv\.mkDerivation|stdenvNoCC\.mkDerivation|buildGoModule|buildRustPackage|buildNpmPackage|appimageTools\.(?:wrapType2|extractType2))\b"
+)
+CLASS_MODULE_SIG_RE = re.compile(
+    r"\.(nixos|homeManager|user)\s*=\s*\{([^}]*)\}\s*:", re.DOTALL
+)
 DOC_PATH_RE = re.compile(
     r"`((?:modules|pkgs|scripts|docs|\.agents/skills)/[A-Za-z0-9_./-]+)`"
 )
 COMMIT_SUBJECT_RE = re.compile(
     r"^(feat|fix|chore|docs|refactor|test|ci|build|perf|style|revert)(\([a-z0-9_./-]+\))?: .+"
 )
+
+ErrorFn = Callable[[str, str, str], None]
 
 
 def strip_nix_comments(text: str) -> list[tuple[int, str]]:
@@ -59,56 +80,58 @@ def strip_nix_comments(text: str) -> list[tuple[int, str]]:
     ]
 
 
-def validate_source_json(
-    sfile: Path, rel: str, add_error: Callable[[str, str, str], None]
-) -> None:
+def validate_source_json(sfile: Path, rel: str, add_error: ErrorFn) -> None:
     try:
         data = json.loads(sfile.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        add_error("source-json", rel, f"非法 JSON: {exc}")
+        add_error("source-json", rel, f"invalid JSON: {exc}")
         return
 
     if not isinstance(data, dict):
-        add_error("source-json", rel, "顶层必须是 JSON 对象")
+        add_error("source-json", rel, "top-level value must be a JSON object")
         return
 
     for key in REQUIRED_SOURCE_KEYS:
         val = data.get(key)
         if not isinstance(val, str) or not val:
             if key == "hash" and val == "":
-                add_error("empty-hash", rel, '空 hash = ""，请补全 SRI hash')
+                add_error("empty-hash", rel, 'empty hash = ""; provide an SRI hash')
             else:
-                add_error("source-json", rel, f"缺少或为空的字符串字段 `{key}`")
+                add_error("source-json", rel, f"missing or empty string field `{key}`")
 
     hash_val = data.get("hash")
     if isinstance(hash_val, str) and hash_val and not hash_val.startswith("sha256-"):
-        add_error("source-json", rel, "hash 必须使用 sha256- 开头的 SRI 格式")
+        add_error("source-json", rel, "hash must use sha256- SRI format")
 
     asset_regex = data.get("assetRegex")
     if isinstance(asset_regex, str) and asset_regex:
         try:
             re.compile(asset_regex)
         except re.error as exc:
-            add_error("source-json", rel, f"assetRegex 正则无效: {exc}")
+            add_error("source-json", rel, f"invalid assetRegex: {exc}")
 
     auto_update = data.get("autoUpdate", True)
     if not isinstance(auto_update, bool):
-        add_error("source-json", rel, "autoUpdate 必须为布尔值")
+        add_error("source-json", rel, "autoUpdate must be a boolean")
     elif auto_update:
         channel = data.get("channel", "stable")
         if channel not in ALLOWED_CHANNELS:
             add_error(
-                "source-json", rel, f"channel `{channel}` 无效，只支持 stable 或 any"
+                "source-json",
+                rel,
+                f"invalid channel `{channel}`; expected stable or any",
             )
     else:
         reason = data.get("reason")
         if not isinstance(reason, str) or not reason.strip():
-            add_error("source-json", rel, "autoUpdate = false 时必须填写非空 reason")
+            add_error(
+                "source-json",
+                rel,
+                "autoUpdate = false requires a non-empty reason",
+            )
 
 
-def check_commit_msg(
-    msg_path: Path, add_error: Callable[[str, str, str], None]
-) -> None:
+def check_commit_msg(msg_path: Path, add_error: ErrorFn) -> None:
     try:
         raw = msg_path.read_text(encoding="utf-8")
     except OSError as exc:
@@ -133,8 +156,8 @@ def check_commit_msg(
         )
 
 
-def check_flake_files(add_error: Callable[[str, str, str], None]) -> None:
-    flake_nix = REPO / "flake.nix"
+def check_flake_files(repo: Path, add_error: ErrorFn) -> None:
+    flake_nix = repo / "flake.nix"
     if flake_nix.exists():
         head = flake_nix.read_text(encoding="utf-8", errors="replace").splitlines()[:3]
         if not any("DO-NOT-EDIT" in line for line in head):
@@ -144,7 +167,7 @@ def check_flake_files(add_error: Callable[[str, str, str], None]) -> None:
                 "missing DO-NOT-EDIT header; regenerate via `just write-flake`",
             )
 
-    lock_file = REPO / "flake.lock"
+    lock_file = repo / "flake.lock"
     if lock_file.exists():
         try:
             lock = json.loads(lock_file.read_text(encoding="utf-8"))
@@ -160,9 +183,9 @@ def check_flake_files(add_error: Callable[[str, str, str], None]) -> None:
             locked = nodes.get(val, {}).get("locked", {})
             if locked.get("type") == "github":
                 owner = locked.get("owner", "")
-                repo = locked.get("repo", "")
-                if owner and repo:
-                    gh_repos[f"{owner}/{repo}"] += 1
+                repo_name = locked.get("repo", "")
+                if owner and repo_name:
+                    gh_repos[f"{owner}/{repo_name}"] += 1
         for slug, count in sorted(gh_repos.items()):
             if count > 1:
                 add_error(
@@ -172,19 +195,19 @@ def check_flake_files(add_error: Callable[[str, str, str], None]) -> None:
                 )
 
 
-def check_doc_paths(add_error: Callable[[str, str, str], None]) -> None:
+def check_doc_paths(repo: Path, add_error: ErrorFn) -> None:
     doc_candidates: list[Path] = []
-    for name in ("AGENTS.md", "CONTEXT.md"):
-        p = REPO / name
+    for name in ("AGENTS.md", "README.md", "CONTEXT.md"):
+        p = repo / name
         if p.exists():
             doc_candidates.append(p)
     for sub in ("docs", ".agents/skills"):
-        root = REPO / sub
+        root = repo / sub
         if root.exists():
             doc_candidates.extend(sorted(root.rglob("*.md")))
 
     for doc in doc_candidates:
-        rel = str(doc.relative_to(REPO))
+        rel = str(doc.relative_to(repo))
         in_fence = False
         for lineno, line in enumerate(
             doc.read_text(encoding="utf-8", errors="replace").splitlines(), 1
@@ -200,7 +223,7 @@ def check_doc_paths(add_error: Callable[[str, str, str], None]) -> None:
                     continue
                 if target.startswith("pkgs/by-name/qq/"):
                     continue
-                if not (REPO / target).exists():
+                if not (repo / target).exists():
                     add_error(
                         "broken-doc-path",
                         f"{rel}:{lineno}",
@@ -208,69 +231,53 @@ def check_doc_paths(add_error: Callable[[str, str, str], None]) -> None:
                     )
 
 
-def main() -> int:
-    args = sys.argv[1:]
-    strict = "--strict" in args
-    commit_msg_file: Path | None = None
-    if "--commit-msg" in args:
-        idx = args.index("--commit-msg")
-        if idx + 1 >= len(args):
-            print("error: --commit-msg requires a file path", file=sys.stderr)
-            return 2
-        commit_msg_file = Path(args[idx + 1])
+def check_untracked_jj(repo: Path, add_error: ErrorFn) -> None:
+    """Detect .nix and source.json files not yet snapshotted by jj."""
+    tracked = set(
+        subprocess.check_output(
+            [
+                "jj",
+                "--no-pager",
+                "--repository",
+                str(repo),
+                "file",
+                "list",
+                "--ignore-working-copy",
+                "--",
+                "modules",
+                "pkgs/by-name",
+            ],
+            text=True,
+        ).splitlines()
+    )
 
-    errors: list[str] = []
-    warnings: list[str] = []
+    disk_paths: list[str] = []
+    modules_dir = repo / "modules"
+    if modules_dir.exists():
+        for p in sorted(modules_dir.rglob("*.nix")):
+            if p.is_file():
+                disk_paths.append(str(p.relative_to(repo)))
 
-    def add_error(rule: str, loc: str, msg: str) -> None:
-        errors.append(f"[ERROR] ({rule}) {loc}: {msg}")
+    by_name_dir = repo / "pkgs" / "by-name"
+    if by_name_dir.exists():
+        for p in sorted(by_name_dir.rglob("*")):
+            if p.is_file() and (p.suffix == ".nix" or p.name == "source.json"):
+                disk_paths.append(str(p.relative_to(repo)))
 
-    def add_warn(rule: str, loc: str, msg: str) -> None:
-        if strict:
-            add_error(rule, loc, msg)
-        else:
-            warnings.append(f"[WARN ] ({rule}) {loc}: {msg}")
-
-    _ = add_warn
-
-    if commit_msg_file is not None:
-        check_commit_msg(commit_msg_file, add_error)
-        for item in errors:
-            print(item, file=sys.stderr)
-        return 1 if errors else 0
-
-    # Check untracked .nix and source.json files under modules/ and pkgs/by-name/.
-    # `git ls-files` is the right query even in this jj repo: every `jj` command snapshots the
-    # working copy and exports it to `.git`, and that exported view is exactly what import-tree
-    # and pkgs-by-name-for-flake-parts read. A file jj has not exported yet shows up here as
-    # untracked, which is the failure this rule is meant to catch.
-    untracked = subprocess.check_output(
-        [
-            "git",
-            "-C",
-            str(REPO),
-            "ls-files",
-            "--others",
-            "--exclude-standard",
-            "--",
-            "modules",
-            "pkgs/by-name",
-        ],
-        text=True,
-    ).splitlines()
-    for path in untracked:
-        if path.endswith(".nix") or (
-            path.startswith("pkgs/by-name/") and path.endswith("/source.json")
-        ):
+    for path in disk_paths:
+        if path not in tracked:
             add_error(
                 "untracked-nix",
                 path,
-                "untracked by VCS; run `jj st` to snapshot the working copy (a `git add` is a no-op here, jj owns the index) so import-tree / pkgs-by-name / flake eval sees it",
+                "untracked by jj; run `jj --no-pager st` to snapshot the working copy so import-tree / pkgs-by-name / flake eval sees it",
             )
 
-    # 检查 pkgs/by-name/* 的包结构、source.json、hash 和图标规则。
-    by_name_dir = REPO / "pkgs" / "by-name"
+
+def check_by_name_packages(repo: Path, add_error: ErrorFn) -> set[str]:
+    by_name_dir = repo / "pkgs" / "by-name"
     actual_pkgs: set[str] = set()
+    if not by_name_dir.exists():
+        return actual_pkgs
 
     for pkg_dir in sorted(by_name_dir.iterdir()):
         if not pkg_dir.is_dir():
@@ -279,28 +286,46 @@ def main() -> int:
         actual_pkgs.add(name)
         pfile = pkg_dir / "package.nix"
         sfile = pkg_dir / "source.json"
-        rel = str(pfile.relative_to(REPO))
+        rel = str(pfile.relative_to(repo))
         if not pfile.exists():
-            add_error("pkg-layout", str(pkg_dir.relative_to(REPO)), "缺少 package.nix")
+            add_error(
+                "pkg-layout", str(pkg_dir.relative_to(repo)), "missing package.nix"
+            )
             continue
 
         has_source_json = sfile.exists()
         if has_source_json:
-            validate_source_json(sfile, str(sfile.relative_to(REPO)), add_error)
+            validate_source_json(sfile, str(sfile.relative_to(repo)), add_error)
 
         code_lines = strip_nix_comments(
             pfile.read_text(encoding="utf-8", errors="replace")
         )
+        code_body = "\n".join(line for _, line in code_lines)
+
         for lineno, line in code_lines:
             if re.search(r'\bhash\s*=\s*""\s*;', line):
                 add_error(
-                    "empty-hash", f"{rel}:{lineno}", '空 hash = ""，请补全 SRI hash'
+                    "empty-hash",
+                    f"{rel}:{lineno}",
+                    'empty hash = ""; provide an SRI hash',
                 )
             if not has_source_json and INLINE_GH_RELEASE_RE.search(line):
                 add_error(
                     "inline-gh-release",
                     f"{rel}:{lineno}",
-                    "GitHub Release 产物请放入同目录 source.json 并调用 fetchGitHubRelease.nix，不要内联下载地址",
+                    "GitHub Release artifacts must use sibling source.json + pkgs/lib/fetchGitHubRelease.nix instead of inline URLs",
+                )
+            if PKG_REC_RE.search(line):
+                add_error(
+                    "pkg-no-rec",
+                    f"{rel}:{lineno}",
+                    "use `finalAttrs:` instead of `rec {` in pkgs/by-name derivations",
+                )
+            if WITH_PKGS_RE.search(line):
+                add_error(
+                    "pkg-no-with-pkgs",
+                    f"{rel}:{lineno}",
+                    "pass dependencies as callPackage function arguments instead of `with pkgs;`",
                 )
 
         has_1024 = any("hicolor/1024x1024/apps" in line for _, line in code_lines)
@@ -309,20 +334,33 @@ def main() -> int:
             add_error(
                 "hicolor-1024",
                 rel,
-                "仅安装 hicolor/1024x1024/apps（hicolor index.theme 未声明该档），应安装 512x512@2/apps 与 512x512/apps",
+                "hicolor index.theme omits 1024x1024/apps; install to 512x512@2/apps and 512x512/apps",
             )
 
-    # Scan modules and pkgs for forbidden options, env vars, and boundary leaks.
+        if BINARY_TOOL_RE.search(code_body) and "binaryNativeCode" not in code_body:
+            add_error(
+                "pkg-binary-provenance",
+                rel,
+                "binary repack must declare `meta.sourceProvenance = [lib.sourceTypes.binaryNativeCode]`",
+            )
+
+    return actual_pkgs
+
+
+def check_nix_trees(repo: Path, add_error: ErrorFn) -> None:
     for root_name in ("modules", "pkgs"):
-        root = REPO / root_name
+        root = repo / root_name
         if not root.exists():
             continue
         for nix_file in sorted(root.rglob("*.nix")):
-            rel = str(nix_file.relative_to(REPO))
+            rel = str(nix_file.relative_to(repo))
             is_host_or_fp = rel.startswith(("modules/hosts/", "modules/flake-parts/"))
-            for lineno, line in strip_nix_comments(
-                nix_file.read_text(encoding="utf-8", errors="replace")
-            ):
+            is_flake_parts = rel.startswith("modules/flake-parts/")
+            raw_text = nix_file.read_text(encoding="utf-8", errors="replace")
+            code_lines = strip_nix_comments(raw_text)
+            code_body = "\n".join(line for _, line in code_lines)
+
+            for lineno, line in code_lines:
                 if re.search(r"\b(GDK_SCALE|GDK_DPI_SCALE)\b", line):
                     add_error(
                         "gdk-scale",
@@ -357,6 +395,16 @@ def main() -> int:
                         f"{rel}:{lineno}",
                         "machine disk/mount path belongs in modules/hosts/<host>/, not a capability aspect",
                     )
+                if (
+                    root_name == "modules"
+                    and not is_flake_parts
+                    and DERIVATION_BUILDER_RE.search(line)
+                ):
+                    add_error(
+                        "derivation-in-modules",
+                        f"{rel}:{lineno}",
+                        "derivation builders belong under pkgs/by-name/, not Den aspects in modules/",
+                    )
                 if root_name == "pkgs":
                     if DRIVER_MITIGATION_RE.search(line):
                         add_error(
@@ -370,9 +418,99 @@ def main() -> int:
                             f"{rel}:{lineno}",
                             "use --prefix XDG_DATA_DIRS or --suffix GIO_EXTRA_MODULES instead of --set",
                         )
+                    if GDK_BACKEND_RE.search(line):
+                        add_error(
+                            "gdk-backend-in-pkg",
+                            f"{rel}:{lineno}",
+                            "do not hardcode GDK_BACKEND in pkgs/; let the session select Wayland",
+                        )
+                    if ABS_SRC_RE.search(line):
+                        add_error(
+                            "pkg-abs-src",
+                            f"{rel}:{lineno}",
+                            "absolute local src path breaks reproducibility",
+                        )
+                    if APPIMAGE_RUN_RE.search(line):
+                        add_error(
+                            "pkg-no-appimage-run",
+                            f"{rel}:{lineno}",
+                            "use appimageTools.wrapType2 or extract at build time instead of appimage-run",
+                        )
 
-    check_flake_files(add_error)
-    check_doc_paths(add_error)
+            if (
+                root_name == "pkgs"
+                and "gsettings-schemas" in code_body
+                and ("test -d" not in code_body or "glib-2.0/schemas" not in code_body)
+            ):
+                add_error(
+                    "pkg-schema-assert",
+                    rel,
+                    "packages wrapping gsettings-schemas must assert `test -d .../glib-2.0/schemas` in postFixup",
+                )
+
+            if root_name == "modules":
+                for match in CLASS_MODULE_SIG_RE.finditer(code_body):
+                    if re.search(r"\binputs\b", match.group(2)):
+                        add_error(
+                            "class-module-inputs",
+                            rel,
+                            f"Den `.{match.group(1)}` class module cannot request `inputs`; capture `inputs` in the outer flake-parts module",
+                        )
+
+
+def run_guard(
+    repo: Path,
+    *,
+    strict: bool = False,
+    skip_vcs: bool = False,
+) -> tuple[list[str], list[str], int]:
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    def add_error(rule: str, loc: str, msg: str) -> None:
+        errors.append(f"[ERROR] ({rule}) {loc}: {msg}")
+
+    def add_warn(rule: str, loc: str, msg: str) -> None:
+        if strict:
+            add_error(rule, loc, msg)
+        else:
+            warnings.append(f"[WARN ] ({rule}) {loc}: {msg}")
+
+    _ = add_warn
+
+    if not skip_vcs:
+        check_untracked_jj(repo, add_error)
+
+    actual_pkgs = check_by_name_packages(repo, add_error)
+    check_nix_trees(repo, add_error)
+    check_flake_files(repo, add_error)
+    check_doc_paths(repo, add_error)
+    return errors, warnings, len(actual_pkgs)
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    strict = "--strict" in args
+    skip_vcs = "--skip-vcs" in args
+    commit_msg_file: Path | None = None
+    if "--commit-msg" in args:
+        idx = args.index("--commit-msg")
+        if idx + 1 >= len(args):
+            print("error: --commit-msg requires a file path", file=sys.stderr)
+            return 2
+        commit_msg_file = Path(args[idx + 1])
+
+    if commit_msg_file is not None:
+        errors: list[str] = []
+        check_commit_msg(
+            commit_msg_file,
+            lambda rule, loc, msg: errors.append(f"[ERROR] ({rule}) {loc}: {msg}"),
+        )
+        for item in errors:
+            print(item, file=sys.stderr)
+        return 1 if errors else 0
+
+    errors, warnings, pkg_count = run_guard(REPO, strict=strict, skip_vcs=skip_vcs)
 
     for item in warnings:
         print(item, file=sys.stderr)
@@ -381,12 +519,12 @@ def main() -> int:
 
     if errors:
         print(
-            f"repo-guard 失败: {len(errors)} 错误, {len(warnings)} 警告",
+            f"repo-guard failed: {len(errors)} error(s), {len(warnings)} warning(s)",
             file=sys.stderr,
         )
         return 1
 
-    print(f"repo-guard ok ({len(actual_pkgs)} 本地包, {len(warnings)} 警告)")
+    print(f"repo-guard ok ({pkg_count} local pkgs, {len(warnings)} warnings)")
     return 0
 
 

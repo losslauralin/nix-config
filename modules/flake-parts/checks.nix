@@ -145,12 +145,26 @@ in {
         ]
       );
 
+    byNameMetaMissing =
+      builtins.filter (
+        name: let
+          pkg = config.flake.packages.${system}.${name} or null;
+          desc =
+            if pkg == null
+            then ""
+            else (pkg.meta.description or "");
+        in
+          !(builtins.isString desc) || desc == ""
+      )
+      byNamePkgs;
+
     errors =
       (map (x: "[den-694] 用户切面传递包含 nixos 类 (请移到宿主 includes): ${x}") userNixosLeaks)
       ++ (map (x: "[double-mixed] 混合切面在宿主与用户两侧重复 include: ${x}") doubleIncludedMixed)
       ++ (map (x: "[entity-leak] host 元数据误写在 den.aspects 上 (请移到 den.hosts): ${x}") aspectEntityLeaks)
       ++ (map (x: "[unregistered-host] modules/hosts/${x}/default.nix 未在 den.hosts 注册") unregisteredHosts)
-      ++ (map (x: "[overlay-local] ${x}") overlayMismatch);
+      ++ (map (x: "[overlay-local] ${x}") overlayMismatch)
+      ++ (map (x: "[pkg-meta] pkgs/by-name/${x}/package.nix missing non-empty meta.description") byNameMetaMissing);
   in {
     checks.den-invariants =
       pkgs.runCommand "den-invariants" {

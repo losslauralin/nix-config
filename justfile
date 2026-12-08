@@ -116,10 +116,11 @@ fmt *args:
 lint *args:
     nix fmt -- --fail-on-change --formatters deadnix,statix,shellcheck,ruff-check {{ args }}
 
-# 运行毫秒级静态检查，不执行 Nix 求值，检查未暂存的 .nix / source.json、source.json 校验、空 hash 和高危模式
+# Run fast static repository guard and its unit tests (milliseconds, no Nix eval)
 [group('common')]
 verify-fast *args:
     ./scripts/repo-guard.py {{ args }}
+    python3 -m unittest -q scripts/test_repo_guard.py
 
 # 运行纯 Nix 的 Den 图不变量检查而不构建系统，覆盖 den #694、混合切面重复、entity 泄漏和 overlay 回归
 [group('nix')]
@@ -423,9 +424,9 @@ repair-store *paths:
 fmt-check:
     nix fmt -- --fail-on-change
 
-# Run formatting check and flake check
+# Run static guard, formatting check, and flake check
 [group('common')]
-check-all: fmt-check check
+check-all: verify-fast fmt-check check
 
 # Build <host>'s system and diff it against the currently running system before os-switch.
 # Example: just diff mechrevo-nixos-noctalia

@@ -1,7 +1,7 @@
 # 磁盘布局采用 disko luks-btrfs 模板，仅管理根磁盘 nvme0n1。
 # 本文件为纯数据模块，只声明 disko.devices，该选项由 default.nix 引入的 disko.nixosModules.disko 提供。
 # 文件名前缀 `_` 让 import-tree 按忽略规则跳过它，防止被误解析为 flake-parts 模块。
-# 本文件只能由 default.nix 的 `nixos.imports = [ ./_disko.nix ]` 引入，且必须先执行 git add 才能进入 Nix store。
+# 本文件只能由 default.nix 的 `nixos.imports = [ ./_disko.nix ]` 引入，且必须先执行一次 jj 命令快照工作副本，使其导出到 .git 才能进入 Nix store。
 # Windows NTFS 数据盘 nvme1n1 不在此声明，该盘仅通过 udisks2 按需挂载，不进行分区或格式化。
 {
   disko.devices.disk.main = {

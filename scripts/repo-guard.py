@@ -240,6 +240,10 @@ def main() -> int:
         return 1 if errors else 0
 
     # Check untracked .nix and source.json files under modules/ and pkgs/by-name/.
+    # `git ls-files` is the right query even in this jj repo: every `jj` command snapshots the
+    # working copy and exports it to `.git`, and that exported view is exactly what import-tree
+    # and pkgs-by-name-for-flake-parts read. A file jj has not exported yet shows up here as
+    # untracked, which is the failure this rule is meant to catch.
     untracked = subprocess.check_output(
         [
             "git",
@@ -261,7 +265,7 @@ def main() -> int:
             add_error(
                 "untracked-nix",
                 path,
-                "untracked by VCS; run `jj st` (or `git add`) so import-tree / pkgs-by-name / flake eval sees it",
+                "untracked by VCS; run `jj st` to snapshot the working copy (a `git add` is a no-op here, jj owns the index) so import-tree / pkgs-by-name / flake eval sees it",
             )
 
     # 检查 pkgs/by-name/* 的包结构、source.json、hash 和图标规则。

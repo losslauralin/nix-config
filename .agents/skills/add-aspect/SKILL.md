@@ -5,7 +5,7 @@ description: Add lossilk aspects in this Den Nix config. Use when creating a mod
 
 # Add Aspect
 
-Add or wire one Den aspect by copying the nearest local pattern. Keep the edit narrow, never use `/nix/store/**` as evidence, and track new `modules/**/*.nix` files before any import-tree-dependent command.
+Add or wire one Den aspect by copying the nearest local pattern. Keep the edit narrow, keep `/nix/store/**` off limits, and snapshot new `modules/**/*.nix` files before any import-tree-dependent command.
 
 ## Branches
 
@@ -17,9 +17,9 @@ Add or wire one Den aspect by copying the nearest local pattern. Keep the edit n
 
 1. Read the local pattern.
 
-   Read `AGENTS.md`, `CONTEXT.md`, the nearest existing aspect module, and the nearest include site. Every search command includes `--glob '!/nix/store/**'`.
+   Read the nearest existing aspect module and the nearest include site.
 
-   Completion: you can name the copied pattern, target aspect path, include style, and include site; no command has read, listed, grepped, opened, evaluated, or inspected `/nix/store/**`.
+   Completion: you can name the copied pattern, target aspect path, include style, and include site.
 
 2. Choose the route.
 
@@ -27,11 +27,9 @@ Add or wire one Den aspect by copying the nearest local pattern. Keep the edit n
 
    Completion: the planned attrpath, file path if any, include expression, and validation command are fixed before editing.
 
-3. Verify package and option facts when needed.
+3. Check package and option names when needed.
 
-   Use user-provided facts or `nh search`: `nh search packages <query>` for packages, and `nh search options [--scope=<SCOPE>] <query>` for NixOS/Home Manager options where scope is `nixpkgs`, `home-manager`, or `all`.
-
-   Completion: either no package or option fact is needed, or every package/option claim came from the user or `nh search`; unresolved facts are turned into a user question instead of a guess.
+   Use `nh search packages <query>` for packages, and `nh search options [--scope=<SCOPE>] <query>` for NixOS/Home Manager options where scope is `nixpkgs`, `home-manager`, or `all`.
 
 4. Edit narrowly.
 
@@ -39,17 +37,13 @@ Add or wire one Den aspect by copying the nearest local pattern. Keep the edit n
 
    Completion: the diff contains no unrelated refactor, no preference-only movement, no invented namespace style, and no Den `includes` confused with Nix module `imports`.
 
-5. Track new aspect files before evaluation.
+5. Snapshot new aspect files before evaluation.
 
-   If a new `modules/**/*.nix` file was created, run `git add <file>` before any Nix evaluation, flake-backed formatting, or other import-tree-dependent command.
-
-   Completion: `git status --short` shows each new `modules/**/*.nix` file as tracked (`A`), not untracked (`??`).
+   If a new `modules/**/*.nix` file was created, run `jj --no-pager st` before any Nix evaluation, flake-backed formatting, or other import-tree-dependent command. Any `jj` command snapshots the working copy and exports it to `.git`, which is the view `import-tree` reads, so that command alone tracks the file — `git add` is not the tool in a jj repo. Without `.jj/`, fall back to `git add <file>`.
 
 6. Format and validate.
 
-   Use repo recipes. Prefer `just fmt <changed-files>` for formatting, and targeted host builds when the change is host-specific. `just check` runs when the user asks for it.
-
-   Completion: validation passed, or the exact failing command and failure are reported without using `/nix/store/**` as evidence.
+   Use repo recipes. `just verify-fast` is milliseconds and is the default close-out; `just fmt <changed-files>` and `just lint` go through `nix fmt`, which evaluates the flake and instantiates every formatter, so run them for `.nix` / `.py` edits rather than as a habit. `just check` runs when the user asks for it.
 
 ## Parallel Work
 
@@ -62,8 +56,6 @@ So in a parallel task, hand over the new aspect file only and say so explicitly.
 
 ## Stop Rules
 
-- If you are about to query `/nix/store/**`, stop immediately, report the attempted action, and wait for user direction.
-- If you already queried `/nix/store/**`, interrupt the session as invalid instead of continuing from that evidence.
-- If a new `modules/**/*.nix` file is still untracked and you are about to evaluate or run flake-backed tooling, stop and `git add` it first.
-- If package or option lookup cannot be answered by `nh search` or the user, ask rather than guessing.
+- If you are about to query `/nix/store/**`, stop and ask.
+- If a new `modules/**/*.nix` file is still untracked and you are about to evaluate or run flake-backed tooling, run `jj --no-pager st` first (or `git add` when the repo has no `.jj/`).
 - If the work requires `flake.nix`, `flake.lock`, or `pkgs/*`, get explicit confirmation before editing.

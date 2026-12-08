@@ -13,7 +13,7 @@ Scope: this skill is text a human reads. Text an agent reads — a skill, `AGENT
 
 ## Recon the voice first
 
-Read the text nearby before writing or reviewing it. `modules/**` comments are Chinese, why-first, dense. `*.md`, commit messages and identifiers are English. One name per thing, the same one the code and `git log` use. The deliberate voice — dense, direct, Chinese — is not a defect; raise a departure only when it breaks a convention, an ambiguity, or a translation.
+Read the text nearby before writing or reviewing it. `modules/**` comments are Chinese, why-first, dense. `*.md`, commit messages and identifiers are English. One name per thing, the same one the code and `jj log` use. The deliberate voice — dense, direct, Chinese — is not a defect; raise a departure only when it breaks a convention, an ambiguity, or a translation.
 
 ## What earns a comment
 

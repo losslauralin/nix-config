@@ -126,7 +126,7 @@ sudo ip link set wlan0 up
 wpa_supplicant -B -i wlan0 -c <(wpa_passphrase "SSID" "password")
 
 # 2. Clone the repository and review modules/hosts/<host>/_disko.nix
-git clone https://github.com/losslauralin/nix-config.git
+jj git clone https://github.com/losslauralin/nix-config.git
 cd nix-config
 sudo nix run github:nix-community/disko -- \
   --mode disko modules/hosts/<host>/_disko.nix
@@ -142,7 +142,7 @@ reboot
 just os-switch .#<host> --ask
 ```
 
-Track new host files with `git add` before evaluation, because `import-tree` ignores untracked files.
+Track new host files by running `jj --no-pager st` before evaluation, because `import-tree` only sees files that `jj` has exported to `.git`.
 
 ### VM testing
 

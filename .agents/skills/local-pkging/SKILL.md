@@ -23,20 +23,14 @@ Choose the route from what upstream ships:
 
 ## Steps
 
-1. **Read the local pattern.** `AGENTS.md`, `CONTEXT.md`, `modules/flake-parts/nixpkgs.nix`, and the nearest package under `pkgs/by-name/`: a binary repack (`piliplus`), a Go build (`gf`), a data-only package (`rime-wanxiang`).
+1. **Read the local pattern.** `modules/flake-parts/nixpkgs.nix`, and the nearest package under `pkgs/by-name/`: a binary repack (`piliplus`), a Go build (`gf`), a data-only package (`rime-wanxiang`).
 
-   Completion: you can name the example you are copying, its file layout, and the route you chose.
-
-2. **Fix the facts before writing.** Version, artifact URL, runtime dependencies, and build recipe come from the user, the upstream repo at the pinned revision, or `nh search` — never from a store path or a guess. Three questions decide the shape:
+2. **Settle the facts.** Version, artifact URL, runtime dependencies, and build recipe come from the user, the upstream repo, or `nh search`. Three questions decide the shape:
    - Does upstream publish a versioned artifact, or only a rolling tag / `latest` URL? (`rules/version-management.md`)
    - Does the app update itself at runtime? (`rules/self-updating-apps.md`)
    - Does the artifact's name or contents change with the version?
 
-   Completion: every fact in the derivation traces to the user, upstream, `nh search`, or a repo file — and each one you could not settle became a question to the user.
-
 3. **Get approval for `pkgs/*`.** `AGENTS.md` requires explicit confirmation before editing `pkgs/*`, `flake.nix`, or `flake.lock`. Ask, then edit.
-
-   Completion: the user approved the package directory before the file was created.
 
 4. **Write `pkgs/by-name/<name>/package.nix`.** This file is the single source of truth for fetch, unpack, install layout, wrapper deltas, `passthru.updateScript`, and `meta`. Repo style beats the vendored snippets: dependencies as function arguments (`{ lib, fetchurl, ... }:` under `callPackage`), `finalAttrs` rather than `rec`, `meta.mainProgram` when the command is not `pname`, and `passthru.updateScript = nix-update-script {}` for anything with a versioned upstream.
 
@@ -46,42 +40,19 @@ Choose the route from what upstream ships:
 
    Completion: no Den aspect or module holds derivation logic, and the file is the only place the upstream URL and hash appear.
 
-5. **Track it before anything evaluates it.** `git add pkgs/by-name/<name>/package.nix` — `pkgs-by-name-for-flake-parts` and import-tree only see tracked files.
+5. **Snapshot it before anything evaluates it.** Run `jj --no-pager st`. Any `jj` command snapshots the working copy and exports it to `.git`, which is the view `pkgs-by-name-for-flake-parts` reads — so that one command tracks the file and `git add` is never needed alongside it. Without `.jj/`, fall back to `git add pkgs/by-name/<name>/package.nix`.
 
-   Completion: `git status --short` shows the package as `A`, not `??`.
-
-6. **Wire the consumer thinly.** A new aspect file following `modules/desktop/input/fcitx5-rime-wanxiang.nix`: bind `inputs` in the **outer** aspect function and reference `inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.<name>` inside the class module. Den injects `pkgs`, `lib`, and `config` into class modules — **not** `inputs`, so a class-module signature that asks for it fails evaluation. Aspect mechanics are `add-aspect`'s; leave the host/user include list to the user.
+6. **Wire the consumer thinly.** A new aspect file following `modules/desktop/input/fcitx5-rime-wanxiang.nix`: consume `pkgs.local.<name>` inside the class module. Den injects `pkgs`, `lib`, and `config` into class modules — **not** `inputs`, so a class-module signature that asks for it fails evaluation. Aspect mechanics are `add-aspect`'s; leave the host/user include list to the user.
 
    Completion: the consumer diff is wiring and configuration only — no packaging, no source-layout fix.
 
-7. **Format and validate.** `just fmt <changed files>`; `NO_NOM=1 just build .#<name>`; `NO_NOM=1 just check` once it is wired into a configuration.
+7. **Format and build.** `just fmt <changed files>` for `.nix` changes — it goes through `nix fmt`, so it costs a flake eval plus formatter instantiation, not milliseconds. `NO_NOM=1 just build .#<name>` proves the derivation. Report a failure as it came, with the command and its output — an external failure (mirror, certificate, network) stays external and is not worked around by changing package code.
 
-   Completion: validation passed, or the exact failing command and its output are reported — with an external failure (mirror, certificate, network) reported as itself, never worked around by changing package code.
-
-8. **Prove the wiring by evaluating, not by reading.** See [Verifying the wiring](#verifying-the-wiring).
-
-   Completion: the package appears in the evaluated configuration and resolves to the local derivation.
-
-9. **Hand activation to the user.** `just os-switch`, and any behaviour that appears only after it, are theirs. Say so and stop.
-
-   Completion: the user has the command to run and knows what it will and will not change.
-
-## Verifying the wiring
-
-Compare the package inside the evaluated configuration against the standalone one:
-
-```sh
-nix eval --raw '.#nixosConfigurations.<host>.config.home-manager.users.<user>.home.packages' \
-  --apply 'ps: builtins.concatStringsSep "\n" (map (p: p.pname or p.name) ps)' | grep <name>
-```
-
-Then compare that entry's `outPath` with `.#packages.<system>.<name>` to prove it is the local derivation and not a nixpkgs package of the same name.
-
-An aspect is only *defined* when its file is imported by import-tree, and only *takes effect* through an include — a host with no include is expected to lack the package.
+8. **Hand activation to the user.** `just os-switch` is theirs. Say so and stop.
 
 ## Rules
 
-- `/nix/store/**` is never evidence. `AGENTS.md`'s Hard Stop is authoritative; nothing here narrows it.
+- `/nix/store/**` is off limits; `AGENTS.md`'s Hard Stop is authoritative.
 - Never run a build-time-interpolated script inside the real home directory. `HOME=…` does not isolate a path Nix expanded at build time; run it in a copy or with a substituted home.
 - Interactive and privileged commands belong to the user. Builds and evaluation are fine; `just os-switch` is not.
 

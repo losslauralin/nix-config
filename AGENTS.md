@@ -1,15 +1,7 @@
 # AGENTS.md
 
-NixOS + Home Manager config on `denful/den` + `flake-parts` (namespace `lossilk`).
-
-- **Confirm first**: `flake.lock`, `pkgs/*`. Never edit `flake.nix` directly (`flake-file.inputs` + `just write-flake`).
-- **Never run**: `just os-switch`, `sudo`, `jj git push`, or repo-wide `jj op restore` (unless asked; `op log` is shared across all workspaces and auto-exports to `.git`).
-- **Den**: Put `nixos` and mixed (`nixos` + `homeManager`/`user`) aspects on the host; put host facts on `den.hosts.<system>.<host>` (not `den.aspects`), read via `{ host, ... }: host.<fact> or null`.
-- **Track before eval**: Run `jj --no-pager st` after creating any `.nix` / `source.json` file. Any `jj` command snapshots the working copy and exports it to `.git`, and that export is what `import-tree`, `pkgs-by-name-for-flake-parts`, and `scripts/repo-guard.py` read — so `jj` alone tracks the file and a separate `git add` is never the tool here. Only when the repo has no `.jj/` does `git add <paths>` apply.
-- **VCS (`jj` preferred)**:
-  - When `.jj/` exists: use `jj --no-pager` with `-m`/`--stdin` (never interactive commands like `jjui`, `split`, `diffedit`, `arrange`). Keep one logical change per unit via `jj commit -m ...` (or `jj commit <paths> -m ...` to split by path); fold follow-ups with `jj squash -u` / `jj absorb`. Use `jj workspace add` (+ `jj workspace forget` on cleanup) for parallel agents so the `default` workspace stays with the user and shared `.git` avoids concurrent external writers (every `jj` command triggers `auto git import`/`export`).
-  - Megamerge (`modules/dev/git/jujutsu.nix`, `.agents/skills/jj-megamerge/SKILL.md`): enables single-eval whole-system NixOS testing across parallel tracks without repeating costly per-branch closure builds or missing cross-module option conflicts. Never modify `private:*` commits or run `jj tug` / move bookmarks unless asked. Start independent work via `jj new trunk()`, or after committing above a megamerge run `jj stage` to slide independent changes between `trunk()` and `closest_merge(@)` (`jj stack <rev>` attaches an existing change).
-  - Plain `.git/` without `.jj/` (including a `git worktree`): do not run `jj`. Use `git add <paths>` + `git commit -F - <<'EOF'`. Confirm `.jj/` is absent before taking this branch — in a colocated repo the two VCS views drift and `git` silently succeeds against a stale index.
-  - Commit message: English `type(scope): summary` + `Verified:` + `Assisted-by: <model>`.
-- **Verify cheaply**: `just verify-fast` (pure Python, milliseconds) is the default close-out, and it already covers docs via its broken-path rule. `just fmt` and `just lint` both go through `nix fmt`, which evaluates the flake and instantiates 11 formatters — seconds on a warm store, minutes cold, so reach for them on `.nix` / `.py` edits rather than as a habit. `just verify-den` and `just verify-host <host>` are for the tracks that touch them; skip heavy `just check` / `just os-build` / `just build-vm` unless asked (reserved for unified megamerge testing). Avoid reading `/nix/store/**` as docs (`nh search` instead).
-- **Language**: Repo text in English; replies to user in Chinese.
+- Confirm before editing `flake.lock` or `pkgs/*`. Never edit `flake.nix` directly (use `flake-file.inputs` + `just write-flake`).
+- Never run `just os-switch`, `sudo`, `jj git push`, `jj op restore`, or any `git` CLI command (`jj` only).
+- Use `jj --no-pager` non-interactively: run `jj --no-pager st` after creating `.nix` or `source.json` files, and commit with `jj --no-pager commit -m ...` (`type(scope): summary` + `Verified:` + `Assisted-by: <model>`). Never modify `private:*` commits or move bookmarks unless asked.
+- Verify with `just verify-fast` (default), `just verify-den`, `just verify-host <host>`, and `just fmt`/`just lint` for `.nix`/`.py`. Use `nh search` instead of reading `/nix/store/**`.
+- Repo text in English; replies to user in Chinese.

@@ -167,6 +167,17 @@ stdenv.mkDerivation {
             {"derivation-in-modules", "class-module-inputs"} <= self.rules_triggered()
         )
 
+    def test_no_git_doc_rule(self) -> None:
+        write_text(self.repo, "AGENTS.md", "Run `git add .` before eval.\n")
+        self.assertIn("no-git-doc", self.rules_triggered())
+
+        write_text(
+            self.repo,
+            "AGENTS.md",
+            "Run `jj --no-pager st` and `jj git clone` (never run `git`).\n",
+        )
+        self.assertNotIn("no-git-doc", self.rules_triggered())
+
     def test_commit_msg_validation(self) -> None:
         bad = write_text(self.repo, "bad.msg", "updated stuff")
         errs: list[str] = []

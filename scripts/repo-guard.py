@@ -65,6 +65,9 @@ CLASS_MODULE_SIG_RE = re.compile(
 DOC_PATH_RE = re.compile(
     r"`((?:modules|pkgs|scripts|docs|\.agents/skills)/[A-Za-z0-9_./-]+)`"
 )
+DOC_GIT_CMD_RE = re.compile(
+    r"(?<![A-Za-z0-9_-])git\s+(?:add|commit|push|pull|fetch|clone|checkout|switch|reset|stash|rebase|merge|branch|worktree|log|status|diff|ls-files|rev-parse)\b"
+)
 COMMIT_SUBJECT_RE = re.compile(
     r"^(feat|fix|chore|docs|refactor|test|ci|build|perf|style|revert)(\([a-z0-9_./-]+\))?: .+"
 )
@@ -212,6 +215,14 @@ def check_doc_paths(repo: Path, add_error: ErrorFn) -> None:
         for lineno, line in enumerate(
             doc.read_text(encoding="utf-8", errors="replace").splitlines(), 1
         ):
+            sanitized = re.sub(r"\bjj\s+(?:--[a-z-]+\s+)*git\b", "JJ_GIT", line)
+            sanitized = sanitized.replace("git+file://", "GIT_URI")
+            if DOC_GIT_CMD_RE.search(sanitized):
+                add_error(
+                    "no-git-doc",
+                    f"{rel}:{lineno}",
+                    "repo docs must use jj commands, not standalone git CLI commands",
+                )
             if line.lstrip().startswith("```"):
                 in_fence = not in_fence
                 continue

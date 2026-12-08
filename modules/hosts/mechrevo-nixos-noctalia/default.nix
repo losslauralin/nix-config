@@ -71,6 +71,7 @@
       desktop._.apps._.pulse # 提供本地 by-name 重打包上游 .tar.gz 的 MyGo GUI 系统活动监视器。
       desktop._.apps._.omamail # 提供取代 thunderbird 的 NSH(GTK4) 邮件客户端，包在 pkgs/by-name/omamail。
       desktop._.apps._.mygo-music # 提供支持本地文件和插件曲库的 MyGo GUI 音乐播放器，同样由本地 by-name 包重打包上游 .tar.gz。
+      desktop._.apps._.disktree # 提供按嵌套 treemap 展示磁盘占用的 GTK4 磁盘空间浏览器，同样由本地 by-name 包重打包上游 .tar.gz。
       desktop._.apps._.akproxy # 提供订阅转 OpenAI 接口的代理 GUI，包与构建方式由上游 akproxy flake 的 overlay 提供。
       desktop._.apps._.file-manager # 启用 luciole GUI 文件管理器，配合真机桌面环境和 udisks2 使用。
       desktop._.apps._.obsidian

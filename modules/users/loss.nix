@@ -63,8 +63,5 @@
       <lossilk/networking/ssh/agent>
       <lossilk/security/bitwarden>
     ];
-
-    # initialPassword 属于 user 类，由 den.provides.os-user 自动路由到 users.users.loss。
-    user.initialPassword = "loss";
   };
 }

@@ -52,10 +52,11 @@
 
     What the script does
     --------------------
-      1/4  verify the embedded store closure (NAR hashes)   [skip: SKIP_VERIFY=1]
-      2/4  partition /dev/nvme0n1 with disko (ERASES the disk)
-      3/4  copy the repo source to /mnt/etc/nixos
-      4/4  nixos-install --closure (substituters disabled: offline, fails fast)
+      1/5  verify the embedded store closure (NAR hashes)   [skip: SKIP_VERIFY=1]
+      2/5  partition /dev/nvme0n1 with disko (ERASES the disk)
+      3/5  copy the repo source to /mnt/etc/nixos
+      4/5  nixos-install --closure (substituters disabled: offline, fails fast)
+      5/5  set the login password for loss (the config ships none)
 
     Prompts you will see
     --------------------
@@ -65,6 +66,9 @@
                              only passphrase entry. It cannot be automated away:
                              the passphrase is the disk security boundary and is
                              never stored on the ISO.
+      "New password"         login password for user loss, typed twice. The
+                             repository declares no password, so this is the
+                             only way to get a usable account after reboot.
 
     After the install
     -----------------
@@ -72,7 +76,7 @@
         nixos-rebuild switch --flake /etc/nixos#mechrevo-nixos-noctalia
       This first rebuild needs network for the flake inputs pinned in flake.lock.
 
-    If step 1/4 fails
+    If step 1/5 fails
     -----------------
       "path ... was modified!" = the store path baked into this ISO is corrupt
       (NAR bytes vs SQLite hash). Nothing has been written to disk yet. Repair
@@ -138,20 +142,20 @@ in {
                   # 预检 ISO 内嵌闭包的 NAR 内容与注册 hash 是否一致，损坏时提前中止，避免 nixos-install 复制中途失败。
                   # 预检需要完整读取闭包，设置 SKIP_VERIFY=1 可跳过。
                   if [[ ! -v SKIP_VERIFY ]]; then
-                    echo ">> [1/4] verifying embedded closure (NAR hashes, read-only)"
+                    echo ">> [1/5] verifying embedded closure (NAR hashes, read-only)"
                     nix-store --verify-path $(nix-store -qR "${targetClosure}")
                   fi
 
-                  echo ">> [2/4] partitioning (disko asks for the LUKS passphrase twice:"
+                  echo ">> [2/5] partitioning (disko asks for the LUKS passphrase twice:"
                   echo "         enter + confirm; it is reused to open the volume)"
                   "${config.system.build.diskoScript}"
 
-                  echo ">> [3/4] copying repo to /mnt/etc/nixos"
+                  echo ">> [3/5] copying repo to /mnt/etc/nixos"
                   mkdir -p /mnt/etc/nixos
                   cp -a "${repoSource}"/. /mnt/etc/nixos/
                   chmod -R u+w /mnt/etc/nixos
 
-                  echo ">> [4/4] installing system (offline: substituters disabled)"
+                  echo ">> [4/5] installing system (offline: substituters disabled)"
                   nixos-install \
                     --root /mnt \
                     --closure "${targetClosure}" \
@@ -160,6 +164,9 @@ in {
                     --option substitute false \
                     --option substituters "" \
                     --option connect-timeout 5
+
+                  echo ">> [5/5] setting the login password for loss"
+                  nixos-enter --root /mnt -c 'passwd loss'
 
                   sync
                   echo ">> done: remove the install media and reboot."

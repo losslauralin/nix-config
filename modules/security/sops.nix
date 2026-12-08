@@ -1,4 +1,3 @@
-# 所有切面的密钥解密共享此 sops-nix 配置模块，统一使用 SSH host key /etc/ssh/ssh_host_ed25519_key 解密。
 {inputs, ...}: {
   flake-file.inputs.sops-nix = {
     url = "github:Mic92/sops-nix";
@@ -8,12 +7,18 @@
   lossilk.security._.sops = {
     nixos = {
       imports = [inputs.sops-nix.nixosModules.sops];
-      sops.age.sshKeyPaths = ["/etc/ssh/ssh_host_ed25519_key"];
+      # 不用 SSH host key：本机没有运行 sshd，/etc/ssh/ssh_host_ed25519_key 不存在。
+      sops.age.keyFile = "/var/lib/sops-nix/key.txt";
     };
 
     homeManager = {
+      config,
+      pkgs,
+      ...
+    }: {
       imports = [inputs.sops-nix.homeManagerModules.sops];
-      sops.age.sshKeyPaths = ["/etc/ssh/ssh_host_ed25519_key"];
+      home.packages = [pkgs.sops pkgs.age];
+      sops.age.keyFile = "${config.home.homeDirectory}/.config/sops/age/keys.txt";
     };
   };
 }

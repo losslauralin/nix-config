@@ -53,7 +53,7 @@
       #   - desktop/apps/akproxy 通过 nixos.nixpkgs.overlays 注入上游 akproxy flake 的 overlays.default。
       #   - hacking 启用 nixos.programs.wireshark.enable 并设置 environment.etc.hosts.mode。
       #   - virt/arion 配置 nixos.virtualisation.podman.{dockerSocket,dns} 和 podman 组。
-      #   - security/sops 在 nixos 和 homeManager 两侧配置 sops.age.sshKeyPaths，见下方 security._.sops。
+      #   - security/sops 在 nixos 和 homeManager 两侧配置 sops.age.keyFile，见下方 security._.sops。
       #   - security/keyring 在 nixos 侧启用 services.gnome.gnome-keyring，在 homeManager 侧启动 gnome-keyring-daemon 用户服务。
       # 它们的 homeManager 和 user 配置由 loss 的 den.batteries.host-aspects 投影到用户侧，不要在宿主和用户两边重复包含。
       system._.xdg

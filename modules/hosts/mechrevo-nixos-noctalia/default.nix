@@ -81,7 +81,7 @@
       desktop._.social._.qq
       desktop._.social._.telegram
       desktop._.social._.wechat
-      desktop._.localsend
+      desktop._.omasend # 提供 LocalSend 协议的 GTK4 客户端 omasend，并由切面开放 53317 的 TCP/UDP 入站端口。
       gaming._.max
       security._.sops
       security._.keyring # 提供 org.freedesktop.secrets（Secret Service），供 Electron safeStorage 等 libsecret 客户端使用。

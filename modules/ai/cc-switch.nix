@@ -11,7 +11,7 @@
 # 本切面只安装软件包，不生成配置文件：账号目录和供应商配置由应用保存在自身 XDG 目录中，
 # 与 pulse.nix、piliplus.nix 的配置策略一致。
 {
-  lossilk.ai._.cc-switch._.local.homeManager = {pkgs, ...}: {
+  lossilk.ai._.cc-switch.homeManager = {pkgs, ...}: {
     home.packages = [
       pkgs.local.cc-switch
     ];

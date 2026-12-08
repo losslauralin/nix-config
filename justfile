@@ -601,6 +601,11 @@ list-failed:
 list-systemd:
     systemctl list-units 'systemd-*'
 
+# Commit current working copy from stdin via jj, auto-adding Assisted-by in Paseo agent sessions
+[group('jj')]
+commit *args:
+    ./scripts/jj-commit.sh {{ args }}
+
 # Run jj garbage collection for obsolete operations and objects
 [group('jj')]
 jj-gc:

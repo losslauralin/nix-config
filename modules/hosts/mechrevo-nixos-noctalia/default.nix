@@ -62,7 +62,7 @@
       virt._.arion # 作为 compose 的 Nix 交互式 CLI。
       desktop._.umbriel-noctalia-desktop
       nix._.nh # 通过 systemd 定期执行 nh clean all，清理系统、全部用户 profile 和 gcroots。
-      ai._.cc-switch._.local # 在 Claude Code、Codex 等工具间切换 API 供应商，包在 pkgs/by-name/cc-switch。
+      ai._.cc-switch # 在 Claude Code、Codex 等工具间切换 API 供应商，包在 pkgs/by-name/cc-switch。
       ai._.eta # 启用本地 by-name 打包的 eta 常驻用户服务和桌面客户端。
       ai._.paseo-daemon # 常驻 Paseo daemon（若只由桌面客户端临时托管可移除此行）。
       ai._.paseo # 安装本地一体化打包的 Paseo（桌面客户端 + CLI）。

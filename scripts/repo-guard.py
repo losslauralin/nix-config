@@ -13,10 +13,9 @@ Checks core silent-failure invariants that Nix eval does not catch:
   8. flake.nix retains its DO-NOT-EDIT generated header
   9. flake.lock has no duplicate GitHub owner/repo among root inputs
  10. Markdown docs/skills contain no broken repo-relative backtick paths or standalone git CLI commands
- 11. Optional --commit-msg <file> validation (Conventional Commit shape, no literal \\n or $')
 
 Usage:
-  scripts/repo-guard.py [--strict] [--skip-vcs] [--commit-msg <file>]
+  scripts/repo-guard.py [--strict] [--skip-vcs]
 """
 
 from __future__ import annotations
@@ -47,9 +46,6 @@ DOC_PATH_RE = re.compile(
 )
 DOC_GIT_CMD_RE = re.compile(
     r"(?<![A-Za-z0-9_-])git\s+(?:add|commit|push|pull|fetch|clone|checkout|switch|reset|stash|rebase|merge|branch|worktree|log|status|diff|ls-files|rev-parse)\b"
-)
-COMMIT_SUBJECT_RE = re.compile(
-    r"^(feat|fix|chore|docs|refactor|test|ci|build|perf|style|revert)(\([a-z0-9_./-]+\))?: .+"
 )
 
 ErrorFn = Callable[[str, str, str], None]
@@ -112,31 +108,6 @@ def validate_source_json(sfile: Path, rel: str, add_error: ErrorFn) -> None:
                 rel,
                 "autoUpdate = false requires a non-empty reason",
             )
-
-
-def check_commit_msg(msg_path: Path, add_error: ErrorFn) -> None:
-    try:
-        raw = msg_path.read_text(encoding="utf-8")
-    except OSError as exc:
-        add_error("commit-msg", str(msg_path), f"cannot read commit message: {exc}")
-        return
-    lines = [ln for ln in raw.splitlines() if not ln.startswith("#")]
-    if not lines or not lines[0].strip():
-        add_error("commit-msg", str(msg_path), "empty commit subject")
-        return
-    subject = lines[0]
-    if "\\n" in subject or "$'" in subject:
-        add_error(
-            "commit-msg",
-            str(msg_path),
-            "literal \\n or $' in subject; pass multiline message via stdin heredoc",
-        )
-    if not COMMIT_SUBJECT_RE.match(subject):
-        add_error(
-            "commit-msg",
-            str(msg_path),
-            f"subject must match 'type(scope): summary', got: {subject!r}",
-        )
 
 
 def check_flake_files(repo: Path, add_error: ErrorFn) -> None:
@@ -413,23 +384,6 @@ def main() -> int:
     args = sys.argv[1:]
     strict = "--strict" in args
     skip_vcs = "--skip-vcs" in args
-    commit_msg_file: Path | None = None
-    if "--commit-msg" in args:
-        idx = args.index("--commit-msg")
-        if idx + 1 >= len(args):
-            print("error: --commit-msg requires a file path", file=sys.stderr)
-            return 2
-        commit_msg_file = Path(args[idx + 1])
-
-    if commit_msg_file is not None:
-        errors: list[str] = []
-        check_commit_msg(
-            commit_msg_file,
-            lambda rule, loc, msg: errors.append(f"[ERROR] ({rule}) {loc}: {msg}"),
-        )
-        for item in errors:
-            print(item, file=sys.stderr)
-        return 1 if errors else 0
 
     errors, warnings, pkg_count = run_guard(REPO, strict=strict, skip_vcs=skip_vcs)
 

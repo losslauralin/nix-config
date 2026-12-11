@@ -262,16 +262,19 @@ up *names:
       exit 1
     fi
 
-    # Commit updates by category: flake.lock once, and each updated local package separately.
+    # Batch all updates from this run into a single commit at the end.
     # Leave any source.json that was already modified before this run uncommitted in @.
     mapfile -t dirty_before < <(jj --no-pager diff --name-only -- pkgs/by-name)
+    batch_paths=()
+    batch_names=()
 
-    commit_pkg() {  # Commit an updated package's source.json via jj
+    stage_pkg() {  # Queue an updated package's source.json for the batch commit
       local name=$1 path="pkgs/by-name/$1/source.json"
       if contains "$path" "${dirty_before[@]}"; then
         echo "$path had uncommitted changes before running; leaving it uncommitted" >&2
       elif [[ -n $(jj --no-pager diff --name-only -- "$path") ]]; then
-        jj commit -m "chore($name): update" -- "$path"
+        batch_paths+=("$path")
+        batch_names+=("$name")
       fi
     }
 
@@ -281,7 +284,8 @@ up *names:
       else
         nix flake update "${inputs[@]}"
         if [[ -n $(jj --no-pager diff --name-only -- flake.lock) ]]; then
-          jj commit -m 'chore(packages): update flake inputs' -- flake.lock
+          batch_paths+=(flake.lock)
+          batch_names+=(flake-inputs)
         fi
       fi
     fi
@@ -294,8 +298,18 @@ up *names:
         ./scripts/up-pkgs.py --dry-run "${locals[@]}" || rc_local=$?
       else
         ./scripts/up-pkgs.py "${locals[@]}" || rc_local=$?
-        for p in "${locals[@]}"; do commit_pkg "$p"; done
+        for p in "${locals[@]}"; do stage_pkg "$p"; done
       fi
+    fi
+
+    # One commit for everything this run changed: flake.lock plus every updated source.json.
+    if ((!dry_run)) && ((${#batch_paths[@]})); then
+      {
+        echo "chore(up): update ${batch_names[*]}"
+        echo
+        echo "Batch update from a single 'just up' run:"
+        for n in "${batch_names[@]}"; do echo "- $n"; done
+      } | ./scripts/jj-commit.sh -- "${batch_paths[@]}"
     fi
 
     # Print remaining dirty paths under pkgs/by-name that were pre-existing.

@@ -55,12 +55,12 @@
 # 内建默认表和 examples 都未预设 window-swap-next 和 window-swap-previous。
 # 这两个动作已实现但没有默认绑定，因此由本文件补充。
 {inputs, ...}: {
-  # nixpkgs 中的 Umbriel 固定在旧提交上，且其 programs.umbriel 模块缺少 systemd 和 portal 集成。
-  # 因此这里直接引入上游 flake，以获取最新源码和官方 nixosModules，该模块会通过 disabledModules 禁用 nixpkgs 的同名模块。
-  # 配置 follows 使上游共用本 flake 的 nixpkgs，避免重复引入并保持与系统其余部分版本一致。
+  # 上游官方二进制缓存说明: https://github.com/noctalia-dev/umbriel
+  # 要命中 noctalia.cachix.org，必须跟 cachix 分支（CI 最近一次缓存成功的提交），
+  # 且不能设 inputs.nixpkgs.follows: cache 里的 store path 是用上游自己锁定的 nixpkgs 算的，
+  # 改成 follows 会让路径全部不匹配，所有包都退化为本地编译。
   flake-file.inputs.umbriel = {
-    url = "github:noctalia-dev/umbriel";
-    inputs.nixpkgs.follows = "nixpkgs";
+    url = "github:noctalia-dev/umbriel/cachix";
   };
 
   lossilk.desktop._.compositor._.umbriel = {
@@ -261,11 +261,10 @@
               repeat = false;
             };
           }
-          // lib.optionalAttrs (config.xdg.desktopEntries ? eta) {
-            # 启动 eta PWA 的 agent 应用。Mod+A 在上游内建默认表和模板中均未占用。
-            # 启动命令来自 modules/ai/eta/pwa.nix 中的 xdg.desktopEntries.eta.exec，未启用 eta PWA 切面的宿主不绑定此键。
+          // lib.optionalAttrs (builtins.elem "paseo" installedPrograms) {
+            # Mod+A 启动 Paseo 桌面客户端，未安装 paseo 的宿主不绑定。
             "Mod+A" = {
-              action = "spawn ${config.xdg.desktopEntries.eta.exec}";
+              action = "spawn ${lib.getExe' pkgs.local.paseo "paseo-desktop"}";
               repeat = false;
             };
           };

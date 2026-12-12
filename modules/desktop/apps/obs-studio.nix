@@ -20,28 +20,22 @@
 # 它还默认开启基于 CEF 的浏览器源 ENABLE_BROWSER，以支持弹幕和网页叠加层，代价是闭包体积较大。
 # 本机 NVIDIA 驱动版本为 595.99.02，满足 NVENC 要求。
 #
-# 必须设置 `cudaSupport = true`，否则编码器列表中不会出现 NVENC，只剩下 x264。
-# 未开启该选项时，日志会输出以下错误：
-#     [NVENC] Test process failed: nvenc_lib
-#     NVENC not supported
-#     Failed to initialize module 'obs-nvenc.so'
-# 这表示 NVENC 能力检测失败，OBS 只能使用 CPU 编码。
+# NVENC 需要驱动库目录出现在探测子进程的搜索路径里，否则只剩 x264，日志报
+#   [NVENC] Test process failed: nvenc_lib
+#   NVENC not supported
+#   Failed to initialize module 'obs-nvenc.so'
+# 该子进程由 nvenc-helpers.c 的 os_get_executable_path_ptr("obs-nvenc-test") 拉起，
+# 再 dlopen("libnvidia-encode.so.1")；NixOS 没有全局 ldconfig，nixpkgs 的 addDriverRunpath
+# 也只覆盖 lib/，bin/ 下的探测程序没有 /run/opengl-driver/lib 的 RUNPATH。
 #
-# OBS 在独立子进程中执行 NVENC 能力检测，对应代码位于 plugins/obs-nvenc/nvenc-helpers.c 中的 `os_get_executable_path_ptr("obs-nvenc-test")`。
-# 位于 $out/bin 下的该二进制会调用 `dlopen("libnvidia-encode.so.1")`。
-# nixpkgs 的 postFixup 仅对 `$out/lib/lib*.so` 和 `$out/lib/obs-plugins/*.so` 调用了 addDriverRunpath，未覆盖 $out/bin。
-# NixOS 没有全局 ldconfig 提供驱动目录，因此子进程无法找到 /run/opengl-driver/lib。
-# 直接运行系统中的该二进制，实测报错 "Cannot load libnvidia-encode.so.1"。
-# 手动设置 LD_LIBRARY_PATH 后输出 `driver_ver=595.99.02 nvenc_ver=13.0 Ada nvenc_supported=true`，说明硬件与驱动均正常。
+# 不能只修补本包里的 obs-nvenc-test: os_get_executable_path_ptr 读 /proc/self/exe，
+# 而 bin/.obs-wrapped 是指向缓存包的软链，实际执行的仍是缓存里未修补的探测程序。
+# 这里改为在 bin/obs 启动脚本里设置 LD_LIBRARY_PATH，探测子进程继承该变量后即可加载驱动库。
+# 该变量只作用于 OBS 及其子进程，不影响整个会话。
 #
-# 选择 `cudaSupport = true` 是因为该包的 nativeBuildInputs 包含 `optional cudaSupport autoAddDriverRunpath`。
-# 开启该选项会为包内所有 ELF 文件补充驱动 runpath，包括 bin/obs-nvenc-test，这也是 NixOS Wiki 与 NixOS 论坛给出的标准做法。
-# 该开关在此包中不会引入 CUDA 工具链，因为 cudaSupport 在 default.nix 中仅出现在参数声明和第 127 行。
-# 这一做法的代价是修改构建参数后会无法命中官方二进制缓存，obs-studio 需要本地编译，且每次更新 nixpkgs 后都要重新编译。
-# 检查过上游 master 尚未修改 postFixup 的 glob，待上游覆盖 bin/ 后即可删除此覆盖项。
-# 不要改用 symlinkJoin 和 patchelf 手动修补单个二进制。
-# 手动修补需要自行维护可执行位、安装位置以及环境变量与 runpath 的差异，且上游调整安装布局后会静默失效。
-# 应使用上游构建开关而非外部修补。
+# 不用 cudaSupport = true（NixOS Wiki 的做法）: 改了构建参数，官方缓存全部失效，
+# 每更新一次 nixpkgs 都要本地重编 obs-studio。这里保留缓存包，只在启动脚本上包一层。
+# 上游把 addDriverRunpath 覆盖到 bin/ 后即可删除本节。
 #
 # 直播时在 OBS 中选择 "自定义流媒体服务器"，填写平台提供的 rtmp 或 rtmps 地址和串流密钥即可，无需额外软件包。
 #
@@ -51,11 +45,29 @@
 #   - OBS 自身的全局热键在本机不可用，因为实测 portal 接口列表未导出 GlobalShortcuts 接口，热键仅在 OBS 窗口聚焦时生效。
 #     如需全局一键开始或停止录制，需要另行通过 obs-websocket 和 CLI 实现，此处未配置。
 _: {
-  lossilk.desktop._.apps._.obs-studio.nixos = {pkgs, ...}: {
+  lossilk.desktop._.apps._.obs-studio.nixos = {pkgs, ...}: let
+    # NixOS 把驱动库汇到该目录，NVIDIA 驱动的 libnvidia-encode.so.1 也在其中。
+    driverLibDir = "/run/opengl-driver/lib";
+    obs = pkgs.obs-studio;
+
+    # 在启动脚本上补驱动库路径，其余内容保持缓存里的原样。原因见文件顶部说明。
+    obsNvenc =
+      pkgs.runCommand "obs-studio-${obs.version}-nvenc" {
+        nativeBuildInputs = [pkgs.makeWrapper];
+        inherit (obs) meta;
+      } ''
+        mkdir -p "$out"
+        # 只建软链接，不复制内容，缓存中的原包不受影响。
+        cp -rs --no-preserve=mode ${obs}/* "$out"/
+
+        # 先补 LD_LIBRARY_PATH，再交给原启动脚本设置 OBS 自身的环境。
+        rm -f "$out/bin/obs"
+        makeWrapper ${obs}/bin/obs "$out/bin/obs" --prefix LD_LIBRARY_PATH : ${driverLibDir}
+      '';
+  in {
     programs.obs-studio = {
       enable = true;
-      # 开启 cudaSupport 以启用 NVENC 硬件编码器，原因见文件顶部说明。
-      package = pkgs.obs-studio.override {cudaSupport = true;};
+      package = obsNvenc;
       plugins = [
         pkgs.obs-studio-plugins.obs-vkcapture
         # B 站直播插件，支持在菜单栏的 "Bilibili直播" 中扫码登录、更新直播间信息并开始直播。

@@ -3,18 +3,20 @@
 # 因此这里直接重打包上游 CI 产物，不重新编译 Rust 源码。
 #
 # 归档是平铺的，没有单一顶层目录，因此 sourceRoot = ".":
-#   disktree               GTK4 主程序，即 nsh 的 Linux release runner 与本应用 Rust 根的组合
+#   disktree               shell 启动器: exec 同目录的 disktree-host, --version 时读 .disktree-install
+#   disktree-host          GTK4 主程序，即 nsh 的 Linux release runner 与本应用 Rust 根的组合
+#   .disktree-install      版本与目标三元组 (v0.2.0 x86_64-unknown-linux-gnu)，启动器 --version 时读取
 #   disktree.desktop       Exec=disktree  Icon=disktree，没有 StartupWMClass；安装时改名为 <应用 id>.desktop，原因见 installPhase
 #   resources/icon.svg     唯一图标，1024x1024 svg
 #   nsh/app.json           {"id": "com.huacnlee.disktree", "version": "0.1.8"}
 #   nsh/assets/nsh-updater.json  自更新通道配置
 #   LICENSE  LICENSE.nsh  .disktree-install
 #
-# 主程序按 nsh 的约定在可执行文件同级找 `nsh/` 目录，依据是 crates/nsh-linux-app/src/lib.rs 的 setup():
+# 主程序 disktree-host 按 nsh 的约定在可执行文件同级找 `nsh/` 目录，依据是 crates/nsh-linux-app/src/lib.rs 的 setup():
 # 它用 current_exe().canonicalize().parent().join("nsh") 定位 app.json 和 assets。
-# 因此二进制装在 $out/libexec/disktree/，与该目录下的 nsh/ 和 resources/ 相邻。
+# 因此 disktree-host 装在 $out/libexec/disktree/，与该目录下的 nsh/ 和 resources/ 相邻。
 # 不能用 wrapProgram 直接包 libexec 下的主程序: 它会把真二进制改名成 .disktree-wrapped，
-# 同级就找不到 nsh/ 了。所以 makeWrapper 的输入是 libexec 下的主二进制，输出是 bin 下的脚本。
+# 同级就找不到 nsh/ 了。所以 makeWrapper 的输入是 libexec 下的启动器，输出是 bin 下的脚本。
 #
 # 不采用 pkgs/lib/mkMyGoApp.nix: 那个构造器针对 GTK3 + WebKitGTK + purego 的 MyGo 应用，
 # 包含 libayatana-appindicator、GSettings schema、gnutls GIO 模块和 1024px png 图标等前提。
@@ -90,7 +92,12 @@ in
       runHook preInstall
 
       app=$out/libexec/${finalAttrs.pname}
+
+      # 上游产物是启动器 + 真二进制 + 版本文件三件套，缺一个启动就会失败:
+      # disktree 解析自身路径后 exec 同目录的 disktree-host，--version 则读 .disktree-install。
       install -Dm755 ${finalAttrs.pname} $app/${finalAttrs.pname}
+      install -Dm755 ${finalAttrs.pname}-host $app/${finalAttrs.pname}-host
+      install -Dm444 .disktree-install $app/.disktree-install
 
       # nsh 在可执行文件同级查找 app.json（应用 id、窗口标题）、assets（含 nsh-updater.json）
       # 和 resources/icon.svg，因此整目录平铺复制，不拆散。
@@ -117,7 +124,7 @@ in
       install -Dm444 LICENSE $out/share/licenses/${finalAttrs.pname}/LICENSE
       install -Dm444 LICENSE.nsh $out/share/licenses/${finalAttrs.pname}/LICENSE.nsh
 
-      # $out/bin 里放 makeWrapper 脚本而不是软链接，壳里 exec 的是 libexec 下的真二进制，
+      # $out/bin 里放 makeWrapper 脚本而不是软链接，壳里 exec 的是 libexec 下的启动器（再由它 exec host），
       # 于是 current_exe 的父目录仍然有 nsh/，同时能把 schema 目录加进 XDG_DATA_DIRS。
       # 用 --prefix 而非 --set，保留会话自身的 XDG_DATA_DIRS 以便合并查找。
       # 先断言 schema 目录确实存在，否则上游改名后 wrapper 会指向空目录而静默失效。
@@ -134,6 +141,8 @@ in
       # “Cannot locate the installed app” 或读不到应用 id。
       app=$out/libexec/${finalAttrs.pname}
       test -x $app/${finalAttrs.pname}
+      test -x $app/${finalAttrs.pname}-host
+      test -f $app/.disktree-install
       test -f $app/nsh/app.json
       test -f $app/nsh/assets/nsh-updater.json
       test -f $app/resources/icon.svg

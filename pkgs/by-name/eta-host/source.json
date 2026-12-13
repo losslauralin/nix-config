@@ -2,8 +2,8 @@
   "repo": "0xfe-project/eta",
   "assetRegex": "^eta-host-linux-x64$",
   "channel": "any",
-  "version": "0.6.0-rc.3",
-  "tag": "v0.6.0-rc.3",
+  "version": "0.6.0-rc.7",
+  "tag": "v0.6.0-rc.7",
   "asset": "eta-host-linux-x64",
-  "hash": "sha256-Pr133Layq2nySlWdT38OFX/twZxXWps39oyz2XWcGWQ="
+  "hash": "sha256-UHzvb2d1yShb8PgnM5hPaSlkY9ZGZyfzOhQBFoDoChQ="
 }

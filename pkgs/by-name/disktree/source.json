@@ -1,9 +1,0 @@
-{
-  "repo": "huacnlee/disktree",
-  "assetRegex": "^disktree-v[0-9.]+-x86_64-unknown-linux-gnu\\.tar\\.gz$",
-  "channel": "stable",
-  "version": "0.2.0",
-  "tag": "v0.2.0",
-  "asset": "disktree-v0.2.0-x86_64-unknown-linux-gnu.tar.gz",
-  "hash": "sha256-6AuJpEGzptKlEO6d4/noN8nb2mf6qZsl+UwMNxlWzfg="
-}

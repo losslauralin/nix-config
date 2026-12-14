@@ -52,6 +52,30 @@
             "--to"
             "@-"
           ];
+          # Fork 状态专用：仅用于配置了 upstream 远端的 fork 仓库（普通仓库无 upstream 会直接退出）。
+          # 从 upstream 只拉取 main，再将本地定制提交重放到最新 main@upstream 之上，不自动 push。
+          # 用法：`jj sync`（通过 restack 重放全部 mutable 定制/megamerge）或 `jj sync <bookmark>`（仅重放指定分支）。
+          sync = [
+            "util"
+            "exec"
+            "--"
+            "sh"
+            "-c"
+            ''
+              set -eu
+              if ! jj git remote list | awk '{print $1}' | grep -qx 'upstream'; then
+                echo "jj sync is for fork repos only: remote 'upstream' not found." >&2
+                exit 1
+              fi
+              jj git fetch --remote upstream --branch main
+              if [ "$#" -ge 1 ]; then
+                jj rebase -s "roots(main@upstream..$1)" -d 'main@upstream' --simplify-parents
+              else
+                jj restack
+              fi
+            ''
+            "jj-sync"
+          ];
         };
         ui = {
           default-command = [

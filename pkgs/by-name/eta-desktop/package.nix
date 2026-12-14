@@ -24,7 +24,7 @@
 #   * Eta 是普通 ELF。经 readelf -d 实测，其 NEEDED 段直接引用 GTK4、WebKitGTK 6.0 和 GStreamer 库，
 #     因此需要 patchelf。buildInputs 依据上游 docs/linux.md 中的 Requirements 表列出。
 #   * nsh/eta-bootstrap 是 Bun 单文件可执行程序，patchelf 或 strip 都会破坏该文件，
-#     实测结果与原因见 pkgs/by-name/eta-host/package.nix 文件头。
+#     实测结果与原因见 pkgs/by-name/eta-host-jj/package.nix 文件头。
 #   * 归档中只有这两个 ELF 文件，因此这里关闭 strip 与 autoPatchelfHook，并在 postFixup 中仅对 Eta
 #     显式执行一次 autoPatchelf。
 #   * 这里不采用先移走启动器再放回的做法，因为执行顺序无法保证。autoPatchelfHook 将钩子注册在

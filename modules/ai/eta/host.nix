@@ -1,7 +1,7 @@
 # lossilk.ai._.eta._.host 将 eta host 配置为常驻 user service。
 # 上游仓库位于 https://github.com/0xfe-project/eta。
 #
-# 本地包 pkgs/by-name/eta-host 只能运行在启用了 programs.nix-ld 的主机上。
+# 本地包 pkgs/by-name/eta-host-jj 只能运行在启用了 programs.nix-ld 的主机上。
 # Bun 单文件可执行文件不能执行 patchelf，需要 nix-ld 提供 ld-linux。
 # 完整原因见该包定义文件头部注释。
 #
@@ -22,7 +22,7 @@
     lib,
     ...
   }: let
-    eta = pkgs.local.eta-host;
+    eta = pkgs.local.eta-host-jj;
   in {
     home.packages = [eta];
 
@@ -34,9 +34,9 @@
       Service = {
         ExecStart = "${eta}/bin/eta-host --host 127.0.0.1 --port 8787";
         # systemd 不会继承 shell 的 PATH。
-        # 用户 profile 中的 claude、codex、pi 等命令以及 agent 所需的 git 和 gh 必须显式传入。
+        # 用户 profile 中的 claude、codex、pi 等命令以及 agent/jj 工作区所需的 git、gh 和 jj 必须显式传入。
         Environment = [
-          "PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin:${lib.makeBinPath [pkgs.bash pkgs.git pkgs.gh pkgs.curl]}"
+          "PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin:${lib.makeBinPath [pkgs.bash pkgs.git pkgs.gh pkgs.curl pkgs.jujutsu]}"
         ];
         Restart = "on-failure";
         RestartSec = 3;

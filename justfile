@@ -262,17 +262,27 @@ up *names:
       exit 1
     fi
 
-    # Batch all updates from this run into a single commit at the end.
-    # Leave any source.json that was already modified before this run uncommitted in @.
-    mapfile -t dirty_before < <(jj --no-pager diff --name-only -- pkgs/by-name)
+    # 本次更新会被收进一个自动提交, 所以运行前工作区必须是干净的: 已经存在的改动
+    # 会和多出来的 hunk 混进同一个文件, 而 `jj commit <路径>` 按整份文件快照,
+    # 没法只提交上游那一段 —— 结果就是 "chore(up): update ..." 里夹着别人的改动。
+    # --dry-run 不写盘, 放行。
+    if ((!dry_run)) && [[ -n $(jj --no-pager diff --name-only) ]]; then
+      {
+        echo "工作区不干净, 拒绝更新:"
+        jj --no-pager diff --summary
+        echo
+        echo "just up 会把本次更新收进一个自动提交, 而提交按整份文件走, 已有改动会混进去。"
+        echo "先提交或拆分这些改动, 再重跑。"
+      } >&2
+      exit 1
+    fi
+
     batch_paths=()
     batch_names=()
 
-    stage_pkg() {  # Queue an updated package's source.json for the batch commit
+    stage_pkg() { # Queue an updated package's source.json for the batch commit
       local name=$1 path="pkgs/by-name/$1/source.json"
-      if contains "$path" "${dirty_before[@]}"; then
-        echo "$path had uncommitted changes before running; leaving it uncommitted" >&2
-      elif [[ -n $(jj --no-pager diff --name-only -- "$path") ]]; then
+      if [[ -n $(jj --no-pager diff --name-only -- "$path") ]]; then
         batch_paths+=("$path")
         batch_names+=("$name")
       fi
@@ -310,12 +320,6 @@ up *names:
         echo "Batch update from a single 'just up' run:"
         for n in "${batch_names[@]}"; do echo "- $n"; done
       } | ./scripts/jj-commit.sh -- "${batch_paths[@]}"
-    fi
-
-    # Print remaining dirty paths under pkgs/by-name that were pre-existing.
-    if ((!dry_run)) && [[ -n $(jj --no-pager diff --name-only -- pkgs/by-name) ]]; then
-      echo "Still dirty in working copy (modified before running, not committed):" >&2
-      jj --no-pager diff --summary -- pkgs/by-name >&2
     fi
 
     ((rc_local == 0)) || { echo "有包没推成, 见上" >&2; exit 1; }

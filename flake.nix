@@ -11,10 +11,6 @@
   };
 
   inputs = {
-    akproxy = {
-      url = "github:losslauralin/akproxy/ab4f8d66fe58a328aab9b0eb1cf253020c104764";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     catppuccin = {
       url = "github:catppuccin/nix";
       inputs.nixpkgs.follows = "nixpkgs";

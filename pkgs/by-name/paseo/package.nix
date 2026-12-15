@@ -97,6 +97,12 @@ in
       stdenv.cc.cc.lib
     ];
 
+    # libnotify 只通过 dlopen 加载，ELF 的动态段里没有 NEEDED 记录，
+    # autoPatchelfHook 不会仅凭 buildInputs 把它写进 RPATH；
+    # 缺少该库时 Electron 的 Notification.isSupported() 返回 false，
+    # 客户端会显示「此平台不支持桌面通知」。
+    runtimeDependencies = [libnotify];
+
     unpackPhase = ''
       runHook preUnpack
       dpkg-deb --extract $src .

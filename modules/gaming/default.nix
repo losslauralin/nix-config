@@ -55,7 +55,6 @@
           # in NixOS/nixpkgs#381923.
           package = pkgs.steam.override {privateTmp = false;};
           extraCompatPackages = [
-            pkgs.proton-ge-bin
             pkgs.steamtinkerlaunch
           ];
         };

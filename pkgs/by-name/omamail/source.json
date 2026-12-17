@@ -2,8 +2,8 @@
   "repo": "huacnlee/omamail",
   "assetRegex": "^omamail-.*-linux-x86_64\\.tar\\.gz$",
   "channel": "stable",
-  "version": "0.15.2",
-  "tag": "v0.15.2",
-  "asset": "omamail-0.15.2-linux-x86_64.tar.gz",
-  "hash": "sha256-X8gp27Z7UgSqcBrmKzICG4x0m4d5rkEFMfRC5ln20OU="
+  "version": "0.15.3",
+  "tag": "v0.15.3",
+  "asset": "omamail-0.15.3-linux-x86_64.tar.gz",
+  "hash": "sha256-+zzkGxJVFuh/UEK7DiFdgc2LZpObcEuvYjczLOOyQdM="
 }

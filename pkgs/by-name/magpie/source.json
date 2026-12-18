@@ -2,8 +2,8 @@
   "repo": "yetone/magpie",
   "assetRegex": "^magpie-linux-amd64$",
   "channel": "stable",
-  "version": "0.1.6650",
-  "tag": "v0.1.6650",
+  "version": "0.1.6654",
+  "tag": "v0.1.6654",
   "asset": "magpie-linux-amd64",
-  "hash": "sha256-pmQpDYewDBombGylx2Fdo4mxArmmrwKLuyurmapjI1I="
+  "hash": "sha256-5Guk40mr9kEyop0fdAhk9vCH108omKpm7yF36G+nBRg="
 }

@@ -75,6 +75,7 @@
       desktop._.apps._.prismlauncher # 提供 Minecraft Java 版启动器。
       desktop._.apps._.hmcl # 提供支持 LittleSkin 外置登录的 Minecraft Java 版启动器。
       desktop._.apps._.obs-studio # 用于游戏录像、回放和直播推流。
+      desktop._.apps._.rimarcho # 提供 RimWorld 启动器与 Mod 管理器。
       desktop._.social._.piliplus # 提供 Flutter 编写的 B 站第三方客户端，上游最新版源码构建需要更新的 Flutter 版本。
       desktop._.social._.qq
       desktop._.social._.telegram

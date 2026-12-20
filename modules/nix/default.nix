@@ -25,11 +25,11 @@ let
       # 2026-10-11 实测 narinfo 延迟依次为 ustc 0.10s、tuna 0.11s、nju 0.15s 和 cernet 0.23s。
       # cernet 通过 302 调度至就近成员站，联通线路落到 chinanet.ustc。缺失路径在这些镜像上均在 0.1s 内返回 404，排在最前开销很低。
       "https://mirrors.ustc.edu.cn/nix-channels/store?priority=10"
-      "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store?priority=11"
       "https://mirrors.nju.edu.cn/nix-channels/store?priority=13"
       "https://mirrors.cernet.edu.cn/nix-channels/store?priority=15"
       # 已移除 iscas。2026-10-11 抽查 fmt、cni-plugins、font-alias 和 bun 四个真实路径时，iscas 全部返回 404 而同级镜像全部返回 200，它的 nix-cache-info 仍在响应但 store 为空。
       # 已移除 bfsu 和 sustech，实测二者均 302 重定向到 tuna。
+      # 已移除 tuna，其 nix-cache-info 返回 403，Nix 每次查询都会打印警告。
       # nju 曾因无响应被移除，2026-10-11 复测恢复至 0.15s 后重新加入。
       # 2026-11-23 移除 cqupt，其后端 store 故障导致全站 0.15s 返回 503，Nix 遇到 503 会指数退避重试 4 次，令每个未命中路径多等 10 至 40 秒。
       # 2026-11-25 移除 sjtu，本机到该站的 TLS 握手直接断开：站点根与 store 路径实测均 curl exit 35、约 5.1 秒，与 store 缺件无关，同一时刻 ustc 与 tuna 均返回 200。Nix 会重试 4 次再冷却 60 秒，每个未命中路径都白等。

@@ -532,26 +532,6 @@
         "type": "github"
       }
     },
-    "rimarcho": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1797779245,
-        "narHash": "sha256-6pxHdf2yA33GDvkTlV0L/jZjJELB7tMC6Yrymf7suUg=",
-        "owner": "ToumanLin",
-        "repo": "RimArcho",
-        "rev": "3c60b403a30d5639bb185e01b3a09b20f715d0da",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ToumanLin",
-        "repo": "RimArcho",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
         "catppuccin": "catppuccin",
@@ -574,7 +554,6 @@
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_2",
         "pkgs-by-name-for-flake-parts": "pkgs-by-name-for-flake-parts",
-        "rimarcho": "rimarcho",
         "rust-overlay": "rust-overlay",
         "sops-nix": "sops-nix",
         "treefmt-nix": "treefmt-nix",

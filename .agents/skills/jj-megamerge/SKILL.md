@@ -19,7 +19,9 @@ Use a persistent local `private: megamerge` merge commit (`M`) as an integration
 - `jj stack <rev>`: rebases `<rev>` after `trunk()` and before `closest_merge(@)` so an existing track joins `M`.
 - `jj stage`: runs `jj stack` on `closest_merge(@)+:: ~ empty()`, sliding committed work above `M` down between `trunk()` and `M`.
 - `jj restack`: rebases all mutable roots above `trunk()` onto `trunk()` with `--simplify-parents`.
-- `jj tug`: `bookmark advance --to @-` (linear branches only; never across a merge).
+- `closest_pushable(to)`: finds the nearest mutable, non-empty, described ancestor that is not a `private:*` commit, mutable merge, or descendant of either.
+- `revsets.bookmark-advance-to`: set to `closest_pushable(@)`, so `jj bookmark advance` / `jj tug` refuses to pull bookmarks onto or across `M` (resolves to multiple track heads and errors out).
+- `jj tug`: shorthand for `jj bookmark advance` (uses `revsets.bookmark-advance-to`).
 - `git.private-commits`: `description(glob:'private:*')` blocks pushing `M` to Git remotes.
 
 ## Core Operations (Non-Interactive)
@@ -89,7 +91,7 @@ jj --no-pager rebase -r M -d 'parents(M) ~ <rev>'
 ## Guardrails
 
 - Never modify `private:*` commits directly unless explicitly asked.
-- Never run `jj tug` when `@-` is a merge commit (`M`), as it pulls all ancestor bookmarks onto `M`.
+- Do not run `jj tug` / `jj bookmark advance` from `M` or commits stacked above `M` (`closest_pushable(@)` guards against this by excluding `private:*` and mutable merge descendants, causing it to error on multiple track heads).
 - Never run repo-wide `jj op restore` (or undo across another workspace's operations) unless explicitly asked: `op log` is shared across all workspaces and `auto git export` projects restored state into shared `.git` refs.
 - Keep parallel agents in dedicated `jj workspace` directories rather than sharing the `default` workspace, and never run standalone `git` CLI commands against the colocated `.git` store.
 - Snapshot new `.nix` or `source.json` files with `jj --no-pager status` before Nix commands (per `AGENTS.md`).

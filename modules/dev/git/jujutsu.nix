@@ -24,7 +24,16 @@
         };
 
         # https://isaaccorbrey.com/notes/jujutsu-megamerges-for-fun-and-profit
-        revset-aliases."closest_merge(to)" = "heads(::to & merges())";
+        revset-aliases = {
+          "closest_merge(to)" = "heads(::to & merges())";
+          # Exclude empty/undescribed commits, private:* commits and their descendants,
+          # and mutable merges and their descendants so advancing bookmarks from a
+          # megamerge errors out instead of pulling bookmarks across it.
+          "closest_pushable(to)" = "heads(::to & mutable() & ~description(exact:\"\") & ~empty() & ~(description(glob:\"private:*\")::) & ~((mutable() & merges())::))";
+        };
+        revsets = {
+          "bookmark-advance-to" = "closest_pushable(@)";
+        };
         aliases = {
           stack = [
             "rebase"
@@ -49,8 +58,6 @@
           tug = [
             "bookmark"
             "advance"
-            "--to"
-            "@-"
           ];
           # Fork 状态专用：仅用于配置了 upstream 远端的 fork 仓库（普通仓库无 upstream 会直接退出）。
           # 从 upstream 只拉取 main，再将本地定制提交重放到最新 main@upstream 之上，不自动 push。

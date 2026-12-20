@@ -13,6 +13,9 @@ in
     pname = "pulse";
     inherit (rel) version src;
 
+    # 0.1.31 仍基于 GTK3 + WebKitGTK 4.1，显式固定到 GTK3 栈。
+    gtkVersion = 3;
+
     # test hooks 使用 libXtst.so.6。
     extraLibs = [libxtst];
 

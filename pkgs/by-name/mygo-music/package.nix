@@ -16,6 +16,9 @@ in
     pname = "mygo-music";
     inherit (rel) version src;
 
+    # 0.1.27 起界面迁移至 GTK4 + WebKitGTK 6.0，WebView 使用 gtk4-layer-shell，AAC 解码通过 GStreamer。
+    gtkVersion = 4;
+
     # 在 mkMyGoApp 默认依赖之外，应用在运行时通过 dlopen 加载这些库，用于 PulseAudio 音频输出、ALSA 后备输出、插件凭据存储 libsecret 和 Wayland。
     extraLibs = [
       alsa-lib

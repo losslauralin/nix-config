@@ -348,6 +348,26 @@
         "type": "github"
       }
     },
+    "magpie": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797785156,
+        "narHash": "sha256-sDh/EeiF/HOmJ5EHSmCXb5PJCAduQzxErujDRSz5CMk=",
+        "owner": "yetone",
+        "repo": "magpie-releases",
+        "rev": "17ca837f3877e6c34877217ce698db1818114d9c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "yetone",
+        "repo": "magpie-releases",
+        "type": "github"
+      }
+    },
     "nix-alien": {
       "inputs": {
         "flake-compat": "flake-compat_2",
@@ -546,6 +566,7 @@
         "linuxqq-wayland-fix": "linuxqq-wayland-fix",
         "llm-agents": "llm-agents",
         "luciole": "luciole",
+        "magpie": "magpie",
         "nix-alien": "nix-alien",
         "nix-colors": "nix-colors",
         "nix-gaming": "nix-gaming",

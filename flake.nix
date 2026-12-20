@@ -50,6 +50,10 @@
       };
     };
     luciole.url = "github:noctalia-dev/luciole/cachix";
+    magpie = {
+      url = "github:yetone/magpie-releases";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nix-alien = {
       url = "github:thiagokokada/nix-alien";
       inputs = {

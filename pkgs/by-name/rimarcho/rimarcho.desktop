@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=RimArcho
+GenericName=RimWorld Mod manager
+Comment=RimWorld launcher and Mod manager
+Exec=rimarcho
+Icon=rimarcho
+Terminal=false
+Categories=Game;
+Keywords=RimWorld;Mod;Mods;
+StartupWMClass=rimarcho

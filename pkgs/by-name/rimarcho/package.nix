@@ -61,6 +61,11 @@ in
       install -Dm644 LICENSE README.md -t $out/share/doc/rimarcho
       cp -a skills $out/share/rimarcho/skills
 
+      # 发行包不带桌面入口和图标；这里采用上游 scripts/appimage 生成的字段，
+      # 并配合包内图标让 launcher 从 profile 的 share 目录自动发现。
+      install -Dm644 ${./rimarcho.desktop} $out/share/applications/rimarcho.desktop
+      install -Dm644 ${./rimarcho.png} $out/share/icons/hicolor/256x256/apps/rimarcho.png
+
       runHook postInstall
     '';
 

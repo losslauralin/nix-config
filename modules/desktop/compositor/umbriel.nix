@@ -261,10 +261,10 @@
               repeat = false;
             };
           }
-          // lib.optionalAttrs (builtins.elem "paseo" installedPrograms) {
-            # Mod+A 启动 Paseo 桌面客户端，未安装 paseo 的宿主不绑定。
+          // lib.optionalAttrs (builtins.elem "eta-desktop" installedPrograms) {
+            # Mod+A 启动 Eta 桌面客户端，未安装 eta-desktop 的宿主不绑定。
             "Mod+A" = {
-              action = "spawn ${lib.getExe' pkgs.local.paseo "paseo-desktop"}";
+              action = "spawn ${lib.getExe' pkgs.local.eta-desktop "eta-desktop"}";
               repeat = false;
             };
           };

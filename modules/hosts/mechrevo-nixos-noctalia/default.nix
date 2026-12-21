@@ -62,8 +62,7 @@
       desktop._.umbriel-noctalia-desktop
       nix._.nh # 通过 systemd 定期执行 nh clean all，清理系统、全部用户 profile 和 gcroots。
       ai._.eta # 启用本地 by-name 打包的 eta 常驻用户服务和桌面客户端。
-      ai._.paseo-daemon # 常驻 Paseo daemon（若只由桌面客户端临时托管可移除此行）。
-      ai._.paseo # 安装本地一体化打包的 Paseo（桌面客户端 + CLI）。
+      # 当前宿主暂不启用 Paseo（ai._.paseo-daemon、ai._.paseo），切面与 pkgs/by-name/paseo 仍保留。
       ai._.magpie # magpie: agent 的模型选择 (GUI + 网关), 同样只上有桌面的机器。
       desktop._.gui
       desktop._.platform._.gstreamer # 提供 WebKitGTK 媒体组件，缺少时会导致 Tauri 应用白屏或卡在加载阶段。

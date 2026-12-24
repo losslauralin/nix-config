@@ -9,7 +9,7 @@ Pitfalls specific to Wayland compositors (Umbriel) and the NVIDIA proprietary dr
 
 ## Scaling and Wayland backend
 
-- **Never force `GDK_SCALE` or `GDK_DPI_SCALE`.** They enlarge the native window without scaling CSS content, leaving content pinned in a corner. Let the compositor scale (`display.scaling` in Umbriel).
+- **Never force `GDK_SCALE` or `GDK_DPI_SCALE`** (enforced by `repo-guard`). Let the compositor scale (`display.scaling` in Umbriel).
 - **Verify the backend before setting `GDK_BACKEND`.** A `libX11` mapping is not proof of XWayland (GTK links X11 regardless). Ask GDK directly:
   ```bash
   GDK_DEBUG=misc <app> 2>&1 | grep 'Trying .* backend'
@@ -21,7 +21,7 @@ Pitfalls specific to Wayland compositors (Umbriel) and the NVIDIA proprietary dr
 
 Symptoms: white/blank window, Wayland `Error 71 (Protocol error)`, or mid-paint freeze / `SkiaGPUWorker` teardown `SIGSEGV` (reliably triggered by dialogs with blur or accelerated effects).
 
-- **Host fact, never `pkgs/`.** GPU/WebKit driver mitigations belong in `modules/hosts/mechrevo-nixos-noctalia/default.nix` (`environment.sessionVariables`), not in package wrappers — other hosts without NVIDIA must not pay the rendering penalty.
+- **Host fact, never `pkgs/`** (enforced by `repo-guard`). Place GPU/WebKit driver mitigations in `modules/hosts/mechrevo-nixos-noctalia/default.nix` (`environment.sessionVariables`).
 - **Check GStreamer first for white screens.** Missing media plugins (`desktop._.platform._.gstreamer`) also cause Tauri/WebKitGTK white screens and GLib `CRITICAL` logs; do not misdiagnose that as an NVIDIA bug.
 - **Escalation ladder (stop at the cheapest step that holds):**
   1. `__NV_DISABLE_EXPLICIT_SYNC=1` — keeps GPU acceleration; measured on this host to fix both Wayland Error 71 and the `SkiaGPUWorker` teardown `SIGSEGV` (`WEBKIT_SKIA_ENABLE_CPU_RENDERING=1` proved redundant once explicit sync is disabled).

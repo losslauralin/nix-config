@@ -71,6 +71,7 @@
       desktop._.apps._.mygo-music # 提供支持本地文件和插件曲库的 MyGo GUI 音乐播放器，同样由本地 by-name 包重打包上游 .tar.gz。
       desktop._.apps._.file-manager # 启用 luciole GUI 文件管理器，配合真机桌面环境和 udisks2 使用。
       desktop._.apps._.obsidian
+      desktop._.apps._.logseq # 提供 Logseq 知识库笔记客户端，由 nixpkgs 打包。
       desktop._.apps._.prismlauncher # 提供 Minecraft Java 版启动器。
       desktop._.apps._.hmcl # 提供支持 LittleSkin 外置登录的 Minecraft Java 版启动器。
       desktop._.apps._.obs-studio # 用于游戏录像、回放和直播推流。

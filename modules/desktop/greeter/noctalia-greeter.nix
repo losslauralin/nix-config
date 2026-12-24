@@ -34,7 +34,7 @@
 #
 # 依据 https://docs.noctalia.dev/greeter/sync/ 的说明，外观同步只写入 sync.toml，从不覆盖 greeter.toml。
 # 因此上述覆盖行为不会影响已同步的壁纸、调色板和 layout。
-_: {
+{
   lossilk.desktop._.greeter._.noctalia-greeter.nixos = {
     lib,
     pkgs,

@@ -20,7 +20,7 @@
 #   - Umbriel 使用 client-side decoration 模型。
 #     缺少 `WaylandWindowDecorations` 时窗口没有服务端边框，会显示为无边框窗口。
 # 该包是预编译 Electron 应用，不存在 Qt 或 GTK 的 immodule 路径问题，不需要 Qt 包装处理。
-_: {
+{
   lossilk.desktop._.apps._.obsidian.homeManager = {pkgs, ...}: {
     programs.obsidian = {
       enable = true;

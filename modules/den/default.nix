@@ -45,12 +45,12 @@
         };
       })
 
-      (_: {
+      {
         homeManager = {
           programs.home-manager.enable = true;
           home.stateVersion = "26.05";
         };
-      })
+      }
     ];
   };
 

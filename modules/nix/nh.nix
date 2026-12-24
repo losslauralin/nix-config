@@ -10,7 +10,7 @@
 #   homeManager 部分安装用户侧的 nh 命令并设置 NH_FLAKE。
 #
 # 自动回收将保留窗口设为 30d，为无人值守清理留出更长回滚期。手动执行 `just gc` 时使用 7d。
-_: {
+{
   lossilk.nix._.nh = {
     nixos = {
       programs.nh.clean = {

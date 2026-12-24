@@ -15,7 +15,7 @@
 # 启用时需要在 Prism 的实例设置中打开自定义命令，填写 mmcai_rs，
 # 并将 authlib-injector.jar 放到 mmcai_rs 可读取的路径。
 # 当前不预装这两个工具，避免为未启用的登录方式引入两个非 nixpkgs 二进制文件。
-_: {
+{
   lossilk.desktop._.apps._.prismlauncher.homeManager = {pkgs, ...}: {
     home.packages = [
       pkgs.prismlauncher

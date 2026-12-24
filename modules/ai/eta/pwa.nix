@@ -24,7 +24,7 @@
 # 本条目的 desktop id 为 eta.desktop，上游版本为 dev.eta.client.desktop。
 # 本条目的图标为 eta-host 安装的 eta.png，上游版本为 dev.eta.client.png。
 # 窗口 WM class 为 Eta。
-_: {
+{
   lossilk.ai._.eta._.pwa.homeManager = {config, ...}: {
     xdg.desktopEntries.eta = {
       name = "Eta (PWA)";

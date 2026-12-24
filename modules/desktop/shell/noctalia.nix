@@ -16,7 +16,7 @@
 #
 # 本切面不使用 systemd service, 而是由 compositor 的 autostart 启动 shell。
 # 这避免了与 compositor session target 的启停时序耦合。官方 Umbriel 指南也采用此方式。
-_: {
+{
   lossilk.desktop._.shell._.noctalia = {
     nixos = {
       programs.noctalia = {

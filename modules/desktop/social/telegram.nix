@@ -9,7 +9,7 @@
 # 配合 fcitx5 的 QT_IM_MODULE=fcitx, 中文输入通过 Wayland text-input 和 Qt6 immodule 工作, 与 fcitx5 的 Wayland frontend 一致。
 #
 # 本切面只安装软件包。缩放和语言等应用设置请在应用内调整, 不在此处写入配置。
-_: {
+{
   lossilk.desktop._.social._.telegram.homeManager = {pkgs, ...}: {
     home.packages = [pkgs.telegram-desktop];
   };

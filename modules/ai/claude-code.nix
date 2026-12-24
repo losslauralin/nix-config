@@ -1,5 +1,5 @@
 # Claude Code CLI 是 Anthropic 的编码 agent 命令行工具，主程序为 claude。
-_: {
+{
   lossilk.ai._.claude-code.homeManager = {pkgs, ...}: {
     home.packages = [pkgs.claude-code];
 

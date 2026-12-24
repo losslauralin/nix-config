@@ -16,7 +16,7 @@
 #
 # 如需换回 wechat-uos, 修改下方包名即可。
 # 换回后 Pulse 进程页的所有图标都会显示为微信图标, 这只影响 Pulse 的显示, 不影响微信自身运行。
-_: {
+{
   lossilk.desktop._.social._.wechat.homeManager = {pkgs, ...}: {
     home.packages = [pkgs.wechat];
   };

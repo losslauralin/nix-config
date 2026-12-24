@@ -10,6 +10,6 @@
 # 不受 nixpkgs 版本约束。一旦 /nix/store 中的共享库升级，它们可能失效，且不会随系统重建自动修复。
 # 由 Nix 构建的软件不受此设置影响，仍直接使用 /nix/store 中的解释器。
 # nix-ld 仅在程序未指定具体解释器路径时生效。
-_: {
+{
   lossilk.system._.nix-ld.nixos.programs.nix-ld.enable = true;
 }

@@ -6,8 +6,8 @@
 # 因此这里定义独立的 nixos 块，包含 qemuGuest、占位文件系统和 GRUB 配置，以及无头专用的 vmVariant。
 # vmVariant 关闭图形输出、降低内存与核心配额，并将端口转发设为 2223。
 # 跨变体共享的 qemuGuest、文件系统和 GRUB 配置共 8 行，不单独抽取公共模块。
-_: {
-  lossilk.virt._.vm._.headless.nixos = _: {
+{
+  lossilk.virt._.vm._.headless.nixos = {
     # 无头虚拟机没有显示器，默认不会启用 ttyS0，需要显式向内核传递串口控制台参数。
     # 配合 vmVariant 的 -nographic 选项，QEMU 会将串口重定向到标准输入输出，便于在启动终端中直接交互。
     boot.kernelParams = ["console=ttyS0,115200n8"];

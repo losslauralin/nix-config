@@ -19,7 +19,7 @@
 #
 # 在 Wayland 下，HMCL 的 "使用系统 GLFW" 开关位于应用高级设置中，属于应用内状态而非声明式配置，因此不在此处设置。
 # 所需的 glfw3-minecraft 已包含在软件包的 `runtimeDeps` 中。
-_: {
+{
   lossilk.desktop._.apps._.hmcl.homeManager = {pkgs, ...}: {
     home.packages = [
       pkgs.hmcl

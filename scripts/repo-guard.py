@@ -13,6 +13,7 @@ Checks core silent-failure invariants that Nix eval does not catch:
   8. flake.nix retains its DO-NOT-EDIT generated header
   9. flake.lock has no duplicate GitHub owner/repo among root inputs
  10. Markdown docs/skills contain no broken repo-relative backtick paths or standalone git CLI commands
+ 11. Redundant `_: {` module wrapper or `lossilk.*` / `den.aspects.*` `= _: {` assignment in modules/
 
 Usage:
   scripts/repo-guard.py [--strict] [--skip-vcs]
@@ -46,6 +47,10 @@ DOC_PATH_RE = re.compile(
 )
 DOC_GIT_CMD_RE = re.compile(
     r"(?<![A-Za-z0-9_-])git\s+(?:add|commit|push|pull|fetch|clone|checkout|switch|reset|stash|rebase|merge|branch|worktree|log|status|diff|ls-files|rev-parse)\b"
+)
+REDUNDANT_MODULE_LAMBDA_RE = re.compile(r"^_:\s*\{")
+ASPECT_UNDERSCORE_LAMBDA_RE = re.compile(
+    r'\b(?:lossilk|den\.aspects)\.[A-Za-z0-9_."-]+\s*=\s*_:\s*\{'
 )
 
 ErrorFn = Callable[[str, str, str], None]
@@ -300,7 +305,26 @@ def check_nix_trees(repo: Path, add_error: ErrorFn) -> None:
                 nix_file.read_text(encoding="utf-8", errors="replace")
             )
 
+            if root_name == "modules":
+                first_code = next(
+                    ((ln, line) for ln, line in code_lines if line.strip()), None
+                )
+                if first_code and REDUNDANT_MODULE_LAMBDA_RE.match(
+                    first_code[1].lstrip()
+                ):
+                    add_error(
+                        "redundant-module-lambda",
+                        f"{rel}:{first_code[0]}",
+                        "redundant top-level `_: {` wrapper; write `{ ... }` directly or destructure `{ ... }:`",
+                    )
+
             for lineno, line in code_lines:
+                if root_name == "modules" and ASPECT_UNDERSCORE_LAMBDA_RE.search(line):
+                    add_error(
+                        "aspect-underscore-lambda",
+                        f"{rel}:{lineno}",
+                        "aspect assignment must not use `= _: {`; it breaks Den parametric aspect functionArgs reflection",
+                    )
                 if re.search(r"\b(GDK_SCALE|GDK_DPI_SCALE)\b", line):
                     add_error(
                         "gdk-scale",

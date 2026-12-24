@@ -44,7 +44,7 @@
 #     该功能用于将 OBS 画面作为虚拟摄像头提供给其他程序，需要 v4l2loopback 内核模块、modprobe 参数以及 polkit，与录屏和推流无关。
 #   - OBS 自身的全局热键在本机不可用，因为实测 portal 接口列表未导出 GlobalShortcuts 接口，热键仅在 OBS 窗口聚焦时生效。
 #     如需全局一键开始或停止录制，需要另行通过 obs-websocket 和 CLI 实现，此处未配置。
-_: {
+{
   lossilk.desktop._.apps._.obs-studio.nixos = {pkgs, ...}: let
     # NixOS 把驱动库汇到该目录，NVIDIA 驱动的 libnvidia-encode.so.1 也在其中。
     driverLibDir = "/run/opengl-driver/lib";

@@ -93,7 +93,7 @@
       networking._.tailscale # 接入 tailnet 以支持远程访问和 exit node。
     ];
 
-    nixos = _: {
+    nixos = {
       imports = [
         ./_disko.nix # 声明磁盘布局，因文件名以 _ 开头而被 import-tree 忽略，只通过此处 imports 引入。
         inputs.disko.nixosModules.disko

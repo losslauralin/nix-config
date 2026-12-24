@@ -18,7 +18,7 @@
     # 这里不再启用该模块：它会把一个 AppImage 解包版的 LocalSend GUI 一起装上，与"更换 app 表面"矛盾。
     # 代价是端口那条规则得自己写——漏掉时别人发来的文件会被 nixos-fw 默认拒绝所有新入站连接的规则丢掉，
     # 而且不会有任何报错，所以端口必须显式声明在本切面里。
-    nixos = _: {
+    nixos = {
       networking.firewall = {
         allowedTCPPorts = [53317];
         allowedUDPPorts = [53317];

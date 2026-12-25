@@ -86,12 +86,65 @@ in
     '';
 
     postFixup = ''
+      # Compile a tiny LD_PRELOAD shim scoped strictly to $out/share/karing/karingService:
+      # Karing's Dart/Flutter isServiceAuthorized checks the path via lstat/isLinkSync
+      # before running sudo -S chown/chmod, so even a 6755 root:root wrapper target
+      # still triggers its GUI password dialog when seen through a store symlink.
+      # Forwarding lstat -> stat for that exact path lets Karing see the real wrapper.
+      cat > "$TMPDIR/karing-lstat-shim.c" <<'EOF'
+      #define _GNU_SOURCE
+      #include <dlfcn.h>
+      #include <string.h>
+      #include <sys/stat.h>
+
+      static int is_target(const char *path) {
+        return path != NULL && strcmp(path, KARING_SERVICE_PATH) == 0;
+      }
+
+      int lstat(const char *path, struct stat *buf) {
+        static int (*real_lstat)(const char *, struct stat *) = NULL;
+        static int (*real_stat)(const char *, struct stat *) = NULL;
+        if (!real_lstat) real_lstat = dlsym(RTLD_NEXT, "lstat");
+        if (!real_stat) real_stat = dlsym(RTLD_NEXT, "stat");
+        return is_target(path) ? real_stat(path, buf) : real_lstat(path, buf);
+      }
+
+      int lstat64(const char *path, struct stat64 *buf) {
+        static int (*real_lstat64)(const char *, struct stat64 *) = NULL;
+        static int (*real_stat64)(const char *, struct stat64 *) = NULL;
+        if (!real_lstat64) real_lstat64 = dlsym(RTLD_NEXT, "lstat64");
+        if (!real_stat64) real_stat64 = dlsym(RTLD_NEXT, "stat64");
+        return is_target(path) ? real_stat64(path, buf) : real_lstat64(path, buf);
+      }
+
+      int __lxstat(int ver, const char *path, struct stat *buf) {
+        static int (*real_lxstat)(int, const char *, struct stat *) = NULL;
+        static int (*real_xstat)(int, const char *, struct stat *) = NULL;
+        if (!real_lxstat) real_lxstat = dlsym(RTLD_NEXT, "__lxstat");
+        if (!real_xstat) real_xstat = dlsym(RTLD_NEXT, "__xstat");
+        return is_target(path) ? real_xstat(ver, path, buf) : real_lxstat(ver, path, buf);
+      }
+
+      int __lxstat64(int ver, const char *path, struct stat64 *buf) {
+        static int (*real_lxstat64)(int, const char *, struct stat64 *) = NULL;
+        static int (*real_xstat64)(int, const char *, struct stat64 *) = NULL;
+        if (!real_lxstat64) real_lxstat64 = dlsym(RTLD_NEXT, "__lxstat64");
+        if (!real_xstat64) real_xstat64 = dlsym(RTLD_NEXT, "__xstat64");
+        return is_target(path) ? real_xstat64(ver, path, buf) : real_lxstat64(ver, path, buf);
+      }
+      EOF
+      $CC -shared -fPIC -O2 -Wall -Wextra \
+        -DKARING_SERVICE_PATH="\"$out/share/karing/karingService\"" \
+        -o "$out/libexec/karing/libkaring_lstat_shim.so" \
+        "$TMPDIR/karing-lstat-shim.c" -ldl
+
       # 保留上游 $ORIGIN/lib 布局，同时用 wrapper 提供插件目录的 LD_LIBRARY_PATH。
       # /proc/self/exe 仍解析到 share/karing/karing，因此 Karing 查找同级 karingService 的路径不变。
+      # Linux ld.so strips LD_PRELOAD automatically when exec'ing the setuid wrapper.
       makeWrapper $out/share/karing/karing $out/bin/karing \
-        --prefix LD_LIBRARY_PATH : "$out/share/karing/lib"
+        --prefix LD_LIBRARY_PATH : "$out/share/karing/lib" \
+        --prefix LD_PRELOAD : "$out/libexec/karing/libkaring_lstat_shim.so"
 
-      # 上游 isServiceAuthorized 跟随符号链接检查实际文件的 owner root 与 setuid 位。
       # 该路径在运行时指向 NixOS security.wrappers 生成的 /run/wrappers/bin/karingService。
       ln -s /run/wrappers/bin/karingService $out/share/karing/karingService
       ln -s /run/wrappers/bin/karingService $out/bin/karingService
@@ -101,8 +154,10 @@ in
     installCheckPhase = ''
       runHook preInstallCheck
       test -x $out/bin/karing
+      test -f $out/libexec/karing/libkaring_lstat_shim.so
       test -f $out/share/karing/data/flutter_assets/AssetManifest.bin
       test "$(readlink $out/share/karing/karingService)" = /run/wrappers/bin/karingService
+      grep -q 'libkaring_lstat_shim.so' $out/bin/karing
       test -f $out/share/applications/karing.desktop
       grep -qx 'Exec=karing %U' $out/share/applications/karing.desktop
       runHook postInstallCheck

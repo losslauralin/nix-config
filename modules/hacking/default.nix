@@ -66,15 +66,7 @@
         bettercap
         python3Packages.scapy
         mitmproxy
-        # mitmproxy2swagger 依赖未覆盖的 python3Packages.mitmproxy，该模块在 aioquic 1.3 及以上版本被标记为 broken，见 pkgs/development/python-modules/mitmproxy/default.nix 第 173 行。
-        # pkgs.mitmproxy 自身已把 aioquic 锁定到 aioquic_1_2，这里施加相同的覆盖，避免 home.file.manpath 触发 man-db 求值失败。
-        (mitmproxy2swagger.override {
-          python3 = python3.override {
-            packageOverrides = _final: final: {
-              aioquic = final.aioquic_1_2;
-            };
-          };
-        })
+        mitmproxy2swagger
 
         thc-hydra
         hashcat

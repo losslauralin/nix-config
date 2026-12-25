@@ -44,6 +44,10 @@
         commandLineArgs = "--ozone-platform=wayland --enable-features=WaylandWindowDecorations --enable-wayland-ime=true --wayland-text-input-version=3";
       })
       .overrideAttrs (old: {
+        # Bundled avsdk/librtmp.so still links libhogweed.so.6 and libnettle.so.8
+        # (nettle 3.x), while nixpkgs bumped nettle to 4.0 and gnutls no longer
+        # brings nettle 3 transitively. Drop once nixpkgs qq adds nettle_3.
+        buildInputs = (old.buildInputs or []) ++ [pkgs.nettle_3];
         # 直接删除文件而非设置 NoDisplay，使启动器菜单彻底不显示未修复入口。
         # 两条断言确保上游变更 .desktop 布局时构建立即失败，避免静默保留旧入口。
         postInstall =

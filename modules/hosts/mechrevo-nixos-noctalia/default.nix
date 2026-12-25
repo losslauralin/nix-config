@@ -87,7 +87,8 @@
       system._.nix-ld # 为 npm 和 bun 全局安装的通用 Linux 二进制 CLI 提供动态链接兼容层。
       system._.peripherals._.bluetooth # 启用真机蓝牙外设支持。
       system._.power-mgmt # 配置笔记本电源模式、温控和 upower。
-      networking._.mihomo # Install the mihomo proxy core (replaces removed clash-verge-rev).
+      networking._.mihomo # Install the mihomo proxy core for CLI/temporary use.
+      networking._.clash-nyanpasu # Install the Clash Nyanpasu desktop GUI.
       networking._.tailscale # 接入 tailnet 以支持远程访问和 exit node。
     ];
 

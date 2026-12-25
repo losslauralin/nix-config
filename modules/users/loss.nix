@@ -6,7 +6,7 @@
 # 用户作用域中声明的 host 类配置目前依赖 den 的过渡期默认行为才能传播到宿主。
 # 该过渡行为记录在 den #694 中，将于 2027-01-01 到期。
 # 到期后此类配置会留在 user 作用域中，而 user 作用域不包含 nixos 类，会导致配置静默失效。
-# system/xdg、dev/lang/rust、hacking、virt/arion、security/sops 等混合切面均由宿主的 includes 引入，
+# system/xdg、dev/lang/rust、virt/arion、security/sops 等混合切面均由宿主的 includes 引入，
 # 并由 checks.den-invariants 强制校验。
 # 它们的 homeManager 和 user 部分通过下方的 den.batteries.host-aspects 投影给 loss。
 {

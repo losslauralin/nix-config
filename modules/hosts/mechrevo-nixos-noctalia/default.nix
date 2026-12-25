@@ -50,14 +50,12 @@
       # 这些混合切面各自包含以下 nixos 级配置：
       #   - system/xdg 启用 nixos.xdg.terminal-exec.enable。
       #   - dev/lang/rust 通过 nixos.nixpkgs.overlays 注入 rust-overlay。
-      #   - hacking 启用 nixos.programs.wireshark.enable 并设置 environment.etc.hosts.mode。
       #   - virt/arion 配置 nixos.virtualisation.podman.{dockerSocket,dns} 和 podman 组。
       #   - security/sops 在 nixos 和 homeManager 两侧配置 sops.age.keyFile，见下方 security._.sops。
       #   - security/keyring 在 nixos 侧启用 services.gnome.gnome-keyring，在 homeManager 侧启动 gnome-keyring-daemon 用户服务。
       # 它们的 homeManager 和 user 配置由 loss 的 den.batteries.host-aspects 投影到用户侧，不要在宿主和用户两边重复包含。
       system._.xdg
       dev._.lang._.rust
-      hacking
       virt._.arion # 作为 compose 的 Nix 交互式 CLI。
       desktop._.umbriel-noctalia-desktop
       nix._.nh # 通过 systemd 定期执行 nh clean all，清理系统、全部用户 profile 和 gcroots。

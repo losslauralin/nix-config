@@ -12,7 +12,6 @@
       pkgs.edir # 通过 $EDITOR 批量重命名或删除文件
       pkgs.file # 检测文件类型
       pkgs.glow # 在终端中渲染 Markdown
-      pkgs.isd # 提供交互式 systemd 服务浏览界面
       pkgs.ouch # 统一压缩和解压 zip、tar、zstd 等格式
       pkgs.procs # 替代 ps，彩色输出进程列表
       pkgs.psmisc # 提供 pstree、killall 和 fuser 命令

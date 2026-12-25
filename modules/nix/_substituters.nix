@@ -14,6 +14,7 @@
     "https://catppuccin.cachix.org?priority=31"
     "https://cache.numtide.com?priority=32"
     "https://noctalia.cachix.org?priority=33"
+    "https://devenv.cachix.org?priority=34"
   ];
 
   thirdPartyTrustedPublicKeys = [
@@ -21,5 +22,6 @@
     "catppuccin.cachix.org-1:noG/4HkbhJb+lUAdKrph6LaozJvAeEEZj4N732IysmU="
     "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
     "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
+    "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
   ];
 }

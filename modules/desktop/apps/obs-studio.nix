@@ -20,22 +20,8 @@
 # 它还默认开启基于 CEF 的浏览器源 ENABLE_BROWSER，以支持弹幕和网页叠加层，代价是闭包体积较大。
 # 本机 NVIDIA 驱动版本为 595.99.02，满足 NVENC 要求。
 #
-# NVENC 需要驱动库目录出现在探测子进程的搜索路径里，否则只剩 x264，日志报
-#   [NVENC] Test process failed: nvenc_lib
-#   NVENC not supported
-#   Failed to initialize module 'obs-nvenc.so'
-# 该子进程由 nvenc-helpers.c 的 os_get_executable_path_ptr("obs-nvenc-test") 拉起，
-# 再 dlopen("libnvidia-encode.so.1")；NixOS 没有全局 ldconfig，nixpkgs 的 addDriverRunpath
-# 也只覆盖 lib/，bin/ 下的探测程序没有 /run/opengl-driver/lib 的 RUNPATH。
-#
-# 不能只修补本包里的 obs-nvenc-test: os_get_executable_path_ptr 读 /proc/self/exe，
-# 而 bin/.obs-wrapped 是指向缓存包的软链，实际执行的仍是缓存里未修补的探测程序。
-# 这里改为在 bin/obs 启动脚本里设置 LD_LIBRARY_PATH，探测子进程继承该变量后即可加载驱动库。
-# 该变量只作用于 OBS 及其子进程，不影响整个会话。
-#
-# 不用 cudaSupport = true（NixOS Wiki 的做法）: 改了构建参数，官方缓存全部失效，
-# 每更新一次 nixpkgs 都要本地重编 obs-studio。这里保留缓存包，只在启动脚本上包一层。
-# 上游把 addDriverRunpath 覆盖到 bin/ 后即可删除本节。
+# nixpkgs 的 `obs-studio`（自 commit `68cd8c71`, "obs-studio: clean up and modernise" 起）已在 Linux 下无条件启用 `autoAddDriverRunpath`，
+# 官方缓存包自带驱动 runpath，无需再设置已废弃的 `cudaSupport = true` 或在启动脚本里手动补 `LD_LIBRARY_PATH` 即可启用 NVENC。
 #
 # 直播时在 OBS 中选择 "自定义流媒体服务器"，填写平台提供的 rtmp 或 rtmps 地址和串流密钥即可，无需额外软件包。
 #
@@ -45,29 +31,9 @@
 #   - OBS 自身的全局热键在本机不可用，因为实测 portal 接口列表未导出 GlobalShortcuts 接口，热键仅在 OBS 窗口聚焦时生效。
 #     如需全局一键开始或停止录制，需要另行通过 obs-websocket 和 CLI 实现，此处未配置。
 {
-  lossilk.desktop._.apps._.obs-studio.nixos = {pkgs, ...}: let
-    # NixOS 把驱动库汇到该目录，NVIDIA 驱动的 libnvidia-encode.so.1 也在其中。
-    driverLibDir = "/run/opengl-driver/lib";
-    obs = pkgs.obs-studio;
-
-    # 在启动脚本上补驱动库路径，其余内容保持缓存里的原样。原因见文件顶部说明。
-    obsNvenc =
-      pkgs.runCommand "obs-studio-${obs.version}-nvenc" {
-        nativeBuildInputs = [pkgs.makeWrapper];
-        inherit (obs) meta;
-      } ''
-        mkdir -p "$out"
-        # 只建软链接，不复制内容，缓存中的原包不受影响。
-        cp -rs --no-preserve=mode ${obs}/* "$out"/
-
-        # 先补 LD_LIBRARY_PATH，再交给原启动脚本设置 OBS 自身的环境。
-        rm -f "$out/bin/obs"
-        makeWrapper ${obs}/bin/obs "$out/bin/obs" --prefix LD_LIBRARY_PATH : ${driverLibDir}
-      '';
-  in {
+  lossilk.desktop._.apps._.obs-studio.nixos = {pkgs, ...}: {
     programs.obs-studio = {
       enable = true;
-      package = obsNvenc;
       plugins = [
         pkgs.obs-studio-plugins.obs-vkcapture
         # B 站直播插件，支持在菜单栏的 "Bilibili直播" 中扫码登录、更新直播间信息并开始直播。

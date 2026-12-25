@@ -54,13 +54,6 @@
       url = "github:yetone/magpie-releases";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nix-alien = {
-      url = "github:thiagokokada/nix-alien";
-      inputs = {
-        nix-index-database.follows = "nix-index-database";
-        nixpkgs.follows = "nixpkgs";
-      };
-    };
     nix-colors = {
       url = "github:misterio77/nix-colors";
       inputs.nixpkgs-lib.follows = "flake-parts/nixpkgs-lib";
@@ -71,10 +64,6 @@
         flake-parts.follows = "flake-parts";
         nixpkgs.follows = "nixpkgs";
       };
-    };
-    nix-index-database = {
-      url = "github:nix-community/nix-index-database";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
     nixos-facter-modules.url = "github:numtide/nixos-facter-modules";
     nixos-hardware = {

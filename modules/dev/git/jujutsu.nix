@@ -12,7 +12,12 @@
     home.packages = [
       pkgs.difftastic
       pkgs.jjui
-      inputs.jj-hunk.packages.${pkgs.stdenv.hostPlatform.system}.default
+      # Skip integration tests until upstream PR laulauland/jj-hunk#13 lands:
+      # tests/integration.rs hardcodes .parent().parent() for the binary path,
+      # which breaks under Cargo 1.100.1's build directory layout.
+      (inputs.jj-hunk.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
+        doCheck = false;
+      })
     ];
 
     programs.jujutsu = {

@@ -57,7 +57,7 @@
       <lossilk/ai/claude-code>
       <lossilk/ai/antigravity>
 
-      # 仅引入 ssh-agent 与经 clash 代理通过 443 端口访问 GitHub 的客户端配置。
+      # 仅引入 ssh-agent 与经 ssh.github.com:443 访问 GitHub 的客户端配置（由系统路由/TUN 接管，不绑定特定代理端口）。
       # SSH 服务端属于宿主级配置，当前没有宿主引入。
       # security/sops 为混合切面，由宿主引入后经 host-aspects 投影其 homeManager 部分。
       <lossilk/networking/ssh/agent>

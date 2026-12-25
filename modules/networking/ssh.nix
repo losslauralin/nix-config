@@ -1,11 +1,9 @@
 # 配置 SSH 远程访问能力。
 # agent 和 server 作为显式子切面拆分，不设通用 ssh 根切面，因为两者没有需要隐式启用的共享行为。
 #
-# agent 切面除启用 ssh-agent 外，还配置了通过 SSH 访问 GitHub 的代理方案。
-# 本机网络环境下 github.com:22 虽然 TCP 可达，但 SSH 密钥交换会被中断，因此必须连接 ssh.github.com:443 并经过本地 clash 的 HTTP 代理。
-# clash 的 TUN 模式不足以绕过该限制，因为默认规则会将该域名设为 DIRECT，所以仍需显式配置 ProxyCommand。
+# agent 切面启用 ssh-agent，并通过 ssh.github.com:443 连接 GitHub（交由系统路由 / TUN 接管，不绑定特定代理软件或端口）。
 {
-  lossilk.networking._.ssh._.agent.homeManager = {pkgs, ...}: {
+  lossilk.networking._.ssh._.agent.homeManager = {
     services.ssh-agent.enable = true;
 
     programs.ssh = {
@@ -46,10 +44,6 @@
           User = "git";
           IdentityFile = "~/.ssh/id_ed25519";
           IdentitiesOnly = true;
-          # 7897 端口是 clash 的 HTTP 和 SOCKS 混合监听端口，并非 TUN 网卡，更换端口时只需修改此行。
-          # 此处不添加 `|| nc %h %p` 直连回落，因为实测在 TUN 模式下直连 22 和 443 端口均会超时。
-          # 添加回落会把 clash 未启动的明确错误掩盖为连接超时，增加排查难度。
-          ProxyCommand = "${pkgs.netcat}/bin/nc -X connect -x 127.0.0.1:7897 %h %p";
         };
       };
     };

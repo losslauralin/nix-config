@@ -10,8 +10,8 @@
   lossilk.networking._.karing = {
     nixos = {pkgs, ...}: {
       # Keep setuid + setgid (6755 root:root) to match what Karing expects from chmod +sx.
-      # The frontend password prompt is avoided by libkaring_lstat_shim.so in pkgs/by-name/karing,
-      # not via sudoers NOPASSWD (Karing displays its own dialog before invoking sudo -S).
+      # Karing still prompts once on launch when seeing the store symlink; neither
+      # sudoers NOPASSWD nor a minimal lstat shim avoided the frontend dialog.
       security.wrappers.karingService = {
         source = "${pkgs.local.karing}/libexec/karing/karingService";
         owner = "root";

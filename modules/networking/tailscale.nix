@@ -8,6 +8,12 @@
       # nixpkgs 中 nixos/modules/services/networking/tailscale.nix 的 openFirewall 仅添加 networking.firewall.allowedUDPPorts = [41641] 以允许对端直连。
       # 该选项不会开放任何入站服务端口。
       openFirewall = true;
+
+      # Do not let Tailscale overwrite /etc/resolv.conf with 100.100.100.100:
+      # rule 5270 (table 52) outranks Karing's TUN hijack_dns rule 9003 (table 2022),
+      # so external DNS queries bypass Karing and get poisoned by upstream ISP DNS.
+      # Peers stay online and reachable via 100.x IPs.
+      extraSetFlags = ["--accept-dns=false"];
     };
 
     # openFirewall 不会修改 trustedInterfaces。

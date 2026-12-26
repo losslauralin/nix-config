@@ -62,5 +62,5 @@ Enforced by `checks.<system>.den-invariants` in `modules/flake-parts/checks.nix`
 
 ## Verification Split (Megamerge & Tracks)
 
-- **Per-track / module edits**: Run cheap targeted checks—`just verify-fast` (milliseconds, no Nix eval), `just verify-den` (Den graph invariants), `just verify-host <host>` (NixOS + HM assertions), or all three together via `just verify`. Format only touched `.nix`/`.py` files with `just fmt <files>`.
-- **Integration node**: Run full system build once via `just os-build .#<host>`.
+- Follow `.agents/skills/verify-tiers/SKILL.md` to match check cost to blast radius: skip Nix flake eval and `just fmt` on Tier 0 trivial edits (`just verify-fast` + `nix-instantiate --parse` only); run `just verify-den` / `just verify` only when Den wiring or multi-file module/package behavior changes.
+- **Integration node (Tier L)**: Run full system build once via `just os-build .#<host>`.

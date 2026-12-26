@@ -1,7 +1,7 @@
 # RimArcho 是 RimWorld 的启动器与 Mod 管理器，上游源码在 https://github.com/ToumanLin/RimArcho。
 # 这里重打包上游 release 的 Linux .tar.gz，避免 buildGoModule 每次更新都下载 Go 模块并重新编译源码。
 # 发行包内含 archo（静态链接的 TUI/CLI/MCP）、rimarcho（GTK3 + WebKitGTK 4.1 窗口）、
-# monitor/ArchoMonitor（Archo Monitor Mod）以及文档和 skills 目录。
+# 文档和 skills 目录；Archo Monitor 通过 Steam Workshop 获取，包内不安装。
 # 运行时库与上游 flake.nix 的 buildInputs 一致：gtk3、webkitgtk_4_1、glib-networking、
 # gsettings-desktop-schemas、librsvg；上游用 wrapGAppsHook3 生成包装参数。
 {
@@ -51,14 +51,8 @@ in
       # 与上游 flake 一致，告诉 RimArcho 本安装由 Nix 管理，更新应通过 Nix 进行。
       echo nix > $out/libexec/rimarcho/archo-install-kind
 
-      mkdir -p $out/share/rimarcho/monitor
-      cp -a monitor/ArchoMonitor $out/share/rimarcho/monitor/ArchoMonitor
-      test -f $out/share/rimarcho/monitor/ArchoMonitor/About/About.xml
-      test -f $out/share/rimarcho/monitor/ArchoMonitor/1.5/Assemblies/ArchoMonitor.dll
-      test -f $out/share/rimarcho/monitor/ArchoMonitor/1.6/Assemblies/ArchoMonitor.dll
-      test -f $out/share/rimarcho/monitor/ArchoMonitor/1.7/Assemblies/ArchoMonitor.dll
-
       install -Dm644 LICENSE README.md -t $out/share/doc/rimarcho
+      mkdir -p $out/share/rimarcho
       cp -a skills $out/share/rimarcho/skills
 
       # 发行包不带桌面入口和图标；这里采用上游 scripts/appimage 生成的字段，

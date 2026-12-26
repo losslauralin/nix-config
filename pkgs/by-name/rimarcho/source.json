@@ -2,8 +2,8 @@
   "repo": "ToumanLin/RimArcho",
   "assetRegex": "^archo-.*-linux-amd64\\.tar\\.gz$",
   "channel": "stable",
-  "version": "1.3.1",
-  "tag": "v1.3.1",
-  "asset": "archo-1.3.1-linux-amd64.tar.gz",
-  "hash": "sha256-whrKyB4cCIIjeiGxj279fnNsjv/odMK/n4gkP7NUdv4="
+  "version": "1.3.2",
+  "tag": "v1.3.2",
+  "asset": "archo-1.3.2-linux-amd64.tar.gz",
+  "hash": "sha256-juIDm6zTlK1rZ1gyLshT222QC9j8UqeOUczh9U/PFR4="
 }

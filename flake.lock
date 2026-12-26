@@ -462,11 +462,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798280647,
-        "narHash": "sha256-ebwjJFtyP5u7FC6AkjgtjasVU6ZaZJjyKDt5cyJu0gs=",
+        "lastModified": 1798290730,
+        "narHash": "sha256-G+IwQPSd4OuQ9LPftVGToH8AK40RE5JgNhLEbz1nXrY=",
         "owner": "yetone",
         "repo": "magpie-releases",
-        "rev": "b9a647d9a4e8bb04d28a1f8c54fcc6edac69e8f5",
+        "rev": "7e453fb5e6aacb53c6e0e4bd5b5762ad40f6a41b",
         "type": "github"
       },
       "original": {
@@ -549,11 +549,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798090470,
-        "narHash": "sha256-g3ackPKh1mr9ImFma5Z4j2g69xRijgNKUSVYC0feCOE=",
+        "lastModified": 1798287107,
+        "narHash": "sha256-0a7Y/fwVN9B8eDr48ZbuStgMoLxw+XQ6BY1qFoOPzMw=",
         "owner": "fufexan",
         "repo": "nix-gaming",
-        "rev": "9cef72bf38c0c8548e8073a1a3e9a80067b4bd37",
+        "rev": "a02aebb9ccb22f558b6800f07aa45fd9bcb6b53e",
         "type": "github"
       },
       "original": {
@@ -885,11 +885,11 @@
         "xdg-desktop-portal-umbriel": "xdg-desktop-portal-umbriel"
       },
       "locked": {
-        "lastModified": 1798273553,
-        "narHash": "sha256-Jrw7gsUnM2bwjEkEwaPHIzl7TEk1DXJfCDcfQep9x5A=",
+        "lastModified": 1798283339,
+        "narHash": "sha256-CLRC+yCin5bHffAY/V2Rbk1Nnv/opH4XPhfZHOPA+so=",
         "owner": "noctalia-dev",
         "repo": "umbriel",
-        "rev": "e7d7b6b0c2e0dd0f61c88a542850234d0198743e",
+        "rev": "db3a1d94e9ed39264436db49363a6bbe98a2cb8a",
         "type": "github"
       },
       "original": {

@@ -1,7 +1,7 @@
 # lossilk.ai._.eta._.host 将 eta host 配置为常驻 user service。
 # 上游仓库位于 https://github.com/0xfe-project/eta。
 #
-# 本地包 pkgs/by-name/eta-host-jj 只能运行在启用了 programs.nix-ld 的主机上。
+# 本地包 pkgs/by-name/eta-host 只能运行在启用了 programs.nix-ld 的主机上。
 # Bun 单文件可执行文件不能执行 patchelf，需要 nix-ld 提供 ld-linux。
 # 完整原因见该包定义文件头部注释。
 #
@@ -22,7 +22,7 @@
     lib,
     ...
   }: let
-    eta = pkgs.local.eta-host-jj;
+    eta = pkgs.local.eta-host;
   in {
     home.packages = [eta];
 

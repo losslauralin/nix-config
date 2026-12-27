@@ -1,9 +1,9 @@
 {
-  "repo": "losslauralin/eta",
+  "repo": "0xfe-project/eta",
   "assetRegex": "^eta-host-linux-x64$",
   "channel": "any",
-  "version": "0.6.0-rc.19.1",
-  "tag": "fork-eta-host-jj-v0.6.0-rc.19.1",
+  "version": "0.6.1-rc.5",
+  "tag": "v0.6.1-rc.5",
   "asset": "eta-host-linux-x64",
-  "hash": "sha256-wAQFNZX4TfakYB585i+cSbBnSbKXEZp1OJC78moTVx4="
+  "hash": "sha256-Y6Bl0I4IKeJQAapjNXdOXW7ELIUFg7UsPRyLnLXmg9Q="
 }

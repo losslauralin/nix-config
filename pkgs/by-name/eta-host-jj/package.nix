@@ -1,7 +1,9 @@
-# eta host（个人 fork 版，原生 jj + megamerge）是单个 Bun 进程，整合 Web 应用、SQLite 存储、agent 运行时和 LLM 网关。
-# Fork 仓库位于 https://github.com/losslauralin/eta（默认分支 custom-task-jj，上游为 https://github.com/0xfe-project/eta）。
+# eta host (upstream pre-release from 0xfe-project/eta, includes official jj WorkspaceAdapter)
+# is a single Bun executable combining the web app, SQLite store, agent runtime, and LLM gateway.
 #
-# Fork 通过 .github/workflows/fork-release-linux.yml 在 fork-eta-host-jj-v* 标签发布预编译单文件 eta-host-linux-x64。
+# Temporarily switched from the personal fork losslauralin/eta (fork-eta-host-jj-v0.6.0-rc.19.1)
+# back to upstream 0xfe-project/eta pre-release (v0.6.1-rc.5+). Keep the pkgs/by-name/eta-host-jj
+# attribute name so host wiring stays minimal while testing upstream behavior.
 # 从源码构建需要 bun install 安装 43 个 workspace 包、内嵌前端和 CLIProxyAPI 平台包，无法通过单个 fetchFromGitHub 复现，因此本包采用二进制重打包。
 #
 # 此处不能执行 patchelf。实测对副本运行 `patchelf --set-interpreter` 后再执行 `--version` 会直接段错误退出，返回码 139。
@@ -58,13 +60,13 @@ in
         --suffix PATH : ${lib.makeBinPath [bash git gh curl jujutsu]}
     '';
 
-    # 运行 `just up eta-host-jj` 时由 scripts/up-pkgs.py 从 losslauralin/eta 的 release 元数据 `digest: sha256:` 计算 hash 并写回 source.json，不下载安装包。
-    # 资产文件名 eta-host-linux-x64 不含版本号；up-pkgs.py 不按 tag 前缀筛选，而是通过 source.json 的 any 通道遍历全部 release，取带该资产的 published_at 最新一条。
+    # 运行 `just up eta-host-jj` 时由 scripts/up-pkgs.py 从 0xfe-project/eta 的 release 元数据 `digest: sha256:` 计算 hash 并写回 source.json，不下载安装包。
+    # 资产文件名 eta-host-linux-x64 不含版本号；up-pkgs.py 不按 tag 前缀筛选，而是通过 source.json 的 any 通道遍历全部 release，取带该资产的 published_at 最新一条（自动跳过不含该资产的 desktop-v*）。
     # 图标固定在旧 tag，升级时不需要改动。
 
     meta = {
-      description = "eta host (jj fork): one process for the web app, SQLite memory and always-on agents";
-      homepage = "https://github.com/losslauralin/eta";
+      description = "eta host (upstream pre-release): one process for the web app, SQLite memory and always-on agents";
+      homepage = "https://github.com/0xfe-project/eta";
       license = lib.licenses.mit;
       sourceProvenance = [lib.sourceTypes.binaryNativeCode];
       platforms = ["x86_64-linux"];

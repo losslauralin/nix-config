@@ -634,10 +634,10 @@ jj-gc:
 squash:
     jj squash -u
 
-# Advance nearest bookmark via bookmark-advance-to and push to remote
+# Advance nearest bookmark with jj bookmark advance and push to remote
 [group('jj')]
 push:
-    jj tug
+    jj bookmark advance
     jj git push
 
 # GitHub CLI login for github.com using SSH git protocol
